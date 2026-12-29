@@ -1,5 +1,5 @@
 ﻿## Interface: 50400
-## Version: 2.0.0-alpha01
+## Version: 2.0.0-alpha02
 ## Title: XPerl Compact Reborn — Настройки
 ## Title-ruRU: XPerl Compact Reborn — Настройки
 ## Notes: X-Perl Options GUI

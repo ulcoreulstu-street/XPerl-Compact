@@ -1,6 +1,6 @@
 # XPerl Compact Reborn
 
-Experimental **2.0.0-alpha01** port for WoW 5.4.8 (Interface 50400), Sirus Reborn. This branch is separate from the stable 3.3.5a edition on main.
+Experimental **2.0.0-alpha02** port for WoW 5.4.8 (Interface 50400), Sirus Reborn. This branch is separate from the stable 3.3.5a edition on main.
 
 Based on X-Perl 3.7.5 r860 and the Reborn compatibility Alpha 01 that Anton tested on build 18414. The Compact layer adapts portrait level badges, target class/combo layout, named account-wide profiles (full settings and frame positions), scale slider synchronization, and configurable buff/debuff filtering for ordinary unit frames. The 5.4.8 modules and native heal prediction are retained. Player aura filtering is intentionally disabled because the 5.4.8 player aura module uses secure headers. The WotLK-specific custom absorption overlay, HD model adjustments and experimental extended aura limits are not ported in this alpha.
 
@@ -12,7 +12,7 @@ Create and save a named profile in the Profiles tab or bottom-left profile list.
 
 ## Testing
 
-From the repository root, run `texlua tests/test_startup.lua all`, `texlua tests/test_startup.lua mixed`, `texlua tests/test_startup.lua none` and `texlua tests/test_profiles.lua`. These use mocked WoW API calls; they do not replace in-client tests. Check login, target swapping, focus, group/raid, combat, scale, profiles across fresh characters, and aura filtering in Reborn before promotion to a public release.
+From the repository root, run `texlua tests/test_startup.lua all`, `texlua tests/test_startup.lua mixed`, `texlua tests/test_startup.lua none` and `texlua tests/test_profiles.lua`. Run `python3 tests/test_option_modules.py` to check addon IDs and simulate player-buff panel visibility. These use mocked WoW API calls; they do not replace in-client tests. Check login, target swapping, focus, group/raid, combat, scale, profiles across fresh characters, and aura filtering in Reborn before promotion to a public release.
 
 ## Credits and license
 

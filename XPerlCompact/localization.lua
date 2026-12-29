@@ -7,7 +7,7 @@ XPerl_ShortProductName	= "|cFFD00000XPerl Compact|r"
 XPerl_Author			= "|cFFFF8080Ulcore@|r (Zek)"
 XPerl_Description		= XPerl_ProductName.." by "..XPerl_Author
 XPerl_VersionNumber 	= "3.7.5"
-XPerl_Version			= XPerl_Description.." - 2.0.0-alpha01"
+XPerl_Version			= XPerl_Description.." - 2.0.0-alpha02"
 XPerl_LongDescription	= "UnitFrame replacement for new look Player, Pet, Party, Target, Target's Target, Focus, Raid"
 XPerl_ModMenuIcon		= "Interface\\Icons\\INV_Misc_Gem_Pearl_02"
 

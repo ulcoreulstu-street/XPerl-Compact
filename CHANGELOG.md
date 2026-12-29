@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.0.0-alpha02 — options module detection
+- Fix all stale upstream addon IDs in options XML, including player buff/debuff visibility, cast bar, pet/target-of-target, raid pets, custom highlight and module toggles.
+- Keep optional modules hidden/disabled when actually absent. Normalize boolean reload checks.
+- Add module visibility diagnostics to /xpreborn and a regression test for addon lookups and the player buff panel.
+- Existing Reborn alpha01 SavedVariables remain compatible.
+
 ## 2.0.0-alpha01 — Reborn testing
 - Separate branch, 5.4.8 upstream r860 plus tested Reborn startup compatibility.
 - Compact portrait level and target display layout.

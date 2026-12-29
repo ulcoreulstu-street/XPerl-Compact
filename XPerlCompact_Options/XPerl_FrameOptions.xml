@@ -2219,7 +2219,7 @@
 				</Anchors>
 				<Scripts>
 					<OnShow>
-						if (not IsAddOnLoaded("XPerl_PartyPet")) then
+						if (not IsAddOnLoaded("XPerlCompact_PartyPet")) then
 							_G[self:GetName().."_ScalePets"]:Hide()
 						end
 					</OnShow>
@@ -5581,7 +5581,7 @@ self:Disable()
 						self:SetScale(0.95)
 					</OnLoad>
 					<OnShow>
-						if (not IsAddOnLoaded("XPerl_ArcaneBar")) then
+						if (not IsAddOnLoaded("XPerlCompact_ArcaneBar")) then
 							local n = self:GetName().."_"
 							_G[n.."OldCastBar"]:Disable()
 							_G[n.."CastTime"]:Disable()
@@ -6065,7 +6065,7 @@ self:Disable()
 					<Frame name="$parent_Buffs">
 						<Scripts>
 							<OnShow>
-								if (not IsAddOnLoaded("XPerl_PlayerBuffs")) then
+								if (not IsAddOnLoaded("XPerlCompact_PlayerBuffs")) then
 									self:Hide()
 								end
 							</OnShow>
@@ -6775,7 +6775,7 @@ self:Disable()
 								self:SetScale(0.9)
 							</OnLoad>
 							<OnShow>
-								if (not IsAddOnLoaded("XPerl_TargetTarget")) then
+								if (not IsAddOnLoaded("XPerlCompact_TargetTarget")) then
 									self:Hide()
 								end
 							</OnShow>
@@ -7365,7 +7365,7 @@ self:Disable()
 						self:SetScale(0.92)
 					</OnLoad>
 					<OnShow>
-						if (not IsAddOnLoaded("XPerl_ArcaneBar")) then
+						if (not IsAddOnLoaded("XPerlCompact_ArcaneBar")) then
 							local n = self:GetName().."_"
 							_G[n.."ArcaneBar"]:Disable()
 						end
@@ -8882,7 +8882,7 @@ self:Disable()
 						self:SetScale(0.92)
 					</OnLoad>
 					<OnShow>
-						if (not IsAddOnLoaded("XPerl_ArcaneBar")) then
+						if (not IsAddOnLoaded("XPerlCompact_ArcaneBar")) then
 							local n = self:GetName().."_"
 							_G[n.."ArcaneBar"]:Disable()
 						end
@@ -10098,7 +10098,7 @@ self:Disable()
 
 				<Scripts>
 					<OnShow>
-						if (not IsAddOnLoaded("XPerl_ArcaneBar")) then
+						if (not IsAddOnLoaded("XPerlCompact_ArcaneBar")) then
 							local n = self:GetName().."_"
 							_G[n.."ArcaneBar"]:Disable()
 						end
@@ -10817,7 +10817,7 @@ self:Disable()
 								self:SetScale(0.9)
 							</OnLoad>
 							<OnShow>
-								if (not IsAddOnLoaded("XPerl_PartyPet")) then
+								if (not IsAddOnLoaded("XPerlCompact_PartyPet")) then
 									self:Hide()
 								end
 							</OnShow>
@@ -11155,7 +11155,7 @@ self:Disable()
 						</Anchors>
 						<Scripts>
 							<OnShow>
-								if (IsAddOnLoaded("XPerl_RaidPets")) then
+								if (IsAddOnLoaded("XPerlCompact_RaidPets")) then
 									XPerl_Options_GetSibling("RaidPets",self):Show()
 									XPerl_Options_GetSibling("AlignToRaid",self):Show()
 									self:SetPoint("TOP", XPerl_Options_GetSibling("AlignToRaid",self), "BOTTOMLEFT", 0, 6)
@@ -11993,7 +11993,7 @@ self:Disable()
 
 					<Frame name="$parent_Custom">
 						<Scripts>
-							if (select(6, GetAddOnInfo("XPerl_CustomHighlight")) == "MISSING") then
+							if (select(6, GetAddOnInfo("XPerlCompact_CustomHighlight")) == "MISSING") then
 								self:Hide()
 							end
 						</Scripts>
@@ -12412,13 +12412,13 @@ self:Disable()
 										end
 									</OnLoad>
 									<OnShow>
-										self:SetChecked(IsAddOnLoaded("XPerl_Player"))
+										self:SetChecked(IsAddOnLoaded("XPerlCompact_Player"))
 									</OnShow>
 									<OnClick>
 										if (self:GetChecked()) then
-											EnableAddOn("XPerl_Player")
+											EnableAddOn("XPerlCompact_Player")
 										else
-											DisableAddOn("XPerl_Player")
+											DisableAddOn("XPerlCompact_Player")
 										end
 										self:Validate()
 									</OnClick>
@@ -12436,13 +12436,13 @@ self:Disable()
 										XPerl_OptionsSetMyText(self, "XPERL_CONF_ADDON_PLAYERBUFFS")
 									</OnLoad>
 									<OnShow>
-										self:SetChecked(IsAddOnLoaded("XPerl_PlayerBuffs"))
+										self:SetChecked(IsAddOnLoaded("XPerlCompact_PlayerBuffs"))
 									</OnShow>
 									<OnClick>
 										if (self:GetChecked()) then
-											EnableAddOn("XPerl_PlayerBuffs")
+											EnableAddOn("XPerlCompact_PlayerBuffs")
 										else
-											DisableAddOn("XPerl_PlayerBuffs")
+											DisableAddOn("XPerlCompact_PlayerBuffs")
 										end
 									</OnClick>
 								</Scripts>
@@ -12459,13 +12459,13 @@ self:Disable()
 										XPerl_OptionsSetMyText(self, "XPERL_CONF_ADDON_PET")
 									</OnLoad>
 									<OnShow>
-										self:SetChecked(IsAddOnLoaded("XPerl_PlayerPet"))
+										self:SetChecked(IsAddOnLoaded("XPerlCompact_PlayerPet"))
 									</OnShow>
 									<OnClick>
 										if (self:GetChecked()) then
-											EnableAddOn("XPerl_PlayerPet")
+											EnableAddOn("XPerlCompact_PlayerPet")
 										else
-											DisableAddOn("XPerl_PlayerPet")
+											DisableAddOn("XPerlCompact_PlayerPet")
 										end
 									</OnClick>
 								</Scripts>
@@ -12485,13 +12485,13 @@ self:Disable()
 										end
 									</OnLoad>
 									<OnShow>
-										self:SetChecked(IsAddOnLoaded("XPerl_Target"))
+										self:SetChecked(IsAddOnLoaded("XPerlCompact_Target"))
 									</OnShow>
 									<OnClick>
 										if (self:GetChecked()) then
-											EnableAddOn("XPerl_Target")
+											EnableAddOn("XPerlCompact_Target")
 										else
-											DisableAddOn("XPerl_Target")
+											DisableAddOn("XPerlCompact_Target")
 										end
 										self:Validate()
 									</OnClick>
@@ -12509,13 +12509,13 @@ self:Disable()
 										XPerl_OptionsSetMyText(self, "XPERL_CONF_ADDON_TARGETTARGET")
 									</OnLoad>
 									<OnShow>
-										self:SetChecked(IsAddOnLoaded("XPerl_TargetTarget"))
+										self:SetChecked(IsAddOnLoaded("XPerlCompact_TargetTarget"))
 									</OnShow>
 									<OnClick>
 										if (self:GetChecked()) then
-											EnableAddOn("XPerl_TargetTarget")
+											EnableAddOn("XPerlCompact_TargetTarget")
 										else
-											DisableAddOn("XPerl_TargetTarget")
+											DisableAddOn("XPerlCompact_TargetTarget")
 										end
 									</OnClick>
 								</Scripts>
@@ -12535,13 +12535,13 @@ self:Disable()
 										end
 									</OnLoad>
 									<OnShow>
-										self:SetChecked(IsAddOnLoaded("XPerl_Party"))
+										self:SetChecked(IsAddOnLoaded("XPerlCompact_Party"))
 									</OnShow>
 									<OnClick>
 										if (self:GetChecked()) then
-											EnableAddOn("XPerl_Party")
+											EnableAddOn("XPerlCompact_Party")
 										else
-											DisableAddOn("XPerl_Party")
+											DisableAddOn("XPerlCompact_Party")
 										end
 										self:Validate()
 									</OnClick>
@@ -12559,13 +12559,13 @@ self:Disable()
 										XPerl_OptionsSetMyText(self, "XPERL_CONF_ADDON_PARTYPET")
 									</OnLoad>
 									<OnShow>
-										self:SetChecked(IsAddOnLoaded("XPerl_PartyPet"))
+										self:SetChecked(IsAddOnLoaded("XPerlCompact_PartyPet"))
 									</OnShow>
 									<OnClick>
 										if (self:GetChecked()) then
-											EnableAddOn("XPerl_PartyPet")
+											EnableAddOn("XPerlCompact_PartyPet")
 										else
-											DisableAddOn("XPerl_PartyPet")
+											DisableAddOn("XPerlCompact_PartyPet")
 										end
 									</OnClick>
 								</Scripts>
@@ -12582,13 +12582,13 @@ self:Disable()
 										XPerl_OptionsSetMyText(self, "XPERL_CONF_ADDON_ARCANE")
 									</OnLoad>
 									<OnShow>
-										self:SetChecked(IsAddOnLoaded("XPerl_ArcaneBar"))
+										self:SetChecked(IsAddOnLoaded("XPerlCompact_ArcaneBar"))
 									</OnShow>
 									<OnClick>
 										if (self:GetChecked()) then
-											EnableAddOn("XPerl_ArcaneBar")
+											EnableAddOn("XPerlCompact_ArcaneBar")
 										else
-											DisableAddOn("XPerl_ArcaneBar")
+											DisableAddOn("XPerlCompact_ArcaneBar")
 										end
 									</OnClick>
 								</Scripts>
@@ -12608,13 +12608,13 @@ self:Disable()
 										end
 									</OnLoad>
 									<OnShow>
-										self:SetChecked(IsAddOnLoaded("XPerl_RaidFrames"))
+										self:SetChecked(IsAddOnLoaded("XPerlCompact_RaidFrames"))
 									</OnShow>
 									<OnClick>
 										if (self:GetChecked()) then
-											EnableAddOn("XPerl_RaidFrames")
+											EnableAddOn("XPerlCompact_RaidFrames")
 										else
-											DisableAddOn("XPerl_RaidFrames")
+											DisableAddOn("XPerlCompact_RaidFrames")
 										end
 										self:Validate()
 									</OnClick>
@@ -12632,13 +12632,13 @@ self:Disable()
 										XPerl_OptionsSetMyText(self, "XPERL_CONF_ADDON_RAIDPETS")
 									</OnLoad>
 									<OnShow>
-										self:SetChecked(IsAddOnLoaded("XPerl_RaidPets"))
+										self:SetChecked(IsAddOnLoaded("XPerlCompact_RaidPets"))
 									</OnShow>
 									<OnClick>
 										if (self:GetChecked()) then
-											EnableAddOn("XPerl_RaidPets")
+											EnableAddOn("XPerlCompact_RaidPets")
 										else
-											DisableAddOn("XPerl_RaidPets")
+											DisableAddOn("XPerlCompact_RaidPets")
 										end
 									</OnClick>
 								</Scripts>
@@ -12655,13 +12655,13 @@ self:Disable()
 										XPerl_OptionsSetMyText(self, "XPERL_CONF_ADDON_RAIDHELP")
 									</OnLoad>
 									<OnShow>
-										self:SetChecked(IsAddOnLoaded("XPerl_RaidHelper"))
+										self:SetChecked(IsAddOnLoaded("XPerlCompact_RaidHelper"))
 									</OnShow>
 									<OnClick>
 										if (self:GetChecked()) then
-											EnableAddOn("XPerl_RaidHelper")
+											EnableAddOn("XPerlCompact_RaidHelper")
 										else
-											DisableAddOn("XPerl_RaidHelper")
+											DisableAddOn("XPerlCompact_RaidHelper")
 										end
 									</OnClick>
 								</Scripts>
@@ -12678,13 +12678,13 @@ self:Disable()
 										XPerl_OptionsSetMyText(self, "XPERL_CONF_ADDON_RAIDMONITOR")
 									</OnLoad>
 									<OnShow>
-										self:SetChecked(IsAddOnLoaded("XPerl_RaidMonitor"))
+										self:SetChecked(IsAddOnLoaded("XPerlCompact_RaidMonitor"))
 									</OnShow>
 									<OnClick>
 										if (self:GetChecked()) then
-											EnableAddOn("XPerl_RaidMonitor")
+											EnableAddOn("XPerlCompact_RaidMonitor")
 										else
-											DisableAddOn("XPerl_RaidMonitor")
+											DisableAddOn("XPerlCompact_RaidMonitor")
 										end
 									</OnClick>
 								</Scripts>
@@ -12701,13 +12701,13 @@ self:Disable()
 										XPerl_OptionsSetMyText(self, "XPERL_CONF_ADDON_RAIDADMIN")
 									</OnLoad>
 									<OnShow>
-										self:SetChecked(IsAddOnLoaded("XPerl_RaidAdmin"))
+										self:SetChecked(IsAddOnLoaded("XPerlCompact_RaidAdmin"))
 									</OnShow>
 									<OnClick>
 										if (self:GetChecked()) then
-											EnableAddOn("XPerl_RaidAdmin")
+											EnableAddOn("XPerlCompact_RaidAdmin")
 										else
-											DisableAddOn("XPerl_RaidAdmin")
+											DisableAddOn("XPerlCompact_RaidAdmin")
 										end
 									</OnClick>
 								</Scripts>
@@ -12732,7 +12732,7 @@ self:Disable()
 
 											local enable
 											for i,name in pairs(list) do
-												if (XPerl_Options_GetSiblingChecked(name,self) ~= IsAddOnLoaded("XPerl_"..name)) then
+												if ((not not XPerl_Options_GetSiblingChecked(name,self)) ~= (not not IsAddOnLoaded("XPerlCompact_"..name))) then
 													enable = true
 													break;
 												end
@@ -15250,7 +15250,7 @@ self:Disable()
 							</OnLoad>
 							<OnClick>
 								if (not XPerl_Custom) then
-									LoadAddOn("XPerl_CustomHighlight")
+									LoadAddOn("XPerlCompact_CustomHighlight")
 								end
 								if (XPerl_Custom) then
 									XPerl_Custom:SetDefaults()
