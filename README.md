@@ -1,6 +1,6 @@
 # XPerl Compact Reborn
 
-Experimental **2.0.0-alpha07** port for WoW 5.4.8 (Interface 50400), Sirus Reborn. This branch is separate from the stable 3.3.5a edition on main.
+Experimental **2.0.0-alpha08** port for WoW 5.4.8 (Interface 50400), Sirus Reborn. This branch is separate from the stable 3.3.5a edition on main.
 
 Based on X-Perl 3.7.5 r860 and the Reborn compatibility Alpha 01 that Anton tested on build 18414. The Compact layer adapts portrait level badges, target class/combo layout, named account-wide profiles (full settings and frame positions), scale slider synchronization, and configurable buff/debuff filtering for ordinary unit frames. The 5.4.8 modules and native heal prediction are retained. Player aura filtering is intentionally disabled because the 5.4.8 player aura module uses secure headers. The WotLK-specific absorption API was replaced by native MoP getters in alpha06. HD model adjustments and experimental extended aura limits are not ported in this alpha.
 
@@ -27,3 +27,6 @@ Custom Sirus now contains aura filtering, native MoP absorb / heal-absorb contro
 
 ### Alpha07
 Reapply absolute native health/portrait heights instead of inferring from rendered sizes. Retain the original rounded BLP on primary frames. The minimap icon follows the actual map dimensions and preserves the saved angle and relative radius.
+
+### Alpha08
+Target and focus class icons use softly trimmed corner geometry; the combat swords have a separate name-bar slot and no longer overlap the class icon.

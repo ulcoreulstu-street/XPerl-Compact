@@ -53,3 +53,15 @@ for name in ("XPerl_Player_TargettingFrame","XPerl_Target_AssistFrame"):
     node=xml.find(f'.//x:Button[@name="{name}"]',ns)
     assert node.attrib["frameStrata"]=="HIGH" and node.attrib["enableMouse"]=="true"
 print("Custom Sirus: unified profile controls, full absorb settings, existing aura filter and heal prediction.")
+
+target=ET.parse("XPerlCompact_Target/XPerl_Target.xml")
+icon=target.find('.//x:Frame[@name="$parenttypeFramePlayer"]',ns)
+assert icon.find('.//x:Texture[@name="$parentclassTexture"]',ns).attrib["hidden"]=="true"
+sword=target.find('.//x:Texture[@name="$parentcombatIcon"]',ns)
+assert sword.find('x:Size/x:AbsDimension',ns).attrib=={"x":"14","y":"14"}
+assert sword.find('x:Anchors/x:Anchor/x:Offset/x:AbsDimension',ns).attrib["x"]=="-24"
+code=Path("XPerlCompact_Target/XPerl_Target.lua").read_text()
+assert "XPerl_Compact_InitRoundedClassIcon" in code
+assert "XPerl_Compact_SetRoundedClassIcon" in code
+assert "self.typeFramePlayer.classTexture:Show()" not in code
+print("Target/focus: original square is hidden and combat icon has a separate initial anchor.")

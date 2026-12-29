@@ -39,6 +39,7 @@ function XPerl_Target_OnLoad(self, partyid)
 	self:RegisterForClicks("AnyUp")
 	self:RegisterForDrag("LeftButton")
 	XPerl_SetChildMembers(self)
+	XPerl_Compact_InitRoundedClassIcon(self.typeFramePlayer, self.typeFramePlayer.classTexture)
 
 	CombatFeedback_Initialize(self, self.hitIndicator.text, 30)
 
@@ -333,8 +334,7 @@ local function XPerl_Target_PositionLevelText(self)
 		-- Target levels live in the portrait badge, so keep long names on one line.
 		text:ClearAllPoints()
 		local left = (not self.conf.portrait and self.partyid == "target" and XPerlConfigHelper and XPerlConfigHelper.ShowTargetCounters == 1) and 22 or 3
-		local classIcon = self.conf.classIcon and not self.conf.classText
-		local right = 3 + (classIcon and 21 or 0) + ((not self.conf.portrait and self.conf.level) and 32 or 0)
+		local right = XPerl_Compact_TargetNameRightInset(self.conf)
 		text:SetPoint("TOPLEFT", self.nameFrame, "TOPLEFT", left, 0)
 		text:SetPoint("BOTTOMRIGHT", self.nameFrame, "BOTTOMRIGHT", -right, 0)
 		text:SetJustifyH("CENTER")
@@ -653,7 +653,7 @@ local function XPerl_Target_UpdateType(self)
 			else
 				if (UnitIsPlayer(partyid) or not UnitPlayerControlled(partyid)) then
 					local l, r, t, b = XPerl_ClassPos(PlayerClass)
-					self.typeFramePlayer.classTexture:SetTexCoord(l, r, t, b)
+					XPerl_Compact_SetRoundedClassIcon(self.typeFramePlayer, l, r, t, b)
 					self.typeFramePlayer:Show()
 				end
 			end
@@ -1473,10 +1473,9 @@ function XPerl_Target_Set_Bits(self)
 	XPerl_Target_PositionLevelText(self)
 	XPerl_Target_UpdateLevel(self)
 
-	if (self.conf.classIcon) then
-		self.typeFramePlayer.classTexture:Show()
-	else
-		self.typeFramePlayer.classTexture:Hide()
+	XPerl_Compact_PositionTargetCombatIcon(self)
+	if (not self.conf.classIcon or self.conf.classText) then
+		self.typeFramePlayer:Hide()
 	end
 
 	if self.partyid == "target" then

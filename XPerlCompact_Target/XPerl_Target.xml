@@ -94,10 +94,10 @@
 						<!-- Combat Icon -->
 						<Texture name="$parentcombatIcon" file="Interface\CharacterFrame\UI-StateIcon" hidden="true">
 							<Size>
-								<AbsDimension x="32" y="31"/>
+								<AbsDimension x="14" y="14"/>
 							</Size>
 							<Anchors>
-								<Anchor point="RIGHT"/>
+								<Anchor point="RIGHT"><Offset><AbsDimension x="-24" y="0"/></Offset></Anchor>
 							</Anchors>
 							<TexCoords left="0.5" right = "1.0" top="0.0" bottom="0.5"/>
 						</Texture>
@@ -274,7 +274,7 @@
 
 				<Layers>
 					<Layer level="ARTWORK">
-						<Texture name="$parentclassTexture" file="Interface\Glues\CharacterCreate\UI-CharacterCreate-Classes" setAllPoints="true"/>
+						<Texture name="$parentclassTexture" file="Interface\Glues\CharacterCreate\UI-CharacterCreate-Classes" hidden="true" setAllPoints="true"/>
 					</Layer>
 				</Layers>
 			</Frame>

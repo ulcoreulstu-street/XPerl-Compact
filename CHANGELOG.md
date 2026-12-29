@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.0.0-alpha08 — Class icon polish
+
+- Trim the four corners of target/focus class icons using slices of the native 5.4.8 atlas, without a background or modern masking API.
+- Move the combat indication into a distinct compact slot and reserve name text space so the combat and class symbols never overlap.
+
 ## 2.0.0-alpha07 — Geometry and minimap fixes
 
 - Absolute native heights for the target/focus and absorb layout, independent of floating-point rounding or repeated tab switches.

@@ -1,5 +1,5 @@
 ﻿## Interface: 50400
-## Version: 2.0.0-alpha07
+## Version: 2.0.0-alpha08
 ## Title: XPerl Compact Reborn — Цель
 ## Title-ruRU: XPerl Compact Reborn — Цель
 ## Notes: Replaces the default target frame.

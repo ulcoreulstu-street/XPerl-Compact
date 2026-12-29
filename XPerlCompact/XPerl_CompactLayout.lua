@@ -73,7 +73,68 @@ function XPerl_Compact_InitPlayerClassIcon(config)
     end
 end
 
--- Keep the square atlas icon within the rounded name panel at every UI scale.
+-- Reborn uses the MoP texture API, so do not depend on the newer
+-- MaskTexture API. Seven contiguous strips sample the original class cell
+-- at identical proportions, trimming only the four outside corners.
+-- No extra artwork, backdrop, frame or mouse region is drawn over the icon.
+local roundedBands = {
+    {0, .045, .105},
+    {.045, .095, .047},
+    {.095, .16, .012},
+    {.16, .84, 0},
+    {.84, .905, .012},
+    {.905, .955, .047},
+    {.955, 1, .105},
+}
+local classAtlas = "Interface\\Glues\\CharacterCreate\\UI-CharacterCreate-Classes"
+
+local function PositionRoundedBands(icon, size)
+    for i, band in ipairs(roundedBands) do
+        local y1, y2, inset = band[1], band[2], band[3]
+        local strip = icon._compactClassStrips[i]
+        strip:ClearAllPoints()
+        strip:SetPoint("TOPLEFT", icon, "TOPLEFT", size * inset, -size * y1)
+        strip:SetPoint("BOTTOMRIGHT", icon, "BOTTOMRIGHT", -size * inset, size * (1 - y2))
+    end
+end
+
+-- Create once, during target/focus OnLoad, so changing targets in combat
+-- only changes texture coordinates and visibility, not frame geometry.
+function XPerl_Compact_InitRoundedClassIcon(icon, texture)
+    if not (icon and texture) or icon._compactClassStrips then return end
+    icon._compactClassStrips = {}
+    texture:Hide()
+    for i in ipairs(roundedBands) do
+        local strip = icon:CreateTexture(nil, "ARTWORK")
+        strip:SetTexture(classAtlas)
+        strip:Hide()
+        icon._compactClassStrips[i] = strip
+    end
+    PositionRoundedBands(icon, icon:GetHeight())
+end
+
+function XPerl_Compact_SetRoundedClassIcon(icon, l, r, t, b)
+    if not icon then return end
+    if not icon._compactClassStrips then
+        -- Defensive fallback for a partially initialized module.
+        if icon.classTexture then
+            icon.classTexture:SetTexCoord(l, r, t, b)
+            icon.classTexture:Show()
+        end
+        return
+    end
+    icon.classTexture:Hide()
+    local du, dv = r-l, b-t
+    for i, band in ipairs(roundedBands) do
+        local y1, y2, inset = band[1], band[2], band[3]
+        local strip = icon._compactClassStrips[i]
+        strip:SetTexCoord(l + du * inset, r - du * inset,
+                          t + dv * y1, t + dv * y2)
+        strip:Show()
+    end
+end
+
+-- Keep the class symbol inside the name panel at every UI scale.
 function XPerl_Compact_PositionClassIcon(frame, icon, texture)
     if InCombatLockdown() or not (frame and frame.nameFrame and icon and texture) then return end
     local size = math.max(1, math.min(14, frame.nameFrame:GetHeight() - 10))
@@ -81,8 +142,34 @@ function XPerl_Compact_PositionClassIcon(frame, icon, texture)
     icon:SetSize(size, size)
     icon:SetPoint("RIGHT", frame.nameFrame, "RIGHT", -5, 0)
     icon:SetFrameLevel(frame.nameFrame:GetFrameLevel() + 8)
-    texture:ClearAllPoints()
-    texture:SetAllPoints(icon)
+    if icon._compactClassStrips then
+        texture:Hide()
+        PositionRoundedBands(icon, size)
+    else
+        texture:ClearAllPoints()
+        texture:SetAllPoints(icon)
+    end
+end
+
+-- Combat swords previously used the very same RIGHT anchor as the class
+-- icon. Reserve a separate 14px slot, to the left of class and (without
+-- portrait) the level badge. Keep the slot stable during combat.
+local function ClassAndLevelSpace(config)
+    return (config.classIcon and not config.classText and 21 or 0)
+        + (not config.portrait and config.level and 32 or 0)
+end
+
+function XPerl_Compact_TargetNameRightInset(config)
+    return 3 + ClassAndLevelSpace(config) + 16
+end
+
+function XPerl_Compact_PositionTargetCombatIcon(frame)
+    if InCombatLockdown() or not (frame and frame.conf and frame.nameFrame and frame.nameFrame.combatIcon) then return end
+    local icon = frame.nameFrame.combatIcon
+    icon:ClearAllPoints()
+    icon:SetWidth(14)
+    icon:SetHeight(14)
+    icon:SetPoint("RIGHT", frame.nameFrame, "RIGHT", -3 - ClassAndLevelSpace(frame.conf), 0)
 end
 
 -- The original X-Perl BLP has a visibly rounded single contour. The Reborn

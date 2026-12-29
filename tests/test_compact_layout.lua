@@ -20,10 +20,15 @@ local function region(height, level)
     function f:SetPoint(...) table.insert(self.points, {...}) end
     function f:SetAllPoints(ref) self.allPoints = ref end
     function f:SetSize(w,h) self.width, self.height = w,h end
+    function f:SetWidth(w) self.width=w end
+    function f:SetHeight(h) self.height=h end
     function f:GetParent() return self.parent end
     function f:SetParent(parent) self.parent = parent end
     function f:SetBackdrop(value) self.backdrop = value end
     function f:Hide() self.hidden = true end
+    function f:Show() self.hidden = false end
+    function f:SetTexture(v) self.texture=v end
+    function f:SetTexCoord(...) self.uv={...} end
     return f
 end
 local f = {
@@ -104,6 +109,73 @@ local old=icon.points
 XPerl_Compact_PositionClassIcon(f,icon,texture)
 assert(icon.points==old and icon.width==10)
 combat=false
+
+-- Target/focus rounded class strips share the source atlas and have
+-- contiguous geometry and UVs. They must not show the original square,
+-- allocate new strips on target swaps, or change anchors in combat.
+local rounded=region(14, 3)
+rounded.classTexture=region(14)
+rounded.created=0
+function rounded:CreateTexture(name,layer)
+    assert(not combat and layer=="ARTWORK")
+    self.created=self.created+1
+    return region(0)
+end
+XPerl_Compact_InitRoundedClassIcon(rounded, rounded.classTexture)
+assert(rounded.created==7 and rounded.classTexture.hidden)
+XPerl_Compact_InitRoundedClassIcon(rounded, rounded.classTexture)
+assert(rounded.created==7)
+XPerl_Compact_PositionClassIcon(f, rounded, rounded.classTexture)
+XPerl_Compact_SetRoundedClassIcon(rounded, .25, .5, .75, 1)
+local function near(a,b) assert(math.abs(a-b)<.00001, tostring(a).." ~= "..tostring(b)) end
+for i,strip in ipairs(rounded._compactClassStrips) do
+    assert(not strip.hidden and strip.texture:find("UI%-CharacterCreate%-Classes"))
+    assert(#strip.points==2)
+    local a,b=strip.points[1],strip.points[2]
+    near(strip.uv[1], .25 + .25*a[4]/14)
+    near(strip.uv[2], .5 + .25*b[4]/14)
+    near(strip.uv[3], .75 - .25*a[5]/14)
+    near(strip.uv[4], 1 - .25*b[5]/14)
+    if i>1 then
+        local prev=rounded._compactClassStrips[i-1]
+        near(prev.uv[4], strip.uv[3]) -- no gaps
+    end
+end
+assert(rounded.classTexture.hidden)
+local first, middle, last=rounded._compactClassStrips[1],rounded._compactClassStrips[4],rounded._compactClassStrips[7]
+assert(first.points[1][4]>0 and last.points[1][4]>0 and middle.points[1][4]==0)
+local saved = first.points
+combat=true
+XPerl_Compact_SetRoundedClassIcon(rounded, 0, .25, 0, .25)
+XPerl_Compact_PositionClassIcon(f, rounded, rounded.classTexture)
+assert(first.points==saved and first.uv[1]<.25 and rounded.created==7 and rounded.classTexture.hidden)
+combat=false
+f.nameFrame.height=20
+XPerl_Compact_PositionClassIcon(f,rounded,rounded.classTexture)
+near(first.points[1][4], .105*10)
+f.nameFrame.height=24
+-- Separate sword slot cannot overlap the class or no-portrait level badge.
+f.nameFrame.combatIcon=region(32)
+for _,c in ipairs({
+    {portrait=1,classIcon=1,level=1},
+    {portrait=1,level=1},
+    {classIcon=1,level=1},
+    {level=1},
+    {classIcon=1,classText=1,level=1},
+    {},
+}) do
+    f.conf=c
+    XPerl_Compact_PositionTargetCombatIcon(f)
+    local sword=f.nameFrame.combatIcon
+    assert(sword.width==14 and sword.height==14 and #sword.points==1)
+    local right=-sword.points[1][4]
+    if c.classIcon and not c.classText then assert(right>=19) end
+    if not c.portrait and c.level then
+        assert(right>=(c.classIcon and not c.classText and 54 or 34))
+    end
+    assert(XPerl_Compact_TargetNameRightInset(c)>=right+14)
+end
+print("Rounded icons: clipped UVs and contiguous strips, combat-safe target swaps, non-overlapping sword/level/class/name slots passed.")
 
 -- Backdrop replacement must preserve both independent picker colors.
 local function makePanel()
