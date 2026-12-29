@@ -1,6 +1,6 @@
 # XPerl Compact Reborn
 
-Experimental **2.0.0-alpha06** port for WoW 5.4.8 (Interface 50400), Sirus Reborn. This branch is separate from the stable 3.3.5a edition on main.
+Experimental **2.0.0-alpha07** port for WoW 5.4.8 (Interface 50400), Sirus Reborn. This branch is separate from the stable 3.3.5a edition on main.
 
 Based on X-Perl 3.7.5 r860 and the Reborn compatibility Alpha 01 that Anton tested on build 18414. The Compact layer adapts portrait level badges, target class/combo layout, named account-wide profiles (full settings and frame positions), scale slider synchronization, and configurable buff/debuff filtering for ordinary unit frames. The 5.4.8 modules and native heal prediction are retained. Player aura filtering is intentionally disabled because the 5.4.8 player aura module uses secure headers. The WotLK-specific absorption API was replaced by native MoP getters in alpha06. HD model adjustments and experimental extended aura limits are not ported in this alpha.
 
@@ -12,7 +12,7 @@ Create and save a named profile in the bottom-left profile list. Load that same 
 
 ## Appearance
 
-The own-class icon defaults to off. Earlier Reborn profiles receive this default once when activated; turn the Player tab class-icon checkbox back on if desired. The target/focus icons remain independent. Player, target and focus use a bundled single rounded edge, retaining color, transparency and debuff highlighting.
+The own-class icon defaults to off. Earlier Reborn profiles receive this default once when activated; turn the Player tab class-icon checkbox back on if desired. The target/focus icons remain independent. Player, target and focus use the original X-Perl rounded BLP contour, retaining color, transparency and debuff highlighting.
 
 ## Testing
 
@@ -24,3 +24,6 @@ Original X-Perl UnitFrames by Zek (Nymbia) and community maintainers. Sirus adap
 
 ### Alpha06
 Custom Sirus now contains aura filtering, native MoP absorb / heal-absorb controls and the existing heal prediction switch. Named profiles and login auto-apply are in the sidebar; active profile is green. Absorb displays start disabled and use the native UnitGetTotalAbsorbs / UnitGetTotalHealAbsorbs getters when available. Separate rows and overlays support player, target, focus and optionally party and raid members.
+
+### Alpha07
+Reapply absolute native health/portrait heights instead of inferring from rendered sizes. Retain the original rounded BLP on primary frames. The minimap icon follows the actual map dimensions and preserves the saved angle and relative radius.

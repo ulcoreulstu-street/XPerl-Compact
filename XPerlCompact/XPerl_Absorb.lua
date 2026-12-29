@@ -101,25 +101,21 @@ function XPerl_Absorb_RaidExtra()
     return Extra("raid")
 end
 
--- Track unmodified dimensions; repeated option updates must not accumulate size.
-local function Resize(region, extra)
+-- Heights are always resolved from a native baseline, never from the last
+-- rendered height. GetHeight() can round/lag after a scale or anchor update.
+-- In particular, target/focus must not use that value as a fresh baseline.
+local function Resize(region, extra, base)
     if not region then return end
-    local current = region:GetHeight()
-    if region._absorbAppliedHeight ~= current then
-        region._absorbNativeHeight = current
-    end
-    local base = region._absorbNativeHeight or current
+    base = base or region._absorbNativeHeight
+    if not base then return end
+    region._absorbNativeHeight = base
+    region._absorbExtraHeight = extra
     local height = base + extra
-    if height ~= current then region:SetHeight(height) end
-    region._absorbAppliedHeight = height
+    if math.abs((region:GetHeight() or 0) - height) > 0.01 then region:SetHeight(height) end
 end
 
 function XPerl_Absorb_SetNativeHeight(region, height)
-    local extra = (region._absorbAppliedHeight or 0) - (region._absorbNativeHeight or 0)
-    region._absorbNativeHeight = height
-    if InCombatLockdown() then height = height + math.max(0, extra) end
-    region._absorbAppliedHeight = height
-    region:SetHeight(height)
+    Resize(region, region._absorbExtraHeight or 0, height)
 end
 
 function XPerl_Absorb_GetExtra(frame)
@@ -218,15 +214,31 @@ function XPerl_Absorb_PrepareLayout(frame)
     if not state then state = {kind = kind, extra = 0}; frames[frame] = state end
     local cfg = Config()
     local extra = Extra(kind)
-    local previous = state.extra
     state.extra = extra
-    if extra ~= 0 or previous ~= 0 then
-        Resize(frame.statsFrame, extra)
-        if kind ~= "raid" then Resize(frame.portraitFrame, extra) end
-        if frame ~= XPerl_Player and kind ~= "raid" then Resize(frame, extra) end
-        if kind == "party" and frame.levelFrame and not frame.portraitFrame:IsShown() then
-            Resize(frame.levelFrame, extra)
+    if frame == XPerl_Target or frame == XPerl_Focus then
+        -- All three native heights in the 5.4.8 XML are fixed. Mana visibility
+        -- alone selects the shorter stats frame; changing tabs or scale cannot
+        -- change the baseline. Use SetHeight only with the absolute result.
+        local manaShown = frame.statsFrame.manaBar:IsShown()
+        local fat = conf and conf.bar and conf.bar.fat
+        local statsHeight = manaShown and 40 or (28 + (fat and fat ~= 0 and 2 or 0))
+        Resize(frame.statsFrame, extra, statsHeight)
+        Resize(frame.portraitFrame, extra, 62)
+        Resize(frame, extra, 60)
+    elseif kind == "party" then
+        Resize(frame.statsFrame, extra, 41)
+        Resize(frame.portraitFrame, extra, 62)
+        Resize(frame, extra, 60)
+        if frame.levelFrame then
+            Resize(frame.levelFrame, frame.portraitFrame:IsShown() and 0 or extra,
+                frame.portraitFrame:IsShown() and 22 or 41)
         end
+    elseif frame == XPerl_Player then
+        -- Player power, XP and reputation bars explicitly set native heights.
+        Resize(frame.statsFrame, extra, frame.statsFrame._absorbNativeHeight or 40)
+        Resize(frame.portraitFrame, extra, frame.portraitFrame._absorbNativeHeight or 62)
+    elseif kind == "raid" then
+        Resize(frame.statsFrame, extra, frame.statsFrame._absorbNativeHeight or 21)
     end
     for _, spec in ipairs(specs) do
         local c = Enabled(cfg, kind, spec)
@@ -278,10 +290,10 @@ function XPerl_Absorb_LayoutRaid(frame, fullHeight, statsHeight)
         if not frames[frame] and (Extra("raid") > 0 or Enabled(Config(), "raid", specs[1]) or Enabled(Config(), "raid", specs[2])) then pending = true end
         return
     end
-    XPerl_Absorb_SetNativeHeight(frame, fullHeight)
-    XPerl_Absorb_SetNativeHeight(frame.statsFrame, statsHeight)
-    local extra = XPerl_Absorb_PrepareLayout(frame)
-    Resize(frame, extra)
+    local extra = Extra("raid")
+    Resize(frame, extra, fullHeight)
+    Resize(frame.statsFrame, extra, statsHeight)
+    XPerl_Absorb_PrepareLayout(frame)
     local hp = frame.statsFrame.healthBar
     hp:ClearAllPoints()
     hp:SetPoint("TOPLEFT", frame.statsFrame, "TOPLEFT", 3, -3 - extra)

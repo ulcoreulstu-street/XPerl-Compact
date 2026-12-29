@@ -85,12 +85,13 @@ function XPerl_Compact_PositionClassIcon(frame, icon, texture)
     texture:SetAllPoints(icon)
 end
 
--- Use a single anti-aliased rounded edge rather than the client's tooltip edge.
+-- The original X-Perl BLP has a visibly rounded single contour. The Reborn
+-- client already renders it for debuff highlights, unlike the alpha06 TGA.
 -- Retain the separate backdrop/edge colour controls and aura border overrides.
 function XPerl_Compact_UseThinBorder(frame)
-    frame.edgeFile = "Interface\\Addons\\XPerlCompact\\Images\\XPerl_CompactRoundedEdge"
-    frame.edgeSize = 12
-    frame.edgeInsets = 2
+    frame.edgeFile = "Interface\\Addons\\XPerlCompact\\Images\\XPerl_Curse"
+    frame.edgeSize = 16
+    frame.edgeInsets = 4
     for _, subframe in pairs(frame.FlashFrames or {}) do
         local bd = subframe:GetBackdrop()
         if bd then

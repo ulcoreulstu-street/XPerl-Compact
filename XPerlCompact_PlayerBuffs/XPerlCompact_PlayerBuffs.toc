@@ -1,5 +1,5 @@
 ﻿## Interface: 50400
-## Version: 2.0.0-alpha06
+## Version: 2.0.0-alpha07
 ## Title: XPerl Compact Reborn — Бафы игрока
 ## Title-ruRU: XPerl Compact Reborn — Бафы игрока
 ## Notes: Gives buff icons on the X-Perl player frame.

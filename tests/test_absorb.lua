@@ -55,6 +55,7 @@ local function unit(name)
     frame.nameFrame=region(name.."nameFrame",24)
     frame.statsFrame=region(name.."statsFrame",40)
     frame.statsFrame.healthBar=region(name.."healthBar",20)
+    frame.statsFrame.manaBar=region(name.."manaBar",10)
     return frame
 end
 local frame=unit("XPerl_Player")
@@ -105,9 +106,9 @@ assert(frame.statsFrame.height==40 and frame.portraitFrame.height==62 and not ba
 -- party/raid scope toggles and raid dimensions
 cfg.enable=1; cfg.party=nil; cfg.raid=1
 local party=unit("XPerl_party1")
-assert(XPerl_Absorb_PrepareLayout(party)==0 and party.statsFrame.height==40)
-cfg.party=1; assert(XPerl_Absorb_PrepareLayout(party)==12 and party.height==74)
-cfg.party=nil; assert(XPerl_Absorb_PrepareLayout(party)==0 and party.height==62)
+assert(XPerl_Absorb_PrepareLayout(party)==0 and party.statsFrame.height==41)
+cfg.party=1; assert(XPerl_Absorb_PrepareLayout(party)==12 and party.height==72)
+cfg.party=nil; assert(XPerl_Absorb_PrepareLayout(party)==0 and party.height==60)
 local raid=unit("XPerl_Raid_Grp1UnitButton1")
 XPerl_Absorb_LayoutRaid(raid,43,26)
 assert(raid.height==51 and raid.statsFrame.height==34)
@@ -117,4 +118,33 @@ cfg.raid=nil
 XPerl_Absorb_LayoutRaid(raid,38,21)
 assert(raid.height==38 and raid.statsFrame.height==21)
 assert(XPerl_Absorb_PrepareLayout(unit("XPerl_TargetTarget"))==0)
+-- Regression: repeated option tab switches call the same stats layout even
+-- when reported frame dimensions drift after UI scale changes.
+cfg.enable=1; cfg.healAbsorb.enable=nil
+config.bar={fat=1}
+for _, name in ipairs({"XPerl_Target","XPerl_Focus"}) do
+    local f=unit(name)
+    _G[name]=f
+    f.statsFrame.height=132; f.portraitFrame.height=154; f.height=150
+    local function drift(v)
+        local native = v.GetHeight
+        v.GetHeight=function(self) return native(self)+0.033 end
+    end
+    drift(f); drift(f.statsFrame); drift(f.portraitFrame)
+    for i=1,100 do
+        assert(XPerl_Absorb_PrepareLayout(f)==12)
+        XPerl_Absorb_LayoutRows(f)
+        assert(f.statsFrame.height==52 and f.portraitFrame.height==74 and f.height==72)
+    end
+    f.statsFrame.manaBar:Hide()
+    assert(XPerl_Absorb_PrepareLayout(f)==12 and f.statsFrame.height==42)
+    f.statsFrame.manaBar:Show()
+    assert(XPerl_Absorb_PrepareLayout(f)==12 and f.statsFrame.height==52)
+    cfg.healAbsorb.enable=1; cfg.healAbsorb.separateBar=1; cfg.healAbsorb.overlay=nil
+    assert(XPerl_Absorb_PrepareLayout(f)==24 and f.statsFrame.height==64)
+    cfg.enable=nil; cfg.healAbsorb.enable=nil
+    assert(XPerl_Absorb_PrepareLayout(f)==0 and f.statsFrame.height==40 and f.portraitFrame.height==62 and f.height==60)
+    cfg.enable=1
+end
+print("Target/focus tab-switch regression: 100 repeated passes, scale rounding, oversized state, mana toggles and two rows passed.")
 print("Native absorbs: missing/throwing getters, two modes, layout, visibility, repeated settings, party/raid, combat guard passed.")

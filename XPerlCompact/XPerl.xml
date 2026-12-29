@@ -9,7 +9,7 @@
 			<AbsDimension x="33" y="33"/>
 		</Size>
 		<Anchors>
-			<Anchor point="CENTER" relativeTo="Minimap" relativePoint="RIGHT"/>
+			<Anchor point="CENTER" relativeTo="Minimap" relativePoint="RIGHT"><Offset><AbsDimension x="6" y="0"/></Offset></Anchor>
 		</Anchors>
 		<Layers>
 			<Layer level="BACKGROUND">

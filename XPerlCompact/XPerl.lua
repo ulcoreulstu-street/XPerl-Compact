@@ -1063,6 +1063,16 @@ function XPerl_MinimapButton_Init(self)
 	end
 
 	XPerl_MinimapButton_UpdatePosition(self)
+	-- Dragonfly and minimap addons may finish positioning/resizing after login.
+	-- Inherit movement from Minimap and recompute radius whenever its size changes.
+	if Minimap and Minimap.HookScript then
+		Minimap:HookScript("OnSizeChanged", function()
+			XPerl_MinimapButton_UpdatePosition(self)
+		end)
+		Minimap:HookScript("OnShow", function()
+			XPerl_MinimapButton_UpdatePosition(self)
+		end)
+	end
 
 	if (conf.minimap.enable) then
 		self:Show()
@@ -1075,46 +1085,41 @@ function XPerl_MinimapButton_Init(self)
 	XPerl_MinimapButton_Init = nil
 end
 
--- XPerl_MinimapButton_UpdatePosition
+-- Actual minimap geometry in its own unscaled coordinate space.
+local function XPerl_MinimapRadii(map)
+    local width, height = map:GetWidth(), map:GetHeight()
+    if not width or not height or width <= 0 or height <= 0 then return end
+    return width / 2 + 6, height / 2 + 6
+end
+
+-- Saved radius remains in the legacy 78..148 range, but is a multiplier
+-- on the current rim instead of a fixed pixel offset from a 140px map.
 function XPerl_MinimapButton_UpdatePosition(self)
-	if (not conf.minimap.radius) then
-		conf.minimap.radius = 78
-	end
-	self:SetPoint(
-		"TOPLEFT",
-		"Minimap",
-		"TOPLEFT",
-		54 - (conf.minimap.radius * cos(conf.minimap.pos)),
-		(conf.minimap.radius * sin(conf.minimap.pos)) - 55
-	)
+    if not (self and Minimap and conf and conf.minimap) then return end
+    local rx, ry = XPerl_MinimapRadii(Minimap)
+    if not rx then return end
+    local angle = tonumber(conf.minimap.pos) or 186
+    local radius = tonumber(conf.minimap.radius) or 78
+    local factor = math.max(78, math.min(148, radius)) / 78
+    self:ClearAllPoints()
+    self:SetPoint("CENTER", Minimap, "CENTER",
+        -rx * factor * cos(angle), ry * factor * sin(angle))
 end
 
 -- XPerl_MinimapButton_Dragging
 function XPerl_MinimapButton_Dragging(self, elapsed)
-	local xpos,ypos = GetCursorPosition()
-	local xmin,ymin = Minimap:GetLeft(), Minimap:GetBottom()
-
-	xpos = xmin-xpos/UIParent:GetScale()+70
-	ypos = ypos/UIParent:GetScale()-ymin-70
-
-	if (IsAltKeyDown()) then
-		local radius = (xpos^2 + ypos^2)^0.5
-		if (radius < 78) then
-			radius = 78
-		end
-		if (radius > 148) then
-			radius = 148
-		end
-		conf.minimap.radius = radius
-		end
-
-	local angle = math.deg(math.atan2(ypos,xpos))
-	if (angle < 0) then
-		angle = angle + 360
-	end
-	conf.minimap.pos = angle
-
-	XPerl_MinimapButton_UpdatePosition(self)
+    local rx, ry = XPerl_MinimapRadii(Minimap)
+    local cx, cy = Minimap:GetCenter()
+    local scale = Minimap:GetEffectiveScale()
+    if not (rx and cx and cy and scale and scale > 0) then return end
+    local xpos, ypos = GetCursorPosition()
+    local dx, dy = (cx - xpos / scale) / rx, (ypos / scale - cy) / ry
+    if IsAltKeyDown() then
+        local factor = (dx * dx + dy * dy)^0.5
+        conf.minimap.radius = math.max(78, math.min(148, factor * 78))
+    end
+    conf.minimap.pos = math.deg(math.atan2(dy, dx)) % 360
+    XPerl_MinimapButton_UpdatePosition(self)
 end
 
 -- DiffColour(diff, val)

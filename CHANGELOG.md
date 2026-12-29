@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.0.0-alpha07 — Geometry and minimap fixes
+
+- Absolute native heights for the target/focus and absorb layout, independent of floating-point rounding or repeated tab switches.
+- Use the original rounded X-Perl BLP outline with matching background insets, including debuff highlights.
+- Anchor the minimap icon around the actual current rim, clear stale anchors, and use effective scale for dragging.
+
 ## 2.0.0-alpha06 — Rounded edges, counters, Custom Sirus
 
 - Single rounded edge atlas, preserving independent border/background colors.

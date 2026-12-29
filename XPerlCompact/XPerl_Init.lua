@@ -687,6 +687,10 @@ function XPerl_OptionActions(which)
 
 	XPerl_pcall(XPerl_SetAllFrames)
 
+	if XPerl_MinimapButton_Frame and XPerl_MinimapButton_UpdatePosition then
+		XPerl_pcall(XPerl_MinimapButton_UpdatePosition, XPerl_MinimapButton_Frame)
+	end
+
 	for k,v in pairs(optionFuncs) do
 		XPerl_NoFadeBars(true)
 		XPerl_pcall(v.func, v.slf, which)
