@@ -6,6 +6,19 @@ player=ET.parse("XPerlCompact_Player/XPerl_Player.xml")
 icon=player.find('.//x:Frame[@name="$parentclassFrame"]/x:Anchors/x:Anchor',ns)
 assert icon.attrib["relativeTo"]=="$parentnameFrame"
 assert icon.attrib["point"]=="RIGHT"
+for path, name in (
+    ("XPerlCompact_Player/XPerl_Player.xml", "$parentclassFrame"),
+    ("XPerlCompact_Target/XPerl_Target.xml", "$parenttypeFramePlayer"),
+):
+    node=ET.parse(path).find(f'.//x:Frame[@name="{name}"]',ns)
+    assert node.attrib["hidden"]=="true"
+    size=node.find("x:Size/x:AbsDimension",ns)
+    assert size.attrib=={"x":"14","y":"14"}
+    anchor=node.find("x:Anchors/x:Anchor",ns)
+    assert anchor.attrib["relativeTo"]=="$parentnameFrame"
+    assert anchor.attrib["point"]=="RIGHT" and anchor.attrib["relativePoint"]=="RIGHT"
+    assert anchor.find("x:Offset/x:AbsDimension",ns).attrib=={"x":"-5","y":"0"}
+
 for path in ("XPerlCompact_Player/XPerl_Player.xml","XPerlCompact_Target/XPerl_Target.xml"):
   node=ET.parse(path).find('.//x:Frame[@name="$parenthighlight"]',ns)
   assert node is not None

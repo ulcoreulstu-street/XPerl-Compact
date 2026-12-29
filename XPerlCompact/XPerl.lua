@@ -1681,19 +1681,17 @@ function XPerl_CheckDebuffs(self, unit, resetBorders)
 		borderColour = conf.colour.border
 	end
 
+	bgDef.edgeSize = self.edgeSize or 16
+	bgDef.insets.left = self.edgeInsets or 5
+	bgDef.insets.top = self.edgeInsets or 5
+	bgDef.insets.right = self.edgeInsets or 5
+	bgDef.insets.bottom = self.edgeInsets or 5
 	if (show and conf.highlightDebuffs.frame) then
 		self.forcedColour = borderColour
 		bgDef.edgeFile = curseEdge
 	else
 		self.forcedColour = nil
-		--bgDef.edgeFile = normalEdge
-
 		bgDef.edgeFile = self.edgeFile or normalEdge
-		bgDef.edgeSize = self.edgeSize or 16
-		bgDef.insets.left = self.edgeInsets or 5
-		bgDef.insets.top = self.edgeInsets or 5
-		bgDef.insets.right = self.edgeInsets or 5
-		bgDef.insets.bottom = self.edgeInsets or 5
 	end
 
 	for i, f in pairs(self.FlashFrames) do

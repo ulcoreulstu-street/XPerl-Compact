@@ -369,14 +369,14 @@
 				</Scripts>
 			</Frame>
 
-			<Frame name="$parentclassFrame">
+			<Frame name="$parentclassFrame" hidden="true">
 				<Size>
-					<AbsDimension x="16" y="16"/>
+					<AbsDimension x="14" y="14"/>
 				</Size>
 				<Anchors>
 					<Anchor point="RIGHT" relativePoint="RIGHT" relativeTo="$parentnameFrame">
 						<Offset>
-							<AbsDimension x="-2" y="0"/>
+							<AbsDimension x="-5" y="0"/>
 						</Offset>
 					</Anchor>
 				</Anchors>
@@ -384,7 +384,7 @@
 					<Layer level="OVERLAY">
 						<Texture name="$parenttex" file="Interface\Glues\CharacterCreate\UI-CharacterCreate-Classes">
 							<Size>
-								<AbsDimension x="16" y="16"/>
+								<AbsDimension x="14" y="14"/>
 							</Size>
 							<Anchors>
 								<Anchor point="BOTTOMRIGHT"/>

@@ -44,3 +44,48 @@ function XPerl_Compact_PositionCounter(frame, counter, portraitEnabled, portrait
     if counter.SetBackdrop then counter:SetBackdrop(nil) end
     if counter.gradient then counter.gradient:Hide() end
 end
+
+-- Compact defaults: the player already knows their own class. On the
+-- first use of an older Reborn profile, turn off its upstream default.
+-- Later changes to the existing checkbox are respected.
+function XPerl_Compact_InitPlayerClassIcon(config)
+    local player = config and config.player
+    if player and not player._compactClassIconInitialized then
+        player.classIcon = nil
+        player._compactClassIconInitialized = true
+    end
+end
+
+-- Keep the square atlas icon within the rounded name panel at every UI scale.
+function XPerl_Compact_PositionClassIcon(frame, icon, texture)
+    if InCombatLockdown() or not (frame and frame.nameFrame and icon and texture) then return end
+    local size = math.max(1, math.min(14, frame.nameFrame:GetHeight() - 10))
+    icon:ClearAllPoints()
+    icon:SetSize(size, size)
+    icon:SetPoint("RIGHT", frame.nameFrame, "RIGHT", -5, 0)
+    icon:SetFrameLevel(frame.nameFrame:GetFrameLevel() + 8)
+    texture:ClearAllPoints()
+    texture:SetAllPoints(icon)
+end
+
+-- Use X-Perl's bundled thin edge rather than the client's tooltip edge.
+-- Retain the separate backdrop/edge colour controls and aura border overrides.
+function XPerl_Compact_UseThinBorder(frame)
+    frame.edgeFile = "Interface\\Addons\\XPerlCompact\\Images\\XPerl_ThinEdge"
+    frame.edgeSize = 12
+    frame.edgeInsets = 2
+    for _, subframe in pairs(frame.FlashFrames or {}) do
+        local bd = subframe:GetBackdrop()
+        if bd then
+            local r, g, b, a = subframe:GetBackdropColor()
+            local er, eg, eb, ea = subframe:GetBackdropBorderColor()
+            bd.edgeFile = frame.edgeFile
+            bd.edgeSize = frame.edgeSize
+            bd.insets = {left = frame.edgeInsets, right = frame.edgeInsets,
+                         top = frame.edgeInsets, bottom = frame.edgeInsets}
+            subframe:SetBackdrop(bd)
+            subframe:SetBackdropColor(r, g, b, a)
+            subframe:SetBackdropBorderColor(er, eg, eb, ea)
+        end
+    end
+end

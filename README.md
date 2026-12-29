@@ -1,6 +1,6 @@
 # XPerl Compact Reborn
 
-Experimental **2.0.0-alpha04** port for WoW 5.4.8 (Interface 50400), Sirus Reborn. This branch is separate from the stable 3.3.5a edition on main.
+Experimental **2.0.0-alpha05** port for WoW 5.4.8 (Interface 50400), Sirus Reborn. This branch is separate from the stable 3.3.5a edition on main.
 
 Based on X-Perl 3.7.5 r860 and the Reborn compatibility Alpha 01 that Anton tested on build 18414. The Compact layer adapts portrait level badges, target class/combo layout, named account-wide profiles (full settings and frame positions), scale slider synchronization, and configurable buff/debuff filtering for ordinary unit frames. The 5.4.8 modules and native heal prediction are retained. Player aura filtering is intentionally disabled because the 5.4.8 player aura module uses secure headers. The WotLK-specific custom absorption overlay, HD model adjustments and experimental extended aura limits are not ported in this alpha.
 
@@ -9,6 +9,10 @@ Based on X-Perl 3.7.5 r860 and the Reborn compatibility Alpha 01 that Anton test
 Close Reborn, back up its WTF folder and move aside all existing XPerl and XPerlCompact folders from that client's Interface/AddOns. Copy all 16 XPerlCompact* directories to Interface/AddOns and enable the needed modules. Use /xperl for settings and /xpreborn for read-only diagnostics. Do not install alongside other X-Perl variants; the global frame identifiers overlap. Do not overwrite your stable 3.3.5a install or import its profile SavedVariables directly. Launcher update URLs remain disabled on this branch while testing.
 
 Create and save a named profile in the Profiles tab or bottom-left profile list. Load that same name on another character to apply settings and positions. Existing legacy position-only list entries still load only positions. The bottom-right character settings copy remains available. Configuration can be shared or character-specific per the existing Individual Settings checkbox.
+
+## Appearance
+
+The own-class icon defaults to off. Earlier Reborn profiles receive this default once when activated; turn the Player tab class-icon checkbox back on if desired. The target/focus icons remain independent. Player, target and focus use the bundled thin edge, retaining color, transparency and debuff highlighting.
 
 ## Testing
 

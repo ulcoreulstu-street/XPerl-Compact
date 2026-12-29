@@ -128,9 +128,9 @@ function XPerl_Target_OnLoad(self, partyid)
 	end
 
 	XPerl_RegisterHighlight(self.highlight, 3)
-	XPerl_RegisterPerlFrames(self, {self.nameFrame, self.statsFrame, self.portraitFrame, self.creatureTypeFrame, self.bossFrame, self.cpFrame})
-
 	self.FlashFrames = {self.portraitFrame, self.nameFrame, self.statsFrame, self.bossFrame, self.typeFrame}
+	XPerl_Compact_UseThinBorder(self)
+	XPerl_RegisterPerlFrames(self, {self.nameFrame, self.statsFrame, self.portraitFrame, self.creatureTypeFrame, self.bossFrame, self.cpFrame})
 
 	if (XPerl_ArcaneBar_RegisterFrame) then
 		XPerl_ArcaneBar_RegisterFrame(self.nameFrame, partyid)
@@ -334,7 +334,7 @@ local function XPerl_Target_PositionLevelText(self)
 		text:ClearAllPoints()
 		local left = (not self.conf.portrait and self.partyid == "target" and XPerlConfigHelper and XPerlConfigHelper.ShowTargetCounters == 1) and 22 or 3
 		local classIcon = self.conf.classIcon and not self.conf.classText
-		local right = 3 + (classIcon and 19 or 0) + ((not self.conf.portrait and self.conf.level) and 32 or 0)
+		local right = 3 + (classIcon and 21 or 0) + ((not self.conf.portrait and self.conf.level) and 32 or 0)
 		text:SetPoint("TOPLEFT", self.nameFrame, "TOPLEFT", left, 0)
 		text:SetPoint("BOTTOMRIGHT", self.nameFrame, "BOTTOMRIGHT", -right, 0)
 		text:SetJustifyH("CENTER")
@@ -353,7 +353,7 @@ local function XPerl_Target_PositionPortraitLevel(self)
 	if self.conf.portrait then
 		frame:SetPoint("BOTTOM", self.portraitFrame, "BOTTOM", 0, 2)
 	else
-		frame:SetPoint("RIGHT", self.nameFrame, "RIGHT", (self.conf.classIcon and not self.conf.classText) and -20 or -2, 0)
+		frame:SetPoint("RIGHT", self.nameFrame, "RIGHT", (self.conf.classIcon and not self.conf.classText) and -22 or -2, 0)
 	end
 	frame:SetFrameLevel((self.conf.portrait and self.portraitFrame or self.nameFrame):GetFrameLevel() + 7)
 	if (frame.text) then
@@ -1468,10 +1468,7 @@ function XPerl_Target_Set_Bits(self)
 		self.cpFrame:SetFrameLevel(self.portraitFrame:GetFrameLevel() + 5)
 	end
 	if self.typeFramePlayer then
-		self.typeFramePlayer:ClearAllPoints()
-		self.typeFramePlayer:SetSize(16, 16)
-		self.typeFramePlayer:SetPoint("RIGHT", self.nameFrame, "RIGHT", -2, 0)
-		self.typeFramePlayer:SetFrameLevel(self.nameFrame:GetFrameLevel() + 8)
+		XPerl_Compact_PositionClassIcon(self, self.typeFramePlayer, self.typeFramePlayer.classTexture)
 	end
 	XPerl_Target_PositionLevelText(self)
 	XPerl_Target_UpdateLevel(self)

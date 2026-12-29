@@ -2300,7 +2300,7 @@ local function XPerl_Player_ConfigDefault(default)
 		threat			= 1,
 		threatMode		= "portraitFrame",
 		level			= 1,
-		classIcon		= 1,
+		_compactClassIconInitialized = true, -- own class icon off by default
 --		xpBar			= nil,
 --		repBar			= nil,
 		pvpIcon			= 1,

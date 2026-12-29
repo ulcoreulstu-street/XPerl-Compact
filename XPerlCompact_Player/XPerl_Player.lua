@@ -118,6 +118,7 @@ function XPerl_Player_OnLoad(self)
 	end
 	
 	
+	XPerl_Compact_UseThinBorder(self)
 	XPerl_RegisterPerlFrames(self, perlframes)--, self.runes
 
 	
@@ -645,7 +646,7 @@ local function XPerl_Player_PositionLevelText(self)
 	if pconf.portrait then
 		frame:SetPoint("BOTTOM", self.portraitFrame, "BOTTOM", 0, 2)
 	else
-		frame:SetPoint("RIGHT", self.nameFrame, "RIGHT", pconf.classIcon and -20 or -2, 0)
+		frame:SetPoint("RIGHT", self.nameFrame, "RIGHT", pconf.classIcon and -22 or -2, 0)
 	end
 	frame:SetFrameLevel((pconf.portrait and self.portraitFrame or self.nameFrame):GetFrameLevel() + 7)
 	if (frame.text) then
@@ -1248,18 +1249,13 @@ function XPerl_Player_Set_Bits(self)
 		self.portraitFrame:SetWidth(3)
 	end
 
-	-- Class icon sits inside the name bar, never to the left of the portrait.
+	-- The optional own-class icon is off by default; if enabled, inset it.
 	if self.classFrame then
-		self.classFrame:ClearAllPoints()
-		self.classFrame:SetSize(16, 16)
-		self.classFrame:SetPoint("RIGHT", self.nameFrame, "RIGHT", -2, 0)
-		self.classFrame:SetFrameLevel(self.nameFrame:GetFrameLevel() + 8)
-		self.classFrame.tex:ClearAllPoints()
-		self.classFrame.tex:SetAllPoints(self.classFrame)
+		XPerl_Compact_PositionClassIcon(self, self.classFrame, self.classFrame.tex)
 	end
 	if self.nameFrame.text then
 		local left = (not pconf.portrait and XPerlConfigHelper and XPerlConfigHelper.ShowTargetCounters == 1) and 22 or 2
-		local right = 2 + (pconf.classIcon and 18 or 0) + ((not pconf.portrait and pconf.level) and 38 or 0)
+		local right = 2 + (pconf.classIcon and 20 or 0) + ((not pconf.portrait and pconf.level) and 38 or 0)
 		self.nameFrame.text:ClearAllPoints()
 		self.nameFrame.text:SetPoint("TOPLEFT", self.nameFrame, "TOPLEFT", left, 0)
 		self.nameFrame.text:SetPoint("BOTTOMRIGHT", self.nameFrame, "BOTTOMRIGHT", -right, 0)

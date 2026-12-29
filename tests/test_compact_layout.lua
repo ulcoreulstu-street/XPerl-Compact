@@ -64,3 +64,90 @@ combat=false
 XPerl_Compact_PositionCounter(f,nil,true,false)
 XPerl_Compact_PositionCounter(nil,badge,true,false)
 print("Compact layout: normal/tall stats and portrait, no portrait, both counters, optional modules and combat guard passed.")
+
+-- Own class defaults are migrated once, without changing any other option.
+local legacy = {player={classIcon=1, scale=1.5},target={classIcon=1},focus={classIcon=1}}
+XPerl_Compact_InitPlayerClassIcon(legacy)
+assert(legacy.player.classIcon==nil and legacy.player._compactClassIconInitialized)
+assert(legacy.player.scale==1.5 and legacy.target.classIcon==1 and legacy.focus.classIcon==1)
+legacy.player.classIcon=1
+XPerl_Compact_InitPlayerClassIcon(legacy)
+assert(legacy.player.classIcon==1)
+XPerl_Compact_InitPlayerClassIcon(nil)
+XPerl_Compact_InitPlayerClassIcon({})
+
+local icon, texture = region(16),region(16)
+f.nameFrame.height=24
+XPerl_Compact_PositionClassIcon(f,icon,texture)
+assert(icon.width==14 and icon.height==14 and #icon.points==1)
+assert(icon.points[1][1]=="RIGHT" and icon.points[1][2]==f.nameFrame and icon.points[1][4]==-5)
+assert((f.nameFrame.height-icon.height)/2==5 and texture.allPoints==icon)
+f.nameFrame.height=20
+XPerl_Compact_PositionClassIcon(f,icon,texture)
+assert(icon.width==10 and icon.height==10)
+f.nameFrame.height=24
+combat=true
+local old=icon.points
+XPerl_Compact_PositionClassIcon(f,icon,texture)
+assert(icon.points==old and icon.width==10)
+combat=false
+
+-- Backdrop replacement must preserve both independent picker colors.
+local function makePanel()
+    local r=region(24)
+    r.bg={0.27,0.32,0.44,0.65}
+    r.edge={0.7,0.6,0.8,0.9}
+    r.bd={bgFile="flat-bg",edgeFile="client-tooltip",edgeSize=16,tile=true,tileSize=32,
+        insets={left=4,right=4,top=4,bottom=4}}
+    function r:GetBackdrop() return self.bd end
+    function r:GetBackdropColor() return table.unpack(self.bg) end
+    function r:GetBackdropBorderColor() return table.unpack(self.edge) end
+    function r:SetBackdrop(bd)
+        -- WoW copies the descriptor. Simulate reset of the picker colors.
+        self.bd={bgFile=bd.bgFile,edgeFile=bd.edgeFile,edgeSize=bd.edgeSize,tile=bd.tile,tileSize=bd.tileSize,
+          insets={left=bd.insets.left,right=bd.insets.right,top=bd.insets.top,bottom=bd.insets.bottom}}
+        self.bg={1,1,1,1}; self.edge={1,1,1,1}
+    end
+    function r:SetBackdropColor(...) self.bg={...} end
+    function r:SetBackdropBorderColor(...) self.edge={...} end
+    return r
+end
+local mainPanel, otherPanel = makePanel(),makePanel()
+local unit={FlashFrames={mainPanel,otherPanel}, partyid="player"}
+XPerl_Compact_UseThinBorder(unit)
+assert(unit.edgeFile:find("XPerl_ThinEdge",1,true) and unit.edgeSize==12 and unit.edgeInsets==2)
+assert(mainPanel.bd.edgeFile==unit.edgeFile and otherPanel.bd.edgeFile==unit.edgeFile)
+assert(mainPanel.bd.bgFile=="flat-bg" and mainPanel.bd.insets.right==2 and mainPanel.bd.tileSize==32)
+assert(mainPanel.bg[1]==0.27 and mainPanel.bg[4]==0.65 and mainPanel.edge[1]==0.7 and mainPanel.edge[4]==0.9)
+
+-- Exercise the actual aura-border implementation, including a switch between
+-- frame types and restoring the normal border after a debuff.
+local file=assert(io.open("XPerlCompact/XPerl.lua","rb"))
+local code=file:read("*a");file:close()
+local begin=assert(code:find("local bgDef = {bgFile =",1,true))
+local stop=assert(code:find("-- XPerl_GetSavePositionTable",begin,true))
+local config={highlightDebuffs={enable=1,border=1,frame=1},target={highlightDebuffs={}},
+    colour={frame={r=0.27,g=0.32,b=0.44,a=0.65},border={r=0.7,g=0.6,b=0.8,a=0.9}}}
+local getShow=function(c) return c.Magic end
+local loadFn=loadstring or load
+local factory=assert(loadFn("local conf, getShow, ArcaneExclusions = ...\n"..code:sub(begin,stop-1)))
+factory(config,getShow,{})
+DebuffTypeColor={Magic={r=0.1,g=0.2,b=1}}
+local hasAura=true
+function UnitClass() return "Warrior","WARRIOR" end
+function UnitDebuff(_,i)
+    if hasAura and i==1 then return "Spell",nil,"icon",1,"Magic" end
+end
+local standard={FlashFrames={makePanel()}}
+XPerl_CheckDebuffs(standard,"party1",true)
+assert(standard.FlashFrames[1].bd.edgeSize==16)
+XPerl_CheckDebuffs(unit,"player",false)
+assert(mainPanel.bd.edgeFile:find("XPerl_Curse",1,true) and mainPanel.bd.edgeSize==12)
+assert(mainPanel.edge[3]==1)
+hasAura=false
+XPerl_CheckDebuffs(unit,"player",false)
+assert(mainPanel.bd.edgeFile==unit.edgeFile and mainPanel.bd.edgeSize==12 and mainPanel.bd.insets.left==2)
+assert(mainPanel.bg[1]==0.27 and mainPanel.edge[1]==0.7)
+XPerl_CheckDebuffs(standard,"party1",true)
+assert(standard.FlashFrames[1].bd.edgeSize==16 and standard.FlashFrames[1].bd.insets.left==5)
+print("Compact appearance: one-time class-icon default, optional re-enable, inset geometry, independent picker colors and normal/debuff border transitions passed.")

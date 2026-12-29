@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.0.0-alpha05 — Compact frame appearance
+- Own class icon defaults to hidden; older Reborn profiles receive this setting once on activation. The existing player class-icon checkbox remains available.
+- Inset player (optional), target and focus class icons to 14 units with 5-unit right padding and vertical centering.
+- Player, target and focus use the bundled thin border with separately configurable edge and background colors; debuff highlight restores the same border.
+- No profile reset or layout migration.
+
 ## 2.0.0-alpha04 — Target-of-target auras
 - Always update both sibling aura containers on target-of-target and related frames, including when the last aura type is turned off.
 - Clear cached hidden icons and layout state when both types are disabled or the unit disappears; keep independent buff/debuff settings.

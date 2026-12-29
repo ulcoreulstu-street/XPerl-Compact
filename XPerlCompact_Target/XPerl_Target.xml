@@ -260,14 +260,14 @@
 				</Layers>
 			</Frame>
 
-			<Frame name="$parenttypeFramePlayer">
+			<Frame name="$parenttypeFramePlayer" hidden="true">
 				<Size>
-					<AbsDimension x="20" y="20"/>
+					<AbsDimension x="14" y="14"/>
 				</Size>
 				<Anchors>
-					<Anchor point="BOTTOMLEFT" relativePoint="BOTTOMRIGHT" relativeTo="$parentportraitFrame">
+					<Anchor point="RIGHT" relativePoint="RIGHT" relativeTo="$parentnameFrame">
 						<Offset>
-							<AbsDimension x="2" y="2"/>
+							<AbsDimension x="-5" y="0"/>
 						</Offset>
 					</Anchor>
 				</Anchors>
