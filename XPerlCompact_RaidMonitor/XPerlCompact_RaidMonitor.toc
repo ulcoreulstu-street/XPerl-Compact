@@ -1,5 +1,5 @@
 ﻿## Interface: 50400
-## Version: 2.0.0-alpha08
+## Version: 2.0.0-alpha09
 ## Title: XPerl Compact Reborn — Монитор рейда
 ## Title-ruRU: XPerl Compact Reborn — Монитор рейда
 ## Notes: Provides a casting monitor and mana status window.

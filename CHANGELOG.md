@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.0.0-alpha09 — Counter input and healing
+
+- Independent portrait counter hit regions, following unit scale and visibility.
+- Separate absorb values in the existing numeric column when enabled.
+- Incoming heal segment above health background, native API with optional loaded HealComm fallback.
+- LDB callbacks registered at object creation, supporting alternate click signatures.
+
 ## 2.0.0-alpha08 — Class icon polish
 
 - Trim the four corners of target/focus class icons using slices of the native 5.4.8 atlas, without a background or modern masking API.

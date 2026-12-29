@@ -43,3 +43,25 @@ XPerl_MinimapButton_Dragging(button,0); assert(config.minimap.radius==78); check
 w,h=0,0
 XPerl_MinimapButton_UpdatePosition(button); check(108,0)
 print("Minimap: legacy angle/radius, resized map, one anchor, scaled dragging, alt radius and unavailable dimensions passed.")
+-- Extract launcher click function and exercise both LDB and minimap signatures.
+local c=assert(code:find("function XPerl_MinimapButton_OnClick",1,true))
+local d=assert(code:find("-- XPerl_MinimapMenu_OnLoad",c,true))
+assert(loadfn(code:sub(c,d-1)))()
+GameTooltip={Hide=function() end}
+local opened,closed,menu=0,0,0
+XPerlLocked=1
+function XPerl_UnlockFrames() opened=opened+1 end
+function XPerl_LockFrames() closed=closed+1 end
+function XPerl_MinimapMenu() menu=menu+1 end
+XPerl_MinimapButton_OnClick({}, "LeftButton")
+XPerl_MinimapButton_OnClick("LeftButton")
+XPerl_MinimapButton_OnClick()
+XPerl_MinimapButton_OnClick({})
+XPerl_MinimapButton_OnClick({}, "RightButton")
+XPerl_MinimapButton_OnClick("RightButton")
+assert(opened==4 and menu==2)
+XPerlLocked=0; XPerl_Options={IsShown=function() return true end}
+XPerl_MinimapButton_OnClick({}, "LeftButton"); assert(closed==1)
+XPerl_Options.IsShown=function() return false end
+XPerl_MinimapButton_OnClick(); assert(opened==5)
+print("Launcher: frame/button, single button, no arguments, right-click menu, hidden options recovery passed.")

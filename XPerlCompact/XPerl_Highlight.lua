@@ -1504,7 +1504,7 @@ end
 function xpHigh:UNIT_HEAL_PREDICTION(unit)
 	local guid = UnitGUID(unit)
 	if (conf.highlight and conf.highlight.HEAL) then
-		local amount = UnitGetIncomingHeals(unit) or 0
+		local amount = XPerl_HealPrediction_Amount(unit)
 		if (amount and amount > 0 and not UnitIsDeadOrGhost(unit)) then
 			local health, healthmax = UnitHealth(unit), UnitHealthMax(unit)
 			local missing = healthmax - health
@@ -1690,9 +1690,9 @@ function xpHigh:OptionChange()
 
 	if (conf.highlight.enable and conf.highlight.HEAL) then
 		events = true
-		self:RegisterEvent("UNIT_HEAL_PREDICTION")
+		pcall(self.RegisterEvent, self, "UNIT_HEAL_PREDICTION")
 	else
-		self:UnregisterEvent("UNIT_HEAL_PREDICTION")
+		pcall(self.UnregisterEvent, self, "UNIT_HEAL_PREDICTION")
 		self:ClearAll("HEAL")
 	end
 

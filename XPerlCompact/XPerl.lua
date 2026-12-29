@@ -876,10 +876,16 @@ end
 -- Minimap Icon
 function XPerl_MinimapButton_OnClick(self, button)
 	GameTooltip:Hide()
-	if (button == "LeftButton") then
-		XPerl_Toggle()
-	elseif (button == "RightButton") then
-		XPerl_MinimapMenu(self)
+	-- LDB/SlideBar hosts may forward only the button, or omit it.
+	if type(self) == "string" and button == nil then button, self = self, nil end
+	if button == "RightButton" then
+		XPerl_MinimapMenu(self or XPerl_MinimapButton_Frame)
+	elseif button == nil or button == "LeftButton" then
+		if XPerlLocked == 1 or not XPerl_Options or not XPerl_Options:IsShown() then
+			XPerl_UnlockFrames()
+		else
+			XPerl_LockFrames()
+		end
 	end
 end
 
@@ -3635,22 +3641,7 @@ end
 -- XPerl_SetExpectedHealth
 function XPerl_SetExpectedHealth(self)
 	XPerl_Absorb_Update(self)
-	local bar = self.statsFrame.expectedHealth
-	if (bar) then
-		if (conf.highlight and conf.highlight.HEAL and type(UnitGetIncomingHeals) == "function") then
-			local amount = UnitGetIncomingHeals(self.partyid)
-			if (amount and amount > 0 and not UnitIsDeadOrGhost(self.partyid)) then
-				local healthMax = UnitHealthMax(self.partyid)
-				local health = UnitHealth(self.partyid)
-				
-				bar:Show()
-				bar:SetMinMaxValues(0, healthMax)
-				bar:SetValue(min(healthMax, health + amount))
-				return
-			end
-		end
-		bar:Hide()
-	end
+	XPerl_HealPrediction_Update(self)
 end
 
 -- Threat Display

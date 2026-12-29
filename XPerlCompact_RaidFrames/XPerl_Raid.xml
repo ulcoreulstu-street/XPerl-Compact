@@ -207,6 +207,7 @@
 								XPerl_SetChildMembers(self)
 								XPerl_RegisterBar(self)
 								self:SetFrameLevel(_G[self:GetParent():GetName().."healthBar"]:GetFrameLevel() - 1)
+								XPerl_HealPrediction_Prepare(self:GetParent())
 							</OnLoad>
 						</Scripts>
 					</StatusBar>

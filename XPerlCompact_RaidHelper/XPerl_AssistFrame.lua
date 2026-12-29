@@ -442,8 +442,8 @@ function XPerl_UpdateAssists()
 	--end
 
 	if (XPerlConfigHelper) and (XPerlConfigHelper.TargetCounters == 0) then
-		if (XPerl_Target_AssistFrame) then XPerl_Target_AssistFrame:Hide(); end
-		if (XPerl_Player_TargettingFrame) then XPerl_Player_TargettingFrame:Hide(); end
+		if (XPerl_Target_AssistFrame) then XPerl_Compact_SetCounterVisible(XPerl_Target_AssistFrame, false); end
+		if (XPerl_Player_TargettingFrame) then XPerl_Compact_SetCounterVisible(XPerl_Player_TargettingFrame, false); end
 		return
 	end
 
@@ -581,9 +581,9 @@ function XPerl_UpdateAssists()
 				end
 
 				XPerl_Player_TargettingFrametext:SetText(targettingCount)
-				XPerl_Player_TargettingFrame:Show()
+				XPerl_Compact_SetCounterVisible(XPerl_Player_TargettingFrame, true)
 			else
-				XPerl_Player_TargettingFrame:Hide()
+				XPerl_Compact_SetCounterVisible(XPerl_Player_TargettingFrame, false)
 			end
 		end
 
@@ -600,14 +600,14 @@ function XPerl_UpdateAssists()
 				if (targetname) then
 					XPerl_Target_AssistFrametext:SetText(assistCount)
 				end
-				XPerl_Target_AssistFrame:Show()
+				XPerl_Compact_SetCounterVisible(XPerl_Target_AssistFrame, true)
 			else
-				XPerl_Target_AssistFrame:Hide()
+				XPerl_Compact_SetCounterVisible(XPerl_Target_AssistFrame, false)
 			end
 		end
 	else
-		XPerl_Player_TargettingFrame:Hide()
-		XPerl_Target_AssistFrame:Hide()
+		XPerl_Compact_SetCounterVisible(XPerl_Player_TargettingFrame, false)
+		XPerl_Compact_SetCounterVisible(XPerl_Target_AssistFrame, false)
 	end
 
 	XPerl_FreeTable(oldPlayerAggro)

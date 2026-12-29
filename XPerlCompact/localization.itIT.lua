@@ -7,7 +7,7 @@ XPerl_ShortProductName	= "|cFFD00000X-Perl|r"
 XPerl_Author			= "|cFFFF8080Zek|r"
 XPerl_Description		= XPerl_ProductName.." di "..XPerl_Author
 
-XPerl_Version			= XPerl_Description.." - 2.0.0-alpha08"
+XPerl_Version			= XPerl_Description.." - 2.0.0-alpha09"
 XPerl_LongDescription	= "Sostituzione dell'UnitFrame del Personaggio, Famiglio, Gruppo, Bersaglio, Bersaglio del Bersaglio, Focus e Incursioni"
 XPerl_ModMenuIcon		= "Interface\\Icons\\INV_Misc_Gem_Pearl_02"
 

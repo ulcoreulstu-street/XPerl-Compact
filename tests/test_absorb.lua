@@ -32,7 +32,11 @@ local function region(name, h)
     function r:SetJustifyV(...) end
     function r:SetTextColor(...) end
     function r:CreateTexture(_,layer) local t=region(); self[layer]=t; return t end
-    function r:CreateFontString() self.label=region(); return self.label end
+    function r:CreateFontString()
+        local label=region()
+        if not self.label then self.label=label else self.sideLabel=label end
+        return label
+    end
     function r:RegisterEvent(event) if event=="UNIT_HEAL_ABSORB_AMOUNT_CHANGED" then error("unknown event") end end
     function r:SetScript(name, fn) self[name]=fn end
     return r
@@ -93,6 +97,13 @@ assert(not bars[1].shown and not bars[2].shown)
 exists=true
 dmg=0; heal=100; XPerl_Absorb_Update(frame)
 assert(bars[1].label.text=="0" and bars[2].value==100)
+frame.statsFrame.healthBar.percent=region("percent")
+XPerl_Absorb_Update(frame)
+assert(not bars[1].label.shown and bars[1].label.text=="" and bars[1].sideLabel.shown and bars[1].sideLabel.text=="0")
+assert(bars[2].sideLabel.text=="100" and bars[2].sideLabel.points[1][1]=="LEFT" and bars[2].sideLabel.points[1][3]=="RIGHT")
+dmg=15400; XPerl_Absorb_Update(frame); assert(bars[1].sideLabel.text=="15.4K")
+frame.statsFrame.healthBar.percent:Hide(); XPerl_Absorb_Update(frame)
+assert(bars[1].label.shown and not bars[1].sideLabel.shown)
 -- a throwing getter cannot break updates
 UnitGetTotalAbsorbs=function() error("not implemented") end
 XPerl_Absorb_Update(frame); assert(bars[1].value==0)

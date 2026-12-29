@@ -16,6 +16,7 @@
 	<Script file="XPerl_Profiles.lua"/>
 	<Script file="XPerl_HiddenDebuffs.lua"/>
 	<Script file="XPerl_Absorb.lua"/>
+	<Script file="XPerl_HealPrediction.lua"/>
 
 	<Button name="XPerl_BasicButton" virtual="true">
 		<Scripts>
@@ -212,6 +213,7 @@
 						XPerl_SetChildMembers(self)
 						XPerl_RegisterBar(self)
 						self:SetFrameLevel(_G[self:GetParent():GetName().."healthBar"]:GetFrameLevel() - 1)
+						XPerl_HealPrediction_Prepare(self:GetParent())
 					</OnLoad>
 				</Scripts>
 			</StatusBar>

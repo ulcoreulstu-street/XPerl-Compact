@@ -51,7 +51,7 @@ assert "XPerl_Options_Profiles_HealPrediction" in names
 assert "XPerl_Options_Profiles_HiddenDebuffs" in names
 for name in ("XPerl_Player_TargettingFrame","XPerl_Target_AssistFrame"):
     node=xml.find(f'.//x:Button[@name="{name}"]',ns)
-    assert node.attrib["frameStrata"]=="HIGH" and node.attrib["enableMouse"]=="true"
+    assert node.attrib["frameStrata"]=="DIALOG" and node.attrib["parent"]=="UIParent" and node.attrib["enableMouse"]=="true"
 print("Custom Sirus: unified profile controls, full absorb settings, existing aura filter and heal prediction.")
 
 target=ET.parse("XPerlCompact_Target/XPerl_Target.xml")

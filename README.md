@@ -1,6 +1,6 @@
 # XPerl Compact Reborn
 
-Experimental **2.0.0-alpha08** port for WoW 5.4.8 (Interface 50400), Sirus Reborn. This branch is separate from the stable 3.3.5a edition on main.
+Experimental **2.0.0-alpha09** port for WoW 5.4.8 (Interface 50400), Sirus Reborn. This branch is separate from the stable 3.3.5a edition on main.
 
 Based on X-Perl 3.7.5 r860 and the Reborn compatibility Alpha 01 that Anton tested on build 18414. The Compact layer adapts portrait level badges, target class/combo layout, named account-wide profiles (full settings and frame positions), scale slider synchronization, and configurable buff/debuff filtering for ordinary unit frames. The 5.4.8 modules and native heal prediction are retained. Player aura filtering is intentionally disabled because the 5.4.8 player aura module uses secure headers. The WotLK-specific absorption API was replaced by native MoP getters in alpha06. HD model adjustments and experimental extended aura limits are not ported in this alpha.
 
@@ -16,7 +16,7 @@ The own-class icon defaults to off. Earlier Reborn profiles receive this default
 
 ## Testing
 
-From the repository root, run `texlua tests/test_startup.lua all`, `texlua tests/test_startup.lua mixed`, `texlua tests/test_startup.lua none` and `texlua tests/test_profiles.lua`. Run `python3 tests/test_option_modules.py` to check addon IDs and simulate player-buff panel visibility. Run `texlua tests/test_compact_layout.lua` and `python3 tests/test_compact_xml.py` for the compact frame geometry and transparent counters. Run `texlua tests/test_absorb.lua` to test both absorb modes and missing APIs. Run `texlua tests/test_targettarget_auras.lua` to exercise all aura visibility combinations and re-enabling on target-family frames. These use mocked WoW API calls; they do not replace in-client tests. Check login, target swapping, focus, group/raid, combat, scale, profiles across fresh characters, and aura filtering in Reborn before promotion to a public release.
+From the repository root, run `texlua tests/test_startup.lua all`, `texlua tests/test_startup.lua mixed`, `texlua tests/test_startup.lua none` and `texlua tests/test_profiles.lua`. Run `python3 tests/test_option_modules.py` to check addon IDs and simulate player-buff panel visibility. Run `texlua tests/test_compact_layout.lua` and `python3 tests/test_compact_xml.py` for the compact frame geometry and transparent counters. Run `texlua tests/test_absorb.lua` to test both absorb modes and missing APIs. Run `texlua tests/test_heal_prediction.lua` and `texlua tests/test_minimap.lua` for incoming-heal overlays and launcher callbacks. Run `texlua tests/test_targettarget_auras.lua` to exercise all aura visibility combinations and re-enabling on target-family frames. These use mocked WoW API calls; they do not replace in-client tests. Check login, target swapping, focus, group/raid, combat, scale, profiles across fresh characters, and aura filtering in Reborn before promotion to a public release.
 
 ## Credits and license
 
@@ -30,3 +30,6 @@ Reapply absolute native health/portrait heights instead of inferring from render
 
 ### Alpha08
 Target and focus class icons use softly trimmed corner geometry; the combat swords have a separate name-bar slot and no longer overlap the class icon.
+
+### Alpha09
+Independent counter hit buttons, side-aligned absorb values, visible incoming-heal segments and robust launcher callbacks. Heal prediction uses the native client API or a compatible already-loaded LibHealComm-4.0, never estimated spell amounts.

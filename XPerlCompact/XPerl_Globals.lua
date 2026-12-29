@@ -347,14 +347,14 @@ local function XPerl_RegisterLDB()
 			type = "launcher",
 			text = XPerl_ShortProductName,
 			icon = XPerl_ModMenuIcon,
+			OnClick = function(...) XPerl_MinimapButton_OnClick(...) end,
+			OnTooltipShow = function(tooltip) XPerl_MinimapButton_Details(tooltip, true) end,
 		})
 
 		if (ldbSource) then
 			function ldbSource:Update()
 				self.text = XPerl_Version
 			end
-			ldbSource.OnClick = XPerl_MinimapButton_OnClick
-			ldbSource.OnTooltipShow = function(tooltip) XPerl_MinimapButton_Details(tooltip, true) end
 		end
 	end
 	XPerl_RegisterLDB = nil

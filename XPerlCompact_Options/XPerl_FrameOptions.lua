@@ -3396,6 +3396,7 @@ function XPerl_Options_Absorb_OnChanged()
 	if (XPerl_Absorb_RefreshAll) then
 		XPerl_Absorb_RefreshAll()
 	end
+	if XPerl_HealPrediction_RefreshAll then XPerl_HealPrediction_RefreshAll() end
 end
 
 

@@ -6,6 +6,10 @@ local function region(height, level)
     local f = {height = height, level = level or 1, points = {}}
     function f:GetHeight() return self.height end
     function f:SetScale(v) self.scale=v end
+    function f:GetScale() return self.scale or 1 end
+    function f:GetEffectiveScale() return self.scale or 1 end
+    function f:IsVisible() return not self.hidden end
+    function f:HookScript(event, handler) self[event]=handler end
     function f:SetFrameStrata(v) self.strata=v end
     function f:EnableMouse(v) self.mouse=v end
     function f:SetHitRectInsets(...) self.hit={...} end
@@ -31,6 +35,8 @@ local function region(height, level)
     function f:SetTexCoord(...) self.uv={...} end
     return f
 end
+UIParent=region(0)
+UIParent.scale=0.8
 local f = {
     nameFrame = region(24, 2),
     statsFrame = region(40, 2),
@@ -38,6 +44,11 @@ local f = {
     highlight = region(0),
 }
 f.highlight.tex = region(0)
+function f:HookScript(event, handler) self[event]=handler end
+function f:IsVisible() return not self.hidden end
+f.portraitFrame.scale=1.2
+f.portraitFrame.portrait3D=region(52)
+
 local function check(portrait, right, leftAnchor, rightAnchor, y)
     XPerl_Compact_UpdateHighlight(f, portrait, right)
     assert(#f.highlight.points == 2)
@@ -64,12 +75,20 @@ combat=false
 local badge = region(20)
 badge.backdrop={}; badge.gradient=region(18); badge.label=region(18); badge.hover=region(18)
 XPerl_Compact_PositionCounter(f,badge,true,false)
-assert(badge.parent==f and badge.points[1][1]=="TOPLEFT" and badge.points[1][2]==f.portraitFrame)
-assert(badge.width==20 and badge.height==18 and badge.level==18 and badge.backdrop==nil and badge.gradient.hidden)
-assert(badge.strata=="HIGH" and badge.mouse and badge.clicks=="LeftButtonUp")
-assert(badge.hit[1]==0 and badge.hit[2]==0 and badge.hit[3]==0 and badge.hit[4]==0)
+assert(badge.parent==UIParent and badge.points[1][1]=="TOPLEFT" and badge.points[1][2]==f.portraitFrame)
+assert(badge.width==20 and badge.height==18 and badge.level==100 and badge.backdrop==nil and badge.gradient.hidden)
+assert(badge.strata=="DIALOG" and badge.mouse and badge.clicks=="LeftButtonUp")
+assert(badge.hit[1]==-1 and badge.hit[2]==-1 and badge.hit[3]==-1 and badge.hit[4]==-1)
 assert(badge.label.allPoints==badge and badge.label.h=="CENTER" and badge.label.v=="MIDDLE")
 assert(badge.hover.allPoints==badge)
+assert(math.abs(badge.scale-1.5)<0.0001 and not f.portraitFrame.portrait3D.mouse)
+XPerl_Compact_SetCounterVisible(badge,true)
+assert(not badge.hidden)
+f.hidden=true; f:OnHide(); assert(badge.hidden)
+f.hidden=false; f:OnShow(); assert(not badge.hidden)
+f.portraitFrame.scale=1.6; badge:OnUpdate(); assert(badge.scale==2)
+XPerl_Compact_SetCounterVisible(badge,false)
+assert(badge.hidden); f:OnShow(); assert(badge.hidden)
 XPerl_Compact_PositionCounter(f,badge,true,true)
 assert(badge.points[1][1]=="TOPRIGHT" and badge.points[1][4]==-2)
 XPerl_Compact_PositionCounter(f,badge,nil,true)

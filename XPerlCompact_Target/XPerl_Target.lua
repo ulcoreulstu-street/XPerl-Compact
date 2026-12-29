@@ -1486,10 +1486,10 @@ function XPerl_Target_Set_Bits(self)
 	self.conf.buffs.size = tonumber(self.conf.buffs.size) or 20
 	XPerl_SetBuffSize(self)
 
-	if (conf.highlight.enable and conf.highlight.HEAL) then
-		self:RegisterEvent("UNIT_HEAL_PREDICTION")
+	if (conf.highlight.HEAL) then
+		pcall(self.RegisterEvent, self, "UNIT_HEAL_PREDICTION")
 	else
-		self:UnregisterEvent("UNIT_HEAL_PREDICTION")
+		pcall(self.UnregisterEvent, self, "UNIT_HEAL_PREDICTION")
 	end
 
 	XPerl_Target_SetWidth(self)

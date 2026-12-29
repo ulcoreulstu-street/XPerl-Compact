@@ -28,10 +28,46 @@ end
 
 -- A portrait badge is intentionally excluded from the global backdrop and
 -- gradient lists, and uses the name bar as a fallback without a portrait.
+local function CounterScale(counter)
+    local anchor = counter._compactAnchor
+    if not anchor then return end
+    local scale = anchor:GetEffectiveScale() / UIParent:GetEffectiveScale()
+    if scale > 0 and counter:GetScale() ~= scale then counter:SetScale(scale) end
+end
+
+local function CounterVisibility(counter)
+    local owner = counter._compactOwner
+    if counter._compactRequested and owner and owner:IsVisible()
+        and (owner ~= XPerl_Target or UnitExists("target")) then
+        CounterScale(counter)
+        counter:Show()
+    else
+        counter:Hide()
+    end
+end
+
+function XPerl_Compact_SetCounterVisible(counter, visible)
+    if not counter then return end
+    counter._compactRequested = visible
+    CounterVisibility(counter)
+end
+
 function XPerl_Compact_PositionCounter(frame, counter, portraitEnabled, portraitRight)
     if InCombatLockdown() or not (frame and counter and frame.portraitFrame and frame.nameFrame) then return end
     local anchor = portraitEnabled and frame.portraitFrame or frame.nameFrame
-    if counter:GetParent() ~= frame then counter:SetParent(frame) end
+    -- Reborn's 3D model/secure unit hit region can cover a child badge even
+    -- when its render level is raised. Make the badge an independent button.
+    if counter:GetParent() ~= UIParent then counter:SetParent(UIParent) end
+    counter._compactAnchor = anchor
+    if not counter._compactOwner then
+        counter._compactOwner = frame
+        frame:HookScript("OnHide", function() counter:Hide() end)
+        frame:HookScript("OnShow", function() CounterVisibility(counter) end)
+        counter:HookScript("OnUpdate", function(self) CounterScale(self) end)
+    end
+    local model = frame.portraitFrame.portrait3D
+    if model then model:EnableMouse(false) end
+    CounterScale(counter)
     counter:ClearAllPoints()
     counter:SetSize(20, 18)
     local right = portraitEnabled and portraitRight
@@ -40,11 +76,10 @@ function XPerl_Compact_PositionCounter(frame, counter, portraitEnabled, portrait
     else
         counter:SetPoint("TOPLEFT", anchor, "TOPLEFT", 2, -2)
     end
-    counter:SetScale(1)
-    counter:SetFrameStrata("HIGH")
-    counter:SetFrameLevel(anchor:GetFrameLevel() + 15)
+    counter:SetFrameStrata("DIALOG")
+    counter:SetFrameLevel(100)
     counter:EnableMouse(true)
-    counter:SetHitRectInsets(0, 0, 0, 0)
+    counter:SetHitRectInsets(-1, -1, -1, -1)
     counter:RegisterForClicks("LeftButtonUp")
     local label = counter:GetFontString()
     if label then
@@ -60,6 +95,7 @@ function XPerl_Compact_PositionCounter(frame, counter, portraitEnabled, portrait
     end
     if counter.SetBackdrop then counter:SetBackdrop(nil) end
     if counter.gradient then counter.gradient:Hide() end
+    CounterVisibility(counter)
 end
 
 -- Compact defaults: the player already knows their own class. On the

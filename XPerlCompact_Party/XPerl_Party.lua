@@ -1607,10 +1607,10 @@ function XPerl_Party_Set_Bits()
 		end
 	end
 
-	if (conf.highlight.enable and conf.highlight.HEAL) then
-		XPerl_Party_Events_Frame:RegisterEvent("UNIT_HEAL_PREDICTION")
+	if (conf.highlight.HEAL) then
+		pcall(XPerl_Party_Events_Frame.RegisterEvent, XPerl_Party_Events_Frame, "UNIT_HEAL_PREDICTION")
 	else
-		XPerl_Party_Events_Frame:UnregisterEvent("UNIT_HEAL_PREDICTION")
+		pcall(XPerl_Party_Events_Frame.UnregisterEvent, XPerl_Party_Events_Frame, "UNIT_HEAL_PREDICTION")
 	end
 
 	XPerl_Party_SetInitialAttributes()

@@ -146,13 +146,23 @@ local function MakeVisual(frame, spec)
     label:SetJustifyH("CENTER")
     label:SetJustifyV("MIDDLE")
     label:SetTextColor(1, 1, 1)
+    local sideLabel = bar:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    sideLabel:SetPoint("LEFT", bar, "RIGHT", 0, 1)
+    sideLabel:SetWidth(35)
+    sideLabel:SetJustifyH("LEFT")
+    sideLabel:SetTextColor(1, 1, 1)
+    sideLabel:Hide()
+    if XPerl_RegisterUnitText then
+        XPerl_RegisterUnitText(label)
+        XPerl_RegisterUnitText(sideLabel)
+    end
     local overlay = hp:CreateTexture(nil, "ARTWORK")
     overlay:SetDrawLayer("ARTWORK", 2)
     local dir = spec.direction
     overlay:SetPoint("TOP"..dir, hp, "TOP"..dir, 0, 0)
     overlay:SetPoint("BOTTOM"..dir, hp, "BOTTOM"..dir, 0, 0)
     bar:Hide(); overlay:Hide()
-    return {row = bar, label = label, overlay = overlay}
+    return {row = bar, label = label, sideLabel = sideLabel, overlay = overlay}
 end
 
 local function Amount(api, unit)
@@ -181,7 +191,23 @@ function XPerl_Absorb_Update(frame)
                 if c.separateBar and visual.rowReady then
                     visual.row:SetMinMaxValues(0, math.max(1, maxHealth, amount))
                     visual.row:SetValue(amount)
-                    visual.label:SetText(tostring(math.floor(amount + 0.5)))
+                    local hp = frame.statsFrame.healthBar
+                    local mp = frame.statsFrame.manaBar
+                    local side = (hp.percent and hp.percent:IsShown()) or
+                        (mp and mp.percent and mp.percent:IsShown())
+                    local label = amount >= 1000000 and string.format("%.1fM", amount / 1000000)
+                        or amount >= 10000 and string.format("%.1fK", amount / 1000)
+                        or tostring(math.floor(amount + 0.5))
+                    if side then
+                        visual.label:SetText("")
+                        visual.label:Hide()
+                        visual.sideLabel:SetText(label)
+                        visual.sideLabel:Show()
+                    else
+                        visual.sideLabel:Hide()
+                        visual.label:SetText(label)
+                        visual.label:Show()
+                    end
                     visual.row:Show()
                 else
                     visual.row:Hide()

@@ -581,10 +581,10 @@ function XPerl_Party_Pet_Set_Bits1(self)
 		end
 	end
 
-	if (conf.highlight.enable and conf.highlight.HEAL) then
-		self:RegisterEvent("UNIT_HEAL_PREDICTION")
+	if (conf.highlight.HEAL) then
+		pcall(self.RegisterEvent, self, "UNIT_HEAL_PREDICTION")
 	else
-		self:UnregisterEvent("UNIT_HEAL_PREDICTION")
+		pcall(self.UnregisterEvent, self, "UNIT_HEAL_PREDICTION")
 	end
 
 	SetAllBuffs(self.buffFrame, self.buffFrame.debuff)
