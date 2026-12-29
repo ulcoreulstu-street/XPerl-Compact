@@ -47,7 +47,7 @@ if mode == "mixed" then
     assert(XPERL_HIGHLIGHT_SPELLS.pomSpells[33076] == 30)
 end
 for _, file in ipairs({
-    "XPerlCompact/XPerl.lua", "XPerlCompact/XPerl_Highlight.lua", "XPerlCompact_RaidFrames/XPerl_Raid.lua"
+    "XPerlCompact/XPerl_Absorb.lua", "XPerlCompact/XPerl.lua", "XPerlCompact/XPerl_Highlight.lua", "XPerlCompact_RaidFrames/XPerl_Raid.lua"
 }) do
     local ok, err = pcall(dofile,root..file)
     print(file,ok,err or "")

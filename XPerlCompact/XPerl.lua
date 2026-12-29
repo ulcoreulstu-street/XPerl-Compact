@@ -3629,9 +3629,10 @@ end
 
 -- XPerl_SetExpectedHealth
 function XPerl_SetExpectedHealth(self)
+	XPerl_Absorb_Update(self)
 	local bar = self.statsFrame.expectedHealth
 	if (bar) then
-		if (conf.highlight and conf.highlight.HEAL) then
+		if (conf.highlight and conf.highlight.HEAL and type(UnitGetIncomingHeals) == "function") then
 			local amount = UnitGetIncomingHeals(self.partyid)
 			if (amount and amount > 0 and not UnitIsDeadOrGhost(self.partyid)) then
 				local healthMax = UnitHealthMax(self.partyid)

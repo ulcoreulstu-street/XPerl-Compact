@@ -38,3 +38,18 @@ for name in ("XPerl_Player_TargettingFrame","XPerl_Target_AssistFrame"):
  assert name+":SetBackdropBorderColor" not in logic
  assert "XPerl_Compact_PositionCounter" in config
 print("Compact XML: correct initial class and highlight anchors, transparent counters, click + tooltip retained.")
+options=ET.parse("XPerlCompact_Options/XPerl_FrameOptions.xml")
+custom=options.find('.//x:Frame[@name="$parent_Profiles"]',ns)
+assert custom is not None
+names={e.get("name") for e in custom.iter()}
+assert "XPerl_Options_Profiles_Name" not in names
+assert "XPerl_Options_Profiles_AutoApply" not in names
+assert "$parent_AutoApply" in {e.get("name") for e in options.find('.//x:Frame[@name="$parent_Layout"]',ns).iter()}
+for name in ("Enable","Party","Raid","Texture","Color","ModeSeparate","ModeOverlay","HealEnable","HealTexture","HealColor","HealModeSeparate","HealModeOverlay"):
+    assert "XPerl_Options_Profiles_Absorb_"+name in names
+assert "XPerl_Options_Profiles_HealPrediction" in names
+assert "XPerl_Options_Profiles_HiddenDebuffs" in names
+for name in ("XPerl_Player_TargettingFrame","XPerl_Target_AssistFrame"):
+    node=xml.find(f'.//x:Button[@name="{name}"]',ns)
+    assert node.attrib["frameStrata"]=="HIGH" and node.attrib["enableMouse"]=="true"
+print("Custom Sirus: unified profile controls, full absorb settings, existing aura filter and heal prediction.")

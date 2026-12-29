@@ -15,6 +15,7 @@
 	<Script file="XPerl_Slash.lua"/>
 	<Script file="XPerl_Profiles.lua"/>
 	<Script file="XPerl_HiddenDebuffs.lua"/>
+	<Script file="XPerl_Absorb.lua"/>
 
 	<Button name="XPerl_BasicButton" virtual="true">
 		<Scripts>

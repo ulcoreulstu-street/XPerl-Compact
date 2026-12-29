@@ -210,7 +210,7 @@
 	</Frame>
 
 	-- These two frames add to X-Perl UnitFrames. If X-Perl not loaded, then WoW will just ignore these without error
-	<Button name="XPerl_Player_TargettingFrame" parent="UIParent" enableMouse="true" text="0" hidden="true">
+	<Button name="XPerl_Player_TargettingFrame" parent="UIParent" frameStrata="HIGH" enableMouse="true" text="0" hidden="true">
 		<Size>
 			<AbsDimension x="20" y="18"/>
 		</Size>
@@ -255,7 +255,7 @@
 		</Scripts>
 	</Button>
 
-	<Button name="XPerl_Target_AssistFrame" hidden="true">
+	<Button name="XPerl_Target_AssistFrame" frameStrata="HIGH" enableMouse="true" hidden="true">
 		<Size>
 			<AbsDimension x="20" y="18"/>
 		</Size>

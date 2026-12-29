@@ -1,0 +1,332 @@
+-- Native MoP damage and heal absorb displays. No assumptions about custom Sirus aura IDs.
+local ABSORB_RGB = {r = 0.4, g = 0.7, b = 1.0}
+local HEALABSORB_RGB = {r = 0.9, g = 0.2, b = 0.4}
+
+function XPerl_Absorb_Defaults()
+	return {
+		enable		= nil,
+		party		= 1,
+		raid		= 1,
+		texture		= {"Default", "Interface\\TargetingFrame\\UI-StatusBar"},
+		color		= {r = ABSORB_RGB.r, g = ABSORB_RGB.g, b = ABSORB_RGB.b},
+		separateBar	= 1,
+		overlay		= nil,
+		healAbsorb	= {
+			enable		= nil,
+			texture		= {"Default", "Interface\\TargetingFrame\\UI-StatusBar"},
+			color		= {r = HEALABSORB_RGB.r, g = HEALABSORB_RGB.g, b = HEALABSORB_RGB.b},
+			separateBar	= nil,
+			overlay		= 1,
+		},
+	}
+end
+
+function XPerl_Absorb_EnsureConfig(db)
+	if (not db) then
+		return XPerl_Absorb_Defaults()
+	end
+	-- Unchecked options store nil (GetChecked). Do not treat nil as "missing" for
+	-- enable/party/raid/healAbsorb.enable — that would restore defaults on tab change / login.
+	if (not db.absorb) then
+		db.absorb = XPerl_Absorb_Defaults()
+	else
+		local d = XPerl_Absorb_Defaults()
+		if (not db.absorb.texture) then
+			db.absorb.texture = d.texture
+		end
+		if (not db.absorb.color) then
+			db.absorb.color = d.color
+		end
+		if (not db.absorb.separateBar and not db.absorb.overlay) then
+			db.absorb.separateBar = 1
+			db.absorb.overlay = nil
+		end
+		if (not db.absorb.healAbsorb) then
+			db.absorb.healAbsorb = d.healAbsorb
+		else
+			local h = db.absorb.healAbsorb
+			if (not h.texture) then
+				h.texture = d.healAbsorb.texture
+			end
+			if (not h.color) then
+				h.color = d.healAbsorb.color
+			end
+			if (not h.separateBar and not h.overlay) then
+				h.overlay = 1
+				h.separateBar = nil
+			end
+		end
+	end
+	return db.absorb
+end
+
+local frames = setmetatable({}, {__mode = "k"})
+local conf
+local pending
+local specs = {
+    {key = "damage", api = "UnitGetTotalAbsorbs", direction = "RIGHT"},
+    {key = "healing", api = "UnitGetTotalHealAbsorbs", direction = "LEFT"},
+}
+
+local function Config()
+    return conf and XPerl_Absorb_EnsureConfig(conf)
+end
+
+local function Kind(frame)
+    local name = frame:GetName() or ""
+    if name == "XPerl_Player" or name == "XPerl_Target" or name == "XPerl_Focus" then return "unit" end
+    if name:match("^XPerl_party%d+$") then return "party" end
+    if name:match("^XPerl_Raid_Grp%d+UnitButton%d+$") or
+       (name:match("^XPerl_Raid_Grp%d+") and frame.statsFrame and frame.statsFrame.healthBar) then
+        return "raid"
+    end
+end
+
+local function Enabled(cfg, kind, spec)
+    if not cfg or not kind or (kind == "party" and not cfg.party) or (kind == "raid" and not cfg.raid) then return end
+    local c = spec.key == "healing" and cfg.healAbsorb or cfg
+    if c and c.enable and type(_G[spec.api]) == "function" then return c end
+end
+
+local function Extra(kind)
+    local cfg, total = Config(), 0
+    for _, spec in ipairs(specs) do
+        local c = Enabled(cfg, kind, spec)
+        if c and c.separateBar then total = total + (kind == "raid" and 8 or 12) end
+    end
+    return total
+end
+
+function XPerl_Absorb_RaidExtra()
+    return Extra("raid")
+end
+
+-- Track unmodified dimensions; repeated option updates must not accumulate size.
+local function Resize(region, extra)
+    if not region then return end
+    local current = region:GetHeight()
+    if region._absorbAppliedHeight ~= current then
+        region._absorbNativeHeight = current
+    end
+    local base = region._absorbNativeHeight or current
+    local height = base + extra
+    if height ~= current then region:SetHeight(height) end
+    region._absorbAppliedHeight = height
+end
+
+function XPerl_Absorb_SetNativeHeight(region, height)
+    local extra = (region._absorbAppliedHeight or 0) - (region._absorbNativeHeight or 0)
+    region._absorbNativeHeight = height
+    if InCombatLockdown() then height = height + math.max(0, extra) end
+    region._absorbAppliedHeight = height
+    region:SetHeight(height)
+end
+
+function XPerl_Absorb_GetExtra(frame)
+    local state = frames[frame]
+    return state and state.extra or 0
+end
+
+function XPerl_Absorb_SetPortraitHeight(frame, height)
+    local extra = XPerl_Absorb_GetExtra(frame)
+    XPerl_Absorb_SetNativeHeight(frame.portraitFrame, height)
+    if not InCombatLockdown() then Resize(frame.portraitFrame, extra) end
+end
+
+local function HideVisual(visual)
+    if visual then visual.row:Hide(); visual.overlay:Hide() end
+end
+
+local function MakeVisual(frame, spec)
+    local hp = frame.statsFrame.healthBar
+    local bar = CreateFrame("StatusBar", nil, frame.statsFrame)
+    bar:EnableMouse(false)
+    bar:SetFrameLevel(hp:GetFrameLevel())
+    local bg = bar:CreateTexture(nil, "BACKGROUND")
+    bg:SetAllPoints(bar)
+    bg:SetTexture(0.07, 0.07, 0.07, 0.8)
+    local label = bar:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    label:SetAllPoints(bar)
+    label:SetJustifyH("CENTER")
+    label:SetJustifyV("MIDDLE")
+    label:SetTextColor(1, 1, 1)
+    local overlay = hp:CreateTexture(nil, "ARTWORK")
+    overlay:SetDrawLayer("ARTWORK", 2)
+    local dir = spec.direction
+    overlay:SetPoint("TOP"..dir, hp, "TOP"..dir, 0, 0)
+    overlay:SetPoint("BOTTOM"..dir, hp, "BOTTOM"..dir, 0, 0)
+    bar:Hide(); overlay:Hide()
+    return {row = bar, label = label, overlay = overlay}
+end
+
+local function Amount(api, unit)
+    if type(_G[api]) ~= "function" then return 0 end
+    local ok, amount = pcall(_G[api], unit)
+    amount = ok and tonumber(amount) or 0
+    if not amount or amount ~= amount or amount == math.huge then return 0 end
+    return math.max(0, amount)
+end
+
+function XPerl_Absorb_Update(frame)
+    local state = frames[frame]
+    if not state then return end
+    local cfg = Config()
+    local unit = frame.partyid or (frame.GetAttribute and frame:GetAttribute("unit"))
+    local visible = frame:IsVisible() and unit and UnitExists(unit)
+    local maxHealth = visible and UnitHealthMax(unit) or 0
+    for _, spec in ipairs(specs) do
+        local visual = state[spec.key]
+        local c = Enabled(cfg, state.kind, spec)
+        if visual then
+            if not c or not visible or maxHealth <= 0 then
+                HideVisual(visual)
+            else
+                local amount = Amount(spec.api, unit)
+                if c.separateBar and visual.rowReady then
+                    visual.row:SetMinMaxValues(0, math.max(1, maxHealth, amount))
+                    visual.row:SetValue(amount)
+                    visual.label:SetText(tostring(math.floor(amount + 0.5)))
+                    visual.row:Show()
+                else
+                    visual.row:Hide()
+                end
+                if c.overlay and amount > 0 then
+                    visual.overlay:SetWidth(math.max(0.01, frame.statsFrame.healthBar:GetWidth() * math.min(1, amount / maxHealth)))
+                    visual.overlay:Show()
+                else
+                    visual.overlay:Hide()
+                end
+            end
+        end
+    end
+end
+
+-- Invoked by the existing native layout code before setting health anchors.
+-- Never alter protected unit-frame geometry in combat.
+function XPerl_Absorb_PrepareLayout(frame)
+    local kind = Kind(frame)
+    if not kind then return 0 end
+    local state = frames[frame]
+    if InCombatLockdown() then
+        local cfg = Config()
+        if Extra(kind) ~= (state and state.extra or 0) or
+            (not state and (Enabled(cfg, kind, specs[1]) or Enabled(cfg, kind, specs[2]))) then
+            pending = true
+        end
+        return state and state.extra or 0
+    end
+    if not state then state = {kind = kind, extra = 0}; frames[frame] = state end
+    local cfg = Config()
+    local extra = Extra(kind)
+    local previous = state.extra
+    state.extra = extra
+    if extra ~= 0 or previous ~= 0 then
+        Resize(frame.statsFrame, extra)
+        if kind ~= "raid" then Resize(frame.portraitFrame, extra) end
+        if frame ~= XPerl_Player and kind ~= "raid" then Resize(frame, extra) end
+        if kind == "party" and frame.levelFrame and not frame.portraitFrame:IsShown() then
+            Resize(frame.levelFrame, extra)
+        end
+    end
+    for _, spec in ipairs(specs) do
+        local c = Enabled(cfg, kind, spec)
+        local visual = state[spec.key]
+        if c then
+            if not visual then visual = MakeVisual(frame, spec); state[spec.key] = visual end
+            local tex = c.texture[2] or "Interface\\TargetingFrame\\UI-StatusBar"
+            local r, g, b = c.color.r, c.color.g, c.color.b
+            visual.row:SetStatusBarTexture(tex)
+            visual.row:SetStatusBarColor(r, g, b)
+            visual.overlay:SetTexture(tex)
+            visual.overlay:SetVertexColor(r, g, b, 0.68)
+        else
+            HideVisual(visual)
+        end
+    end
+    return extra
+end
+
+function XPerl_Absorb_LayoutRows(frame)
+    if InCombatLockdown() then return end
+    local state = frames[frame]
+    if not state then return end
+    local cfg, offset = Config(), 0
+    local rowHeight = state.kind == "raid" and 8 or 12
+    local hp = frame.statsFrame.healthBar
+    for _, spec in ipairs(specs) do
+        local visual = state[spec.key]
+        local c = Enabled(cfg, state.kind, spec)
+        if visual then
+            visual.rowReady = c and c.separateBar
+            if visual.rowReady then
+                visual.row:ClearAllPoints()
+                visual.row:SetPoint("BOTTOMLEFT", hp, "TOPLEFT", 0, offset + 1)
+                visual.row:SetPoint("BOTTOMRIGHT", hp, "TOPRIGHT", 0, offset + 1)
+                visual.row:SetHeight(rowHeight - 1)
+                offset = offset + rowHeight
+            end
+        end
+    end
+    XPerl_Absorb_Update(frame)
+    if state.kind == "unit" and frame.conf and XPerl_Compact_UpdateHighlight then
+        XPerl_Compact_UpdateHighlight(frame, frame.conf.portrait, frame ~= XPerl_Player)
+    end
+end
+
+function XPerl_Absorb_LayoutRaid(frame, fullHeight, statsHeight)
+    if InCombatLockdown() then
+        if not frames[frame] and (Extra("raid") > 0 or Enabled(Config(), "raid", specs[1]) or Enabled(Config(), "raid", specs[2])) then pending = true end
+        return
+    end
+    XPerl_Absorb_SetNativeHeight(frame, fullHeight)
+    XPerl_Absorb_SetNativeHeight(frame.statsFrame, statsHeight)
+    local extra = XPerl_Absorb_PrepareLayout(frame)
+    Resize(frame, extra)
+    local hp = frame.statsFrame.healthBar
+    hp:ClearAllPoints()
+    hp:SetPoint("TOPLEFT", frame.statsFrame, "TOPLEFT", 3, -3 - extra)
+    hp:SetPoint("BOTTOMRIGHT", frame.statsFrame, "TOPRIGHT", -3, -18 - extra)
+    XPerl_Absorb_LayoutRows(frame)
+end
+
+function XPerl_Absorb_APIStatus()
+    local missing = {}
+    for _, spec in ipairs(specs) do
+        if type(_G[spec.api]) ~= "function" then table.insert(missing, spec.api) end
+    end
+    if #missing == 0 then return "" end
+    return (XPERL_CONF_ABSORB_API_MISSING or "Client API unavailable:") .. "\n" .. table.concat(missing, "\n")
+end
+
+function XPerl_Absorb_RefreshAll()
+    if InCombatLockdown() then pending = true; return end
+    pending = nil
+    if conf and XPerl_OptionActions then XPerl_OptionActions() end
+    for frame in pairs(frames) do XPerl_Absorb_Update(frame) end
+end
+
+XPerl_RequestConfig(function(new)
+    conf = new
+    if conf then XPerl_Absorb_EnsureConfig(conf) end
+end, "$Revision: absorb-reborn $")
+
+local watch = CreateFrame("Frame")
+for _, event in ipairs({"UNIT_ABSORB_AMOUNT_CHANGED", "UNIT_HEAL_ABSORB_AMOUNT_CHANGED",
+    "PLAYER_ENTERING_WORLD", "PLAYER_REGEN_ENABLED", "PLAYER_TARGET_CHANGED", "PLAYER_FOCUS_CHANGED"}) do
+    pcall(watch.RegisterEvent, watch, event)
+end
+watch:SetScript("OnEvent", function(self, event)
+    if event == "PLAYER_REGEN_ENABLED" and pending then XPerl_Absorb_RefreshAll() end
+    for frame in pairs(frames) do XPerl_Absorb_Update(frame) end
+end)
+-- Some custom clients expose the MoP getters but omit absorb-change events.
+local elapsed = 0
+watch:SetScript("OnUpdate", function(self, dt)
+    elapsed = elapsed + dt
+    if elapsed < 0.25 then return end
+    elapsed = 0
+    local c = Config()
+    if c and (c.enable or c.healAbsorb.enable) then
+        for frame in pairs(frames) do XPerl_Absorb_Update(frame) end
+    end
+end)

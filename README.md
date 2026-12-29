@@ -1,23 +1,26 @@
 # XPerl Compact Reborn
 
-Experimental **2.0.0-alpha05** port for WoW 5.4.8 (Interface 50400), Sirus Reborn. This branch is separate from the stable 3.3.5a edition on main.
+Experimental **2.0.0-alpha06** port for WoW 5.4.8 (Interface 50400), Sirus Reborn. This branch is separate from the stable 3.3.5a edition on main.
 
-Based on X-Perl 3.7.5 r860 and the Reborn compatibility Alpha 01 that Anton tested on build 18414. The Compact layer adapts portrait level badges, target class/combo layout, named account-wide profiles (full settings and frame positions), scale slider synchronization, and configurable buff/debuff filtering for ordinary unit frames. The 5.4.8 modules and native heal prediction are retained. Player aura filtering is intentionally disabled because the 5.4.8 player aura module uses secure headers. The WotLK-specific custom absorption overlay, HD model adjustments and experimental extended aura limits are not ported in this alpha.
+Based on X-Perl 3.7.5 r860 and the Reborn compatibility Alpha 01 that Anton tested on build 18414. The Compact layer adapts portrait level badges, target class/combo layout, named account-wide profiles (full settings and frame positions), scale slider synchronization, and configurable buff/debuff filtering for ordinary unit frames. The 5.4.8 modules and native heal prediction are retained. Player aura filtering is intentionally disabled because the 5.4.8 player aura module uses secure headers. The WotLK-specific absorption API was replaced by native MoP getters in alpha06. HD model adjustments and experimental extended aura limits are not ported in this alpha.
 
 ## Installation
 
 Close Reborn, back up its WTF folder and move aside all existing XPerl and XPerlCompact folders from that client's Interface/AddOns. Copy all 16 XPerlCompact* directories to Interface/AddOns and enable the needed modules. Use /xperl for settings and /xpreborn for read-only diagnostics. Do not install alongside other X-Perl variants; the global frame identifiers overlap. Do not overwrite your stable 3.3.5a install or import its profile SavedVariables directly. Launcher update URLs remain disabled on this branch while testing.
 
-Create and save a named profile in the Profiles tab or bottom-left profile list. Load that same name on another character to apply settings and positions. Existing legacy position-only list entries still load only positions. The bottom-right character settings copy remains available. Configuration can be shared or character-specific per the existing Individual Settings checkbox.
+Create and save a named profile in the bottom-left profile list. Load that same name on another character to apply settings and positions. Existing legacy position-only list entries still load only positions. The bottom-right character settings copy remains available. Configuration can be shared or character-specific per the existing Individual Settings checkbox.
 
 ## Appearance
 
-The own-class icon defaults to off. Earlier Reborn profiles receive this default once when activated; turn the Player tab class-icon checkbox back on if desired. The target/focus icons remain independent. Player, target and focus use the bundled thin edge, retaining color, transparency and debuff highlighting.
+The own-class icon defaults to off. Earlier Reborn profiles receive this default once when activated; turn the Player tab class-icon checkbox back on if desired. The target/focus icons remain independent. Player, target and focus use a bundled single rounded edge, retaining color, transparency and debuff highlighting.
 
 ## Testing
 
-From the repository root, run `texlua tests/test_startup.lua all`, `texlua tests/test_startup.lua mixed`, `texlua tests/test_startup.lua none` and `texlua tests/test_profiles.lua`. Run `python3 tests/test_option_modules.py` to check addon IDs and simulate player-buff panel visibility. Run `texlua tests/test_compact_layout.lua` and `python3 tests/test_compact_xml.py` for the compact frame geometry and transparent counters. Run `texlua tests/test_targettarget_auras.lua` to exercise all aura visibility combinations and re-enabling on target-family frames. These use mocked WoW API calls; they do not replace in-client tests. Check login, target swapping, focus, group/raid, combat, scale, profiles across fresh characters, and aura filtering in Reborn before promotion to a public release.
+From the repository root, run `texlua tests/test_startup.lua all`, `texlua tests/test_startup.lua mixed`, `texlua tests/test_startup.lua none` and `texlua tests/test_profiles.lua`. Run `python3 tests/test_option_modules.py` to check addon IDs and simulate player-buff panel visibility. Run `texlua tests/test_compact_layout.lua` and `python3 tests/test_compact_xml.py` for the compact frame geometry and transparent counters. Run `texlua tests/test_absorb.lua` to test both absorb modes and missing APIs. Run `texlua tests/test_targettarget_auras.lua` to exercise all aura visibility combinations and re-enabling on target-family frames. These use mocked WoW API calls; they do not replace in-client tests. Check login, target swapping, focus, group/raid, combat, scale, profiles across fresh characters, and aura filtering in Reborn before promotion to a public release.
 
 ## Credits and license
 
 Original X-Perl UnitFrames by Zek (Nymbia) and community maintainers. Sirus adaptation lineage associated with Sesqiwake; Compact edition maintained by Ulcore@. Distributed under GNU GPL v3; see XPerlCompact/LICENSE.txt. Original notices retained.
+
+### Alpha06
+Custom Sirus now contains aura filtering, native MoP absorb / heal-absorb controls and the existing heal prediction switch. Named profiles and login auto-apply are in the sidebar; active profile is green. Absorb displays start disabled and use the native UnitGetTotalAbsorbs / UnitGetTotalHealAbsorbs getters when available. Separate rows and overlays support player, target, focus and optionally party and raid members.

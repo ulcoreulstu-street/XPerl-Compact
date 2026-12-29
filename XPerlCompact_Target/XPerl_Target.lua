@@ -684,7 +684,7 @@ function XPerl_Target_SetManaType(self)
 			self.statsFrame.manaBar:Hide()
 
 			if (self == XPerl_Target or self == XPerl_Focus) then
-				self.statsFrame:SetHeight(28 + ((conf.bar.fat or 0) * 2))
+				XPerl_Absorb_SetNativeHeight(self.statsFrame, 28 + ((conf.bar.fat or 0) * 2))
 				XPerl_StatsFrameSetup(self)
 				XPerl_Compact_UpdateHighlight(self, self.conf.portrait, true)
 			end
@@ -698,7 +698,7 @@ function XPerl_Target_SetManaType(self)
 		self.statsFrame.manaBar:Show()
 		self.statsFrame.manaBar.text:Show()
 		if (self == XPerl_Target or self == XPerl_Focus) then
-			self.statsFrame:SetHeight(40)
+			XPerl_Absorb_SetNativeHeight(self.statsFrame, 40)
 			XPerl_StatsFrameSetup(self)
 			XPerl_Compact_UpdateHighlight(self, self.conf.portrait, true)
 		end

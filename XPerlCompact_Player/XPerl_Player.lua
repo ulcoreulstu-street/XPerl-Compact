@@ -520,9 +520,9 @@ local function XPerl_Player_DruidBarUpdate(self)
 	else
 		local h = 40 + ((druidBarExtra + (pconf.repBar or 0) + (pconf.xpBar or 0)) * 10)
 		if (pconf.extendPortrait) then
-			self.portraitFrame:SetHeight(62 + druidBarExtra * 10 + (((pconf.xpBar or 0) + (pconf.repBar or 0)) * 10))
+			XPerl_Absorb_SetPortraitHeight(self, 62 + druidBarExtra * 10 + (((pconf.xpBar or 0) + (pconf.repBar or 0)) * 10))
 		end
-		self.statsFrame:SetHeight(h)
+		XPerl_Absorb_SetNativeHeight(self.statsFrame, h)
 	end
 
 	XPerl_StatsFrameSetup(self, {druidBar, self.statsFrame.xpBar, self.statsFrame.repBar})
@@ -1190,7 +1190,7 @@ function XPerl_Player_SetWidth(self)
 	end
 
 	local h = 40 + ((((self.statsFrame.druidBar and self.statsFrame.druidBar:IsShown()) or 0) + (pconf.repBar or 0) + (pconf.xpBar or 0)) * 10)
-	self.statsFrame:SetHeight(h)
+	XPerl_Absorb_SetNativeHeight(self.statsFrame, h)
 
 	self:SetWidth((pconf.portrait or 0) * 62 + (pconf.percent or 0) * 32 + 124 + pconf.size.width)
 	self:SetScale(pconf.scale)
@@ -1326,9 +1326,9 @@ function XPerl_Player_Set_Bits(self)
 	XPerl_Player_SetWidth(self)
 
 	if (pconf.extendPortrait or (self.runes and pconf.showRunes and pconf.dockRunes)) then
-		self.portraitFrame:SetHeight(62 + (((pconf.xpBar or 0) + (pconf.repBar or 0)) * 10))
+		XPerl_Absorb_SetPortraitHeight(self, 62 + (((pconf.xpBar or 0) + (pconf.repBar or 0)) * 10))
 	else
-		self.portraitFrame:SetHeight(62)
+		XPerl_Absorb_SetPortraitHeight(self, 62)
 	end
 	local h1 = self.nameFrame:GetHeight() + self.statsFrame:GetHeight() - 2
 	local h2 = pconf.portrait and self.portraitFrame:GetHeight() or 0

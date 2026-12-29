@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.0.0-alpha06 — Rounded edges, counters, Custom Sirus
+
+- Single rounded edge atlas, preserving independent border/background colors.
+- Centered, elevated, mouse-enabled counter buttons, with matching hover geometry.
+- Custom Sirus: damage and healing absorption (separate bars or HP overlays, texture/color, party/raid options) using native 5.4.8 getters; disabled by default and gracefully omitted if unavailable.
+- Existing incoming-heal prediction available in Custom Sirus.
+- Unified named profiles in the original left sidebar; auto-apply and active-profile indicator restored there.
+
 ## 2.0.0-alpha05 — Compact frame appearance
 - Own class icon defaults to hidden; older Reborn profiles receive this setting once on activation. The existing player class-icon checkbox remains available.
 - Inset player (optional), target and focus class icons to 14 units with 5-unit right padding and vertical centering.

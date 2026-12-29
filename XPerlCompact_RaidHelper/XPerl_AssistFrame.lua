@@ -580,7 +580,7 @@ function XPerl_UpdateAssists()
 					XPerl_Player_TargettingFrametext:SetTextColor(0.5,0.5,1)
 				end
 
-				XPerl_Player_TargettingFrame:SetText(targettingCount)
+				XPerl_Player_TargettingFrametext:SetText(targettingCount)
 				XPerl_Player_TargettingFrame:Show()
 			else
 				XPerl_Player_TargettingFrame:Hide()
@@ -598,7 +598,7 @@ function XPerl_UpdateAssists()
 				end
 
 				if (targetname) then
-					XPerl_Target_AssistFrame:SetText(assistCount)
+					XPerl_Target_AssistFrametext:SetText(assistCount)
 				end
 				XPerl_Target_AssistFrame:Show()
 			else

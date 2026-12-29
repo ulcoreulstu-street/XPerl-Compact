@@ -261,12 +261,12 @@ local function DoApplyProfile(name)
     if XPerl_Raid_ChangeAttributes then XPerl_Raid_ChangeAttributes() end
     if XPerl_RestoreAllPositions then XPerl_RestoreAllPositions() end
     if XPerl_Options_RefreshScalingSliders then XPerl_Options_RefreshScalingSliders() end
+    XPerl_Profiles_SetActive(name)
     if XPerl_Options and XPerl_Options:IsShown() then
         XPerl_Options:Hide()
         XPerl_Options:Show()
     end
     if XPerl_HiddenDebuffs_RefreshAll then XPerl_HiddenDebuffs_RefreshAll() end
-    XPerl_Profiles_SetActive(name)
     if XPerl_Notice then
         XPerl_Notice(format(ProfileMsg("XPERL_CONF_PROFILES_APPLIED", "Profile applied: %s"), name))
     end

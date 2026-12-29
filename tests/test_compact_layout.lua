@@ -5,6 +5,15 @@ dofile("XPerlCompact/XPerl_CompactLayout.lua")
 local function region(height, level)
     local f = {height = height, level = level or 1, points = {}}
     function f:GetHeight() return self.height end
+    function f:SetScale(v) self.scale=v end
+    function f:SetFrameStrata(v) self.strata=v end
+    function f:EnableMouse(v) self.mouse=v end
+    function f:SetHitRectInsets(...) self.hit={...} end
+    function f:RegisterForClicks(v) self.clicks=v end
+    function f:GetFontString() return self.label end
+    function f:GetHighlightTexture() return self.hover end
+    function f:SetJustifyH(v) self.h=v end
+    function f:SetJustifyV(v) self.v=v end
     function f:GetFrameLevel() return self.level end
     function f:SetFrameLevel(value) self.level = value end
     function f:ClearAllPoints() self.points = {} end
@@ -48,10 +57,14 @@ XPerl_Compact_UpdateHighlight(f,nil,true)
 assert(f.highlight.points==saved)
 combat=false
 local badge = region(20)
-badge.backdrop={}; badge.gradient=region(18)
+badge.backdrop={}; badge.gradient=region(18); badge.label=region(18); badge.hover=region(18)
 XPerl_Compact_PositionCounter(f,badge,true,false)
 assert(badge.parent==f and badge.points[1][1]=="TOPLEFT" and badge.points[1][2]==f.portraitFrame)
-assert(badge.width==20 and badge.height==18 and badge.level==8 and badge.backdrop==nil and badge.gradient.hidden)
+assert(badge.width==20 and badge.height==18 and badge.level==18 and badge.backdrop==nil and badge.gradient.hidden)
+assert(badge.strata=="HIGH" and badge.mouse and badge.clicks=="LeftButtonUp")
+assert(badge.hit[1]==0 and badge.hit[2]==0 and badge.hit[3]==0 and badge.hit[4]==0)
+assert(badge.label.allPoints==badge and badge.label.h=="CENTER" and badge.label.v=="MIDDLE")
+assert(badge.hover.allPoints==badge)
 XPerl_Compact_PositionCounter(f,badge,true,true)
 assert(badge.points[1][1]=="TOPRIGHT" and badge.points[1][4]==-2)
 XPerl_Compact_PositionCounter(f,badge,nil,true)
@@ -115,7 +128,7 @@ end
 local mainPanel, otherPanel = makePanel(),makePanel()
 local unit={FlashFrames={mainPanel,otherPanel}, partyid="player"}
 XPerl_Compact_UseThinBorder(unit)
-assert(unit.edgeFile:find("XPerl_ThinEdge",1,true) and unit.edgeSize==12 and unit.edgeInsets==2)
+assert(unit.edgeFile:find("XPerl_CompactRoundedEdge",1,true) and unit.edgeSize==12 and unit.edgeInsets==2)
 assert(mainPanel.bd.edgeFile==unit.edgeFile and otherPanel.bd.edgeFile==unit.edgeFile)
 assert(mainPanel.bd.bgFile=="flat-bg" and mainPanel.bd.insets.right==2 and mainPanel.bd.tileSize==32)
 assert(mainPanel.bg[1]==0.27 and mainPanel.bg[4]==0.65 and mainPanel.edge[1]==0.7 and mainPanel.edge[4]==0.9)

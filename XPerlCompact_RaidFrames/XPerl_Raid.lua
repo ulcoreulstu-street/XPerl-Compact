@@ -169,13 +169,13 @@ local function Setup1RaidFrame(self)
 		if (not InCombatLockdown()) then
 			self:SetHeight(43)
 		end
-		self.statsFrame:SetHeight(26)
+		self.statsFrame:SetHeight(26 + XPerl_Absorb_GetExtra(self))
 		self.statsFrame.manaBar:Show()
 	else
 		if (not InCombatLockdown()) then
 			self:SetHeight(38)
 		end
-		self.statsFrame:SetHeight(21)
+		self.statsFrame:SetHeight(21 + XPerl_Absorb_GetExtra(self))
 		if (self.statsFrame.manaBar) then
 			self.statsFrame.manaBar:Hide()
 		end
@@ -192,6 +192,8 @@ local function Setup1RaidFrame(self)
 			self.statsFrame.manaBar.text:Hide()
 		end
 	end
+
+	XPerl_Absorb_LayoutRaid(self, rconf.mana and 43 or 38, rconf.mana and 26 or 21)
 
 	if (XPerl_Voice) then
 		XPerl_Voice:Register(self, true)
@@ -1804,22 +1806,22 @@ function XPerl_RaidTitles()
 				virtualFrame:ClearAllPoints()
 				if (rconf.anchor == "TOP") then
 					virtualFrame:SetPoint("TOPLEFT", frame, "BOTTOMLEFT", 0, 0)
-					virtualFrame:SetHeight(((rconf.mana or 0) * rows + 38) * rows + (rconf.spacing * (rows - 1)))
+					virtualFrame:SetHeight(((rconf.mana or 0) * 5 + 38 + XPerl_Absorb_RaidExtra()) * rows + (rconf.spacing * (rows - 1)))
 					virtualFrame:SetWidth(80)
 
 				elseif (rconf.anchor == "LEFT") then
 					virtualFrame:SetPoint("TOPLEFT", frame, "BOTTOMLEFT", 0, 0)
-					virtualFrame:SetHeight((rconf.mana or 0) * 5 + 38)
+					virtualFrame:SetHeight((rconf.mana or 0) * 5 + 38 + XPerl_Absorb_RaidExtra())
 					virtualFrame:SetWidth(80 * rows + (rconf.spacing * (rows - 1)))
 
 				elseif (rconf.anchor == "BOTTOM") then
 					virtualFrame:SetPoint("BOTTOMLEFT", frame, "TOPLEFT", 0, 0)
-					virtualFrame:SetHeight(((rconf.mana or 0) * rows + 38) * rows + (rconf.spacing * (rows - 1)))
+					virtualFrame:SetHeight(((rconf.mana or 0) * 5 + 38 + XPerl_Absorb_RaidExtra()) * rows + (rconf.spacing * (rows - 1)))
 					virtualFrame:SetWidth(80)
 
 				elseif (rconf.anchor == "RIGHT") then
 					virtualFrame:SetPoint("TOPRIGHT", frame, "BOTTOMRIGHT", 0, 0)
-					virtualFrame:SetHeight((rconf.mana or 0) * 5 + 38)
+					virtualFrame:SetHeight((rconf.mana or 0) * 5 + 38 + XPerl_Absorb_RaidExtra())
 					virtualFrame:SetWidth(80 * rows + (rconf.spacing * (rows - 1)))
 				end
 

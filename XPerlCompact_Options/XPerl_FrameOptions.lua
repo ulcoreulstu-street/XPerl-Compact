@@ -1405,7 +1405,7 @@ end
 
 -- XPerl_Options_SaveFrameLayout
 function XPerl_Options_SaveFrameLayout(name)
-    XPerl_Profiles_Save(name)
+    return XPerl_Profiles_Save(name)
 end
 
 -- XPerl_Options_LoadFrameLayout
@@ -1455,6 +1455,12 @@ end
 -- XPerl_Options_LayoutFill
 function XPerl_Options_LayoutFill(self, setName)
 	local list = XPerl_Options_LayoutGetList(self)
+    if type(setName) == "string" then
+        for i, name in ipairs(list) do
+            if name == setName then self.selection = i; break end
+        end
+        setName = false
+    end
 
 	self.start = self.scrollBar.bar:GetValue() + 1
 
@@ -1474,14 +1480,18 @@ function XPerl_Options_LayoutFill(self, setName)
 
 	local newName
 	local line = 1
-	for i = self.start,self.start+#self.line-1 do
+ local numRows = math.max(1, math.min(#self.line, math.floor((XPerl_Options_Layout_List:GetHeight()-6)/self.line[1]:GetHeight())))
+ local active = XPerl_Profiles_GetActive()
+	for i = self.start,self.start+numRows-1 do
 		if (i > #list) then
 			break
 		end
 
 		self.line[line].raw = list[i]
 
-		if (strsub(list[i], strlen(list[i])) == ")") then
+		if list[i] == active then
+ self.line[line]:SetText("|cff55ff88"..list[i].."|r")
+ elseif (strsub(list[i], strlen(list[i])) == ")") then
 			self.line[line]:SetText("|cFF6060A0"..list[i])
 		else
 			self.line[line]:SetText(list[i])
@@ -1512,7 +1522,7 @@ function XPerl_Options_LayoutFill(self, setName)
 
 	--frame, numItems, numToDisplay, valueStep, button, smallWidth, bigWidth, highlightFrame, smallHighlightWidth, bigHighlightWidth, alwaysShowScrollBar )
 
-	if (FauxScrollFrame_Update(self.scrollBar, #list, 16, 1)) then
+	if (FauxScrollFrame_Update(self.scrollBar, #list, numRows, 1)) then
 		self.scrollBar:Show()
 	else
 		self.scrollBar:Hide()
@@ -3379,5 +3389,100 @@ function XPerl_Options_HiddenDebuffs_RemoveRow(row)
 			XPerl_HiddenDebuffs_Remove(key, row.isDebuff and true or false)
 		end
 	end
+end
+
+
+function XPerl_Options_Absorb_OnChanged()
+	if (XPerl_Absorb_RefreshAll) then
+		XPerl_Absorb_RefreshAll()
+	end
+end
+
+
+function XPerl_Options_Absorb_ModeClick(self)
+	local base = self.configBase
+	local idx = self.configIndex
+	if (not base or not idx) then
+		return
+	end
+	local t
+	if (base == "XPerlDB.absorb") then
+		t = XPerlDB.absorb
+	elseif (base == "XPerlDB.absorb.healAbsorb") then
+		t = XPerlDB.absorb and XPerlDB.absorb.healAbsorb
+	end
+	if (not t) then
+		return
+	end
+
+	if (idx == "separateBar") then
+		t.separateBar = 1
+		t.overlay = nil
+	else
+		t.overlay = 1
+		t.separateBar = nil
+	end
+
+	local sep, ovl
+	if (base == "XPerlDB.absorb") then
+		sep = XPerl_Options_Profiles_Absorb_ModeSeparate
+		ovl = XPerl_Options_Profiles_Absorb_ModeOverlay
+	else
+		sep = XPerl_Options_Profiles_Absorb_HealModeSeparate
+		ovl = XPerl_Options_Profiles_Absorb_HealModeOverlay
+	end
+	if (sep) then
+		sep:SetChecked(t.separateBar and true or nil)
+	end
+	if (ovl) then
+		ovl:SetChecked(t.overlay and true or nil)
+	end
+
+	XPerl_Options_Absorb_OnChanged()
+end
+
+function XPerl_Options_Absorb_OpenTexture(kind)
+	local sel = XPerl_Options_TextureSelect
+	if (not sel or not XPerlDB or not XPerlDB.absorb) then
+		return
+	end
+	XPerl_Absorb_EnsureConfig(XPerlDB)
+	sel.list = XPerl_AllBarTextures()
+	local cfg = (kind == "heal") and XPerlDB.absorb.healAbsorb or XPerlDB.absorb
+	local current = cfg and cfg.texture
+	sel.Selection = 1
+	if (current and sel.list) then
+		for k, v in pairs(sel.list) do
+			if (v[1] == current[1] and v[2] == current[2]) then
+				sel.Selection = k
+				break
+			end
+		end
+	end
+	sel.applyFunc = function(entry)
+		if (kind == "heal") then
+			XPerlDB.absorb.healAbsorb.texture = entry
+			local btn = XPerl_Options_Profiles_Absorb_HealTexture
+			if (btn) then
+				local label = _G[btn:GetName().."Name"]
+				if (label) then
+					label:SetText(entry[1])
+				end
+				btn:SetNormalTexture(entry[2])
+			end
+		else
+			XPerlDB.absorb.texture = entry
+			local btn = XPerl_Options_Profiles_Absorb_Texture
+			if (btn) then
+				local label = _G[btn:GetName().."Name"]
+				if (label) then
+					label:SetText(entry[1])
+				end
+				btn:SetNormalTexture(entry[2])
+			end
+		end
+		XPerl_Options_Absorb_OnChanged()
+	end
+	sel:Show()
 end
 

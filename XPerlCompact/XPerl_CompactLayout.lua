@@ -40,7 +40,24 @@ function XPerl_Compact_PositionCounter(frame, counter, portraitEnabled, portrait
     else
         counter:SetPoint("TOPLEFT", anchor, "TOPLEFT", 2, -2)
     end
-    counter:SetFrameLevel(anchor:GetFrameLevel() + 5)
+    counter:SetScale(1)
+    counter:SetFrameStrata("HIGH")
+    counter:SetFrameLevel(anchor:GetFrameLevel() + 15)
+    counter:EnableMouse(true)
+    counter:SetHitRectInsets(0, 0, 0, 0)
+    counter:RegisterForClicks("LeftButtonUp")
+    local label = counter:GetFontString()
+    if label then
+        label:ClearAllPoints()
+        label:SetAllPoints(counter)
+        label:SetJustifyH("CENTER")
+        label:SetJustifyV("MIDDLE")
+    end
+    local highlight = counter:GetHighlightTexture()
+    if highlight then
+        highlight:ClearAllPoints()
+        highlight:SetAllPoints(counter)
+    end
     if counter.SetBackdrop then counter:SetBackdrop(nil) end
     if counter.gradient then counter.gradient:Hide() end
 end
@@ -68,10 +85,10 @@ function XPerl_Compact_PositionClassIcon(frame, icon, texture)
     texture:SetAllPoints(icon)
 end
 
--- Use X-Perl's bundled thin edge rather than the client's tooltip edge.
+-- Use a single anti-aliased rounded edge rather than the client's tooltip edge.
 -- Retain the separate backdrop/edge colour controls and aura border overrides.
 function XPerl_Compact_UseThinBorder(frame)
-    frame.edgeFile = "Interface\\Addons\\XPerlCompact\\Images\\XPerl_ThinEdge"
+    frame.edgeFile = "Interface\\Addons\\XPerlCompact\\Images\\XPerl_CompactRoundedEdge"
     frame.edgeSize = 12
     frame.edgeInsets = 2
     for _, subframe in pairs(frame.FlashFrames or {}) do

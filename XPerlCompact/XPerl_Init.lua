@@ -518,6 +518,7 @@ function XPerl_StatsFrameSetup(self, others, offset)
 		return
 	end
 
+        local absorbExtra = XPerl_Absorb_PrepareLayout(self)
         local healthBar = StatsFrame.healthBar
         local healthBarText = healthBar.text
         local healthBarPercent = healthBar.percent
@@ -564,7 +565,7 @@ function XPerl_StatsFrameSetup(self, others, offset)
 		end
 
         	healthBar:ClearAllPoints()
-        	healthBar:SetPoint("TOPLEFT", 5, -5)
+        	healthBar:SetPoint("TOPLEFT", 5, -5 - absorbExtra)
         	healthBar:SetPoint("BOTTOMRIGHT", -(5 + percentSize), 5 + needTicker + (secondaryBarsShown * 10))
 
         	manaBar:ClearAllPoints()
@@ -588,8 +589,8 @@ function XPerl_StatsFrameSetup(self, others, offset)
 		healthBarText:SetFontObject(GameFontNormalSmall)
 
         	healthBar:ClearAllPoints()
-        	healthBar:SetPoint("TOPLEFT", 8, -9 + offset)
-        	healthBar:SetPoint("BOTTOMRIGHT", StatsFrame, "TOPRIGHT", -(8 + percentSize), -19 + offset)
+        	healthBar:SetPoint("TOPLEFT", 8, -9 + offset - absorbExtra)
+        	healthBar:SetPoint("BOTTOMRIGHT", StatsFrame, "TOPRIGHT", -(8 + percentSize), -19 + offset - absorbExtra)
 
         	manaBar:ClearAllPoints()
         	manaBar:SetPoint("TOPLEFT", healthBar, "BOTTOMLEFT", 0, -2)
@@ -607,6 +608,7 @@ function XPerl_StatsFrameSetup(self, others, offset)
 			end
         	end
 	end
+	XPerl_Absorb_LayoutRows(self)
 end
 
 -- XPerl_RegisterUnitText(self)
