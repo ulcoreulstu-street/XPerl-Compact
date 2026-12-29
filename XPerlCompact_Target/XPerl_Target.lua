@@ -167,17 +167,38 @@ local function XPerl_Targets_BuffPositions(self)
 	end
 end
 
--- XPerl_Targets_BuffUpdate
-function XPerl_Targets_BuffUpdate(self)
-	if (UnitExists(self.partyid)) then
-		if (not self.conf.buffs.enable and not self.conf.debuffs.enable) then
-			self.buffFrame:Hide()
-			self.debuffFrame:Hide()
-		else
-			XPerl_Unit_UpdateBuffs(self, nil, nil, self.conf.buffs.castable, self.conf.debuffs.curable)
-			XPerl_Targets_BuffPositions(self)
+-- Hide cached buttons too, so toggling or losing the unit cannot leave
+-- stale icons or reuse an outdated layout when auras are enabled again.
+local function XPerl_Targets_HideAuraList(frame, list)
+	frame:Hide()
+	if (list) then
+		for _, button in ipairs(list) do
+			button.expireTime = nil
+			button.big = nil
+			button:Hide()
 		end
 	end
+end
+
+-- XPerl_Targets_BuffUpdate
+function XPerl_Targets_BuffUpdate(self)
+	if (not UnitExists(self.partyid) or (not self.conf.buffs.enable and not self.conf.debuffs.enable)) then
+		XPerl_Targets_HideAuraList(self.buffFrame, self.buffFrame.buff)
+		XPerl_Targets_HideAuraList(self.debuffFrame, self.buffFrame.debuff)
+		self.perlBuffs, self.perlDebuffs = 0, 0
+		self.perlBuffsMine, self.perlDebuffsMine = nil, nil
+		self.buffOptMix, self.prevBuff = nil, nil
+		self.hideFrom1, self.hideFrom2 = nil, nil
+		return
+	end
+	if (not self.conf.buffs.enable) then
+		XPerl_Targets_HideAuraList(self.buffFrame, self.buffFrame.buff)
+	end
+	if (not self.conf.debuffs.enable) then
+		XPerl_Targets_HideAuraList(self.debuffFrame, self.buffFrame.debuff)
+	end
+	XPerl_Unit_UpdateBuffs(self, nil, nil, self.conf.buffs.castable, self.conf.debuffs.curable)
+	XPerl_Targets_BuffPositions(self)
 end
 
 -- GetComboColour

@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.0.0-alpha04 — Target-of-target auras
+- Always update both sibling aura containers on target-of-target and related frames, including when the last aura type is turned off.
+- Clear cached hidden icons and layout state when both types are disabled or the unit disappears; keep independent buff/debuff settings.
+- Localize the target-of-target debuff option and tooltip in Russian.
+- No SavedVariables reset or migration required.
+
 ## 2.0.0-alpha03 — Compact portrait geometry
 - Correct player, target and focus selection outlines using actual name/stats/portrait bounds, including portrait-off and tall bars.
 - Player class icon moved into name bar; reserve space for long names and optional level badge.

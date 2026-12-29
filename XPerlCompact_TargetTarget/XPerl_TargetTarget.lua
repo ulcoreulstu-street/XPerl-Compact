@@ -145,12 +145,9 @@ end
 
 -- XPerl_TargetTarget_Buff_UpdateAll
 local function XPerl_TargetTarget_Buff_UpdateAll(self)
-	if (self.conf.buffs.enable or self.conf.debuffs.enable) then
-		self.buffFrame:Show()
-		XPerl_Targets_BuffUpdate(self)
-	else
-		self.buffFrame:Hide()
-	end
+	-- Buffs and debuffs are separate sibling frames; always update both,
+	-- even when the last enabled aura type is switched off.
+	XPerl_Targets_BuffUpdate(self)
 end
 
 -- XPerl_TargetTarget_RaidIconUpdate
