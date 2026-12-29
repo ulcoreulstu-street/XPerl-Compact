@@ -12,21 +12,20 @@ XPerl_RequestConfig(function(new)
 				if (XPerl_TargetTarget) then XPerl_TargetTarget.conf = conf.targettarget end
 				if (XPerl_FocusTarget) then XPerl_FocusTarget.conf = conf.focustarget end
 				if (XPerl_PetTarget) then XPerl_PetTarget.conf = conf.pettarget end
-			end, "$Revision: 399 $")
+			end, "$Revision: 860 $")
 
 local percD = "%d"..PERCENT_SYMBOL
 local format = format
-local GetNumRaidMembers = GetNumRaidMembers
+local GetNumGroupMembers = GetNumGroupMembers
 local UnitHealth = UnitHealth
 local UnitHealthMax = UnitHealthMax
 local UnitIsConnected = UnitIsConnected
 local UnitIsDead = UnitIsDead
 local UnitIsDeadOrGhost = UnitIsDeadOrGhost
 local UnitIsGhost = UnitIsGhost
-local UnitMana = UnitMana
-local UnitManaMax = UnitManaMax
+local UnitPower = UnitPower
+local UnitPowerMax = UnitPowerMax
 local UnitName = UnitName
-local UnitPowerType = UnitPowerType
 local GetDifficultyColor = GetDifficultyColor or GetQuestDifficultyColor
 local buffSetup
 local playerClass
@@ -44,15 +43,11 @@ function XPerl_Target_OnLoad(self, partyid)
 	CombatFeedback_Initialize(self, self.hitIndicator.text, 30)
 
 	self.hitIndicator.text:SetPoint("CENTER", self.portraitFrame, "CENTER", 0, 0)
-	-- Keep the target class badge visible above the 3D portrait.
-	if (self.typeFramePlayer and self.portraitFrame) then
-		self.typeFramePlayer:SetFrameLevel(self.portraitFrame:GetFrameLevel() + 6)
-		self.typeFramePlayer:Raise()
-	end
 
 	local events = {"UNIT_COMBAT", "PLAYER_FLAGS_CHANGED",
-		"PARTY_MEMBER_DISABLE", "PARTY_MEMBER_ENABLE", "RAID_TARGET_UPDATE", "PARTY_MEMBERS_CHANGED",
-		"PARTY_LEADER_CHANGED", "PARTY_LOOT_METHOD_CHANGED", "UNIT_THREAT_LIST_UPDATE"}
+		"PARTY_MEMBER_DISABLE", "PARTY_MEMBER_ENABLE", "RAID_TARGET_UPDATE", "GROUP_ROSTER_UPDATE",
+		"PARTY_LEADER_CHANGED", "PARTY_LOOT_METHOD_CHANGED", "UNIT_THREAT_LIST_UPDATE","UNIT_SPELLMISS", "UNIT_FACTION", "UNIT_FLAGS",
+			"UNIT_CLASSIFICATION_CHANGED", "UNIT_PORTRAIT_UPDATE", "UNIT_AURA", "UNIT_HEALTH_FREQUENT","UNIT_POWER_FREQUENT", "UNIT_MAXPOWER", "UNIT_MAXHEALTH", "UNIT_LEVEL", "UNIT_DISPLAYPOWER", "UNIT_NAME_UPDATE", "PET_BATTLE_OPENING_START","PET_BATTLE_CLOSE"}
 	for i,event in pairs(events) do
 		self:RegisterEvent(event)
 	end
@@ -68,9 +63,9 @@ function XPerl_Target_OnLoad(self, partyid)
 		self.tutorialPage = 3
 		self:RegisterEvent("PLAYER_TARGET_CHANGED")
 		self:RegisterEvent("PLAYER_FOCUS_CHANGED")
-		self:RegisterEvent("VARIABLES_LOADED")
-		if (XPerl_Target_Events.INSPECT_TALENT_READY) then
-			self:RegisterEvent("INSPECT_TALENT_READY")
+	
+		if (XPerl_Target_Events.INSPECT_READY) then
+			self:RegisterEvent("INSPECT_READY")
 		end
 		self.combatMask = 0x00010000
 	else
@@ -118,14 +113,10 @@ function XPerl_Target_OnLoad(self, partyid)
 		buffSetup = self.buffSetup
 	end
 
-	XPerl_SecureUnitButton_OnLoad(self.nameFrame, partyid, nil, TargetFrameDropDown, TargetFrame.menu)
-	XPerl_SecureUnitButton_OnLoad(self, partyid, nil, TargetFrameDropDown, TargetFrame.menu)
+	XPerl_SecureUnitButton_OnLoad(self.nameFrame, partyid, nil, TargetFrameDropDown, XPerl_ShowGenericMenu)		--TargetFrame.menu)
+	XPerl_SecureUnitButton_OnLoad(self, partyid, nil, TargetFrameDropDown, XPerl_ShowGenericMenu)				--TargetFrame.menu)
 
 	--RegisterUnitWatch(self)
-
-	XPerl_UnitEvents(self, XPerl_Target_Events, {"UNIT_SPELLMISS", "UNIT_FACTION", "UNIT_DYNAMIC_FLAGS", "UNIT_FLAGS",
-				"UNIT_CLASSIFICATION_CHANGED", "UNIT_PORTRAIT_UPDATE", "UNIT_AURA", "UNIT_HEALTH"})
-	XPerl_RegisterBasics(self, XPerl_Target_Events)
 
 	--self.PlayerFlash = 0
 	self.perlBuffs, self.perlDebuffs, self.RangeUpdate = 0, 0, 0
@@ -137,15 +128,14 @@ function XPerl_Target_OnLoad(self, partyid)
 		-- because the target frame did not exist when this frame was created
 		XPerl_Target_AssistFrame:SetParent(self)
 		XPerl_Target_AssistFrame:ClearAllPoints()
-		XPerl_Target_AssistFrame:SetPoint("TOPRIGHT", self.portraitFrame, "TOPRIGHT", -2, -2)
-		XPerl_Target_AssistFrame:SetFrameLevel(self.portraitFrame:GetFrameLevel() + 4)
+		XPerl_Target_AssistFrame:SetPoint("TOPLEFT", self.portraitFrame, "TOPRIGHT", -2, -20)
 		XPerl_Target_AssistFrame:Raise()
 	end
 
 	XPerl_RegisterHighlight(self.highlight, 3)
-	XPerl_RegisterPerlFrames(self, {self.nameFrame, self.statsFrame, self.levelFrame, self.portraitFrame, self.typeFramePlayer, self.creatureTypeFrame, self.bossFrame, self.cpFrame})
+	XPerl_RegisterPerlFrames(self, {self.nameFrame, self.statsFrame, self.portraitFrame, self.typeFramePlayer, self.creatureTypeFrame, self.bossFrame, self.cpFrame})
 
-	self.FlashFrames = {self.portraitFrame, self.nameFrame, self.levelFrame, self.statsFrame, self.bossFrame,
+	self.FlashFrames = {self.portraitFrame, self.nameFrame, self.statsFrame, self.bossFrame,
 				self.typeFramePlayer, self.typeFrame}
 
 	if (XPerl_ArcaneBar_RegisterFrame) then
@@ -251,19 +241,15 @@ local function XPerl_Target_DebuffUpdate(self)
 	local partyid = self.partyid
 	if (GetComboPoints(UnitHasVehicleUI("player") and "vehicle" or "player", partyid) == 0) then
 		local numDebuffs = 0
-		if (playerClass == "WARRIOR") then
+		--[[if (playerClass == "WARRIOR") then
 			numDebuffs = TargetDebuffInformation(XPERL_SPELL_SUNDER)
-		elseif (playerClass == "PRIEST") then
-			if select(4, _G.GetBuildInfo()) < 40000 then
-				numDebuffs = TargetDebuffInformation(XPERL_SPELL_SHADOWV)
-			end
 		elseif (playerClass == "MAGE") then
-			if (select(3,GetTalentTabInfo(3)) > select(3,GetTalentTabInfo(2))) then
+			if (select(5,GetTalentTabInfo(3)) > select(5,GetTalentTabInfo(2))) then
 				numDebuffs = TargetDebuffInformation(XPERL_SPELL_WINTERCH)
 			else
 				numDebuffs = TargetDebuffInformation(XPERL_SPELL_FIREV)
 			end
-		end
+		end]]--
 
 		local r, g, b = GetComboColour(numDebuffs)
 		if (tconf.combo.enable) then
@@ -296,7 +282,7 @@ end
 local function XPerl_Target_UpdatePVP(self)
 	local partyid = self.partyid
 
-	local pvp = self.conf.pvpIcon and (UnitIsPVP(partyid) and UnitFactionGroup(partyid)) or (UnitIsPVPFreeForAll(partyid) and "FFA")
+	local pvp = self.conf.pvpIcon and ((UnitIsPVPFreeForAll(partyid) and "FFA") or (UnitIsPVP(partyid) and (UnitFactionGroup(partyid) ~= "Neutral") and UnitFactionGroup(partyid)))
 	if (pvp) then
 		self.nameFrame.pvpIcon:SetTexture("Interface\\TargetingFrame\\UI-PVP-"..pvp)
 		self.nameFrame.pvpIcon:Show()
@@ -324,15 +310,15 @@ local function XPerl_Target_UpdatePVP(self)
 	end
 end
 
--- XPerl_Target_UpdateName
 local function XPerl_Target_PositionLevelText(self)
+	if InCombatLockdown() then return end
 	local text = self.nameFrame and self.nameFrame.text
 	local levelText = self.nameFrame and self.nameFrame.levelText
 	if (text) then
 		-- Target levels live in the portrait badge, so keep long names on one line.
 		text:ClearAllPoints()
 		text:SetPoint("TOPLEFT", self.nameFrame, "TOPLEFT", 3, 0)
-		text:SetPoint("BOTTOMRIGHT", self.nameFrame, "BOTTOMRIGHT", -22, 0)
+		text:SetPoint("BOTTOMRIGHT", self.nameFrame, "BOTTOMRIGHT", (not self.conf.portrait and self.conf.level) and -52 or -22, 0)
 		text:SetJustifyH("CENTER")
 		if (text.SetWordWrap) then text:SetWordWrap(false) end
 	end
@@ -340,12 +326,17 @@ local function XPerl_Target_PositionLevelText(self)
 end
 
 local function XPerl_Target_PositionPortraitLevel(self)
+	if InCombatLockdown() then return end
 	if (not self.levelFrame or not self.portraitFrame) then return end
 	local frame = self.levelFrame
 	if (frame.SetBackdrop) then frame:SetBackdrop(nil) end
 	frame:ClearAllPoints()
 	frame:SetSize(32, 22)
-	frame:SetPoint("BOTTOM", self.portraitFrame, "BOTTOM", 0, 2)
+	if self.conf.portrait then
+		frame:SetPoint("BOTTOM", self.portraitFrame, "BOTTOM", 0, 2)
+	else
+		frame:SetPoint("RIGHT", self.nameFrame, "RIGHT", -20, 0)
+	end
 	frame:SetFrameLevel(self.portraitFrame:GetFrameLevel() + 7)
 	if (frame.text) then
 		frame.text:ClearAllPoints()
@@ -449,33 +440,12 @@ local function XPerl_Target_UpdateClassification(self)
 		self.bossFrame:Hide()
 	end
 
-	if (eliteGfx) then
-		self.eliteFrame:Show()
-		if (self.conf.level) then
-			self.levelFrame:ClearAllPoints()
-			self.levelFrame:SetPoint("TOPRIGHT", self.portraitFrame, "TOPRIGHT", 0, 0)
-			self.levelFrame:SetFrameLevel(self.portraitFrame:GetFrameLevel() + 2)
-			self.levelFrame.outOfPlace = true
-		end
-		-- this is hidden if the mob is elite regardless of graphics (wihout gfx it says "Elite" for example)
-		--if (self.conf.classIcon) then
-		--	self.typeFramePlayer:ClearAllPoints()
-		--	self.typeFramePlayer:SetPoint("BOTTOMRIGHT", self.portraitFrame, "BOTTOMRIGHT", 0, 0)
-		--	self.typeFramePlayer.outOfPlace = true
-		--end
-	else
-		self.eliteFrame:Hide()
-		if (self.levelFrame.outOfPlace) then
-			self.levelFrame.outOfPlace = nil
-			self.levelFrame:ClearAllPoints()
-			self.levelFrame:SetPoint("TOPLEFT", self.portraitFrame, "TOPRIGHT", -2, 0)
-			self.levelFrame:SetFrameLevel(self.portraitFrame:GetFrameLevel())
-		end
-		--if (self.typeFramePlayer.outOfPlace) then
-		--	self.typeFramePlayer.outOfPlace = nil
-		--	self.typeFramePlayer:ClearAllPoints()
-		--	self.typeFramePlayer:SetPoint("BOTTOMLEFT", self.portraitFrame, "BOTTOMRIGHT", 2, 2)
-		--end
+	if eliteGfx then self.eliteFrame:Show() else self.eliteFrame:Hide() end
+	XPerl_Target_PositionPortraitLevel(self)
+	if not InCombatLockdown() and self.partyid == "target" and XPerl_Target_AssistFrame then
+		XPerl_Target_AssistFrame:ClearAllPoints()
+		XPerl_Target_AssistFrame:SetPoint("TOPRIGHT", self.portraitFrame, "TOPRIGHT", -2, -2)
+		XPerl_Target_AssistFrame:SetFrameLevel(self.portraitFrame:GetFrameLevel() + 5)
 	end
 end
 
@@ -501,11 +471,12 @@ end
 -- XPerl_Target_UpdateTalents
 local XPerl_Target_UpdateTalents
 do
-	local function ShowSpec(self, spec, s1, s2, s3)
+	local function ShowSpec(self, spec)--, s1, s2, s3)
 		if (self.conf.talentsAsText and type(spec) == "string") then
 			self.creatureTypeFrame.text:SetText(spec)
 		else
-			self.creatureTypeFrame.text:SetFormattedText("%d / %d / %d", s1, s2, s3)
+			--self.creatureTypeFrame.text:SetFormattedText("%d / %d / %d", s1, s2, s3)
+			self.creatureTypeFrame.text:SetText(spec)
 		end
 		self.creatureTypeFrame:SetWidth(self.creatureTypeFrame.text:GetStringWidth() + 10)
 		self.creatureTypeFrame:Show()
@@ -520,7 +491,7 @@ do
 		function UpdateTalentsLGT(self)
 			local spec, s1, s2, s3 = LGT:GetUnitTalentSpec(self.partyid)
 			if (spec) then
-				ShowSpec(self, spec, s1, s2, s3)
+				ShowSpec(self, spec)--, s1, s2, s3)
 				return true
 			end
 		end
@@ -535,14 +506,14 @@ do
 		local function TalentQuery_Ready(e, name, realm, unit)
 			if (UnitIsUnit(unit, XPerl_Target.partyid)) then
 				inspectReady = true
-				XPerl_Target_UpdateTalents(XPerl_Target)
+				XPerl_Target_UpdateTalents(XPerl_Target, UnitGUID(unit))
 			end
 		end
 		LTQ:RegisterCallback("TalentQuery_Ready", TalentQuery_Ready)
 	else
 		hooksecurefunc("NotifyInspect",
 			function(unit)
-				if (UnitIsUnit("player", unit) or not (UnitExists(unit) and UnitIsVisible(unit) and UnitIsConnected(unit) and CheckInteractDistance(unit, 4))) then
+				if (UnitIsUnit("player", unit) or UnitInVehicle(unit) or not (UnitExists(unit) and CanInspect(unit) and UnitIsVisible(unit) and UnitIsConnected(unit) and CheckInteractDistance(unit, 4))) then
 					return
 				end
 				lastInspectUnit = unit
@@ -556,22 +527,16 @@ do
 			end
 		)
 
-		-- INSPECT_TALENT_READY
-		function XPerl_Target_Events:INSPECT_TALENT_READY()
-			lastInspectPending = lastInspectPending - 1
-			if (lastInspectPending == 0) then
-				if (not lastInspectInvalid) then
-					if (UnitGUID(lastInspectUnit) == lastInspectGUID) then
-						inspectReady = true
-						XPerl_Target_UpdateTalents(self)
-					end
-				end
-				lastInspectInvalid = nil
+		-- INSPECT_READY
+		function XPerl_Target_Events:INSPECT_READY(guid)
+			if (UnitGUID(self.partyid) == guid) then
+				inspectReady = true
+				XPerl_Target_UpdateTalents(self, guid)
 			end
 		end
 	end
 
-	function XPerl_Target_UpdateTalents(self)
+	function XPerl_Target_UpdateTalents(self, guid)
 		if (self.conf.showTalents and self == XPerl_Target and not self.creatureTypeFrame:IsShown()) then
 			if (UpdateTalentsLGT and UpdateTalentsLGT(self)) then
 				return
@@ -584,35 +549,34 @@ do
 					return
 				else
 					local cached = talentCache[name]
-					local name1, name2, name3, num1, num2, num3, iconTexture, background
+					--local name1, name2, name3, num1, num2, num3, iconTexture, background
+					local name1, name2, name3, group, iconTexture, background
 					if (cached) then
-						num1, name1, num2, name2, num3, name3 = unpack(cached)
-					elseif (inspectReady) then
-						local group = GetActiveTalentGroup(remoteInspectNeeded)
+						name1, name2, name3, group = unpack(cached)
+					elseif (inspectReady and guid == UnitGUID(partyid)) then
+						--local group = GetSpecialization(remoteInspectNeeded)
 						local remoteInspectNeeded = not UnitIsUnit("player", partyid) or nil
-						name1, iconTexture, num1, background  = GetTalentTabInfo(1, remoteInspectNeeded, nil, group)
-						name2, iconTexture, num2, background  = GetTalentTabInfo(2, remoteInspectNeeded, nil, group)
-						name3, iconTexture, num3, background  = GetTalentTabInfo(3, remoteInspectNeeded, nil, group)
+						--group = GetSpecialization(true)
+						group =  GetInspectSpecialization("target")
+						--print(group)
+						name1 = group and select(2, GetSpecializationInfoByID(group)) or "None"
+						
+						
+						--_, name1, _, iconTexture, num1, background = GetSpecializationInfo(1, remoteInspectNeeded, nil, group)
+						--_, name2, _, iconTexture, num2, background = GetSpecializationInfo(2, remoteInspectNeeded, nil, group)
+						--_, name3, _, iconTexture, num3, background = GetSpecializationInfo(3, remoteInspectNeeded, nil, group)
 						inspectReady = nil
 					end
 
-					if (name1 and name2 and name3) then
-						if (num1 ~= 0 or num2 ~= 0 or num3 ~= 0) then
+					
+					if (name1) then
 							if (not cached) then
-								talentCache[name] = {num1, name1, num2, name2, num3, name3}
+								talentCache[name] = {name1, name2, name3, group}
 							end
-							local title
-							if (num1 > num2 and num1 > num3) then
-								title = name1
-							elseif (num2 > num1 and num2 > num3) then
-								title = name2
-							elseif (num3 > num1 and num3 > num2) then
-								title = name3
-							end
-							ShowSpec(self, title, num1, num2, num3)
-							return
-						end
+							ShowSpec(self, name1)
 					end
+					
+
 
 					if (not cached) then
 						if (LTQ) then
@@ -655,16 +619,18 @@ local function XPerl_Target_UpdateType(self)
 	end
 
 	self.typeFramePlayer:Hide()
-	self.creatureTypeFrame.text:SetText(targettype)
+	
+	
+	if ( UnitIsWildBattlePet(partyid) or UnitIsBattlePetCompanion(partyid) ) then
+		self.creatureTypeFrame.text:SetText(PET_TYPE_SUFFIX[UnitBattlePetType(partyid)])
+	else
+		self.creatureTypeFrame.text:SetText(targettype)
+	end
 
 	--if (UnitIsPlayer(partyid)) then
 		if (self.conf.classIcon and (UnitIsPlayer(partyid) or UnitClassification(partyid) == "normal")) then
-			local LocalClass, PlayerClass
-			if (UnitClassBase) then			-- WoW 2.4 LocalClass became unit name for NPCs... WHY??
-				LocalClass, PlayerClass = UnitClassBase(partyid)
-			else
-				LocalClass, PlayerClass = UnitClass(partyid)
-			end
+			local LocalClass, PlayerClass = UnitClassBase(partyid)
+				
 			if (self.conf.classText) then
 				self.bossFrame.text:SetText(LocalClass)
 				self.bossFrame.text:SetTextColor(1, 1, 1)
@@ -697,18 +663,14 @@ end
 
 -- XPerl_Target_SetManaType
 function XPerl_Target_SetManaType(self)
-	local targetmanamax = UnitManaMax(self.partyid)
+	local targetmanamax = UnitPowerMax(self.partyid)
 
 	if (targetmanamax == 0 or not self.conf.mana) then
 		if (self.statsFrame.manaBar:IsShown()) then
 			self.statsFrame.manaBar:Hide()
 
 			if (self == XPerl_Target or self == XPerl_Focus) then
-				local nh = 28 + ((conf.bar.fat or 0) * 2)
-				local ae = (XPerl_Absorb_LayoutExtra and XPerl_Absorb_LayoutExtra(self)) or 0
-				self.statsFrame.xperlNaturalH = nh
-				self.statsFrame.xperlAbsorbLayoutExtra = ae
-				self.statsFrame:SetHeight(nh + ae)
+				self.statsFrame:SetHeight(28 + ((conf.bar.fat or 0) * 2))
 				XPerl_StatsFrameSetup(self)
 			end
 		end
@@ -721,11 +683,7 @@ function XPerl_Target_SetManaType(self)
 		self.statsFrame.manaBar:Show()
 		self.statsFrame.manaBar.text:Show()
 		if (self == XPerl_Target or self == XPerl_Focus) then
-			local nh = 40
-			local ae = (XPerl_Absorb_LayoutExtra and XPerl_Absorb_LayoutExtra(self)) or 0
-			self.statsFrame.xperlNaturalH = nh
-			self.statsFrame.xperlAbsorbLayoutExtra = ae
-			self.statsFrame:SetHeight(nh + ae)
+			self.statsFrame:SetHeight(40)
 			XPerl_StatsFrameSetup(self)
 		end
 	end
@@ -733,19 +691,27 @@ end
 
 -- XPerl_Target_SetMana
 function XPerl_Target_SetMana(self)
-	local targetmana, targetmanamax = UnitMana(self.partyid), UnitManaMax(self.partyid)
+	local targetmana, targetmanamax = UnitPower(self.partyid), UnitPowerMax(self.partyid)
 	local mb = self.statsFrame.manaBar
 
-	if (targetmanamax == 1 and targetmana > targetmanamax) then
-		targetmanamax = targetmana
+	--Begin 4.3 division by 0 work around to ensure we don't divide if max is 0
+	local pmanaPct
+	if targetmana > 0 and targetmanamax == 0 then--We have current mana but max mana failed.
+		targetmanamax = targetmana--Make max mana at least equal to current mana
+		pmanaPct = 100--And percent 100% cause a number divided by itself is 1, duh.
+	elseif targetmana == 0 and targetmanamax == 0 then--Probably doesn't use mana or is oom?
+		pmanaPct = 0--So just automatically set percent to 0 and avoid division of 0/0 all together in this situation.
+	else
+		pmanaPct = targetmana / targetmanamax--Everything is dandy, so just do it right way.
 	end
+	--end division by 0 check
 
 	mb:SetMinMaxValues(0, targetmanamax)
 	mb:SetValue(targetmana)
 
-	local p = UnitPowerType(self.partyid)
+	local p = XPerl_GetDisplayedPowerType(self.partyid)
 	if (p == 0) then
-		mb.percent:SetFormattedText(percD, 100 * (targetmana / targetmanamax))	--	XPerl_Percent[floor(100 * (targetmana / targetmanamax))])
+		mb.percent:SetFormattedText(percD, 100 * pmanaPct)	--	XPerl_Percent[floor(100 * (targetmana / targetmanamax))])
 	else
 		mb.percent:SetText(targetmana)
 	end
@@ -765,71 +731,6 @@ function XPerl_Target_GetHealth(self)
 	return hp, hpMax, hpMax == 100
 end
 
--- XPerl_Target_GetHealthMH3
-local function XPerl_Target_GetHealthMH3(self)
-	local hp, hpMax = XPerl_Unit_GetHealth(self)
-	local percent
-	if (hpMax == 100) then
-		local current, max, found = mobhealth:GetUnitHealth(self.partyid)
-		if (current and max and found) then
-			if (max ~= 100) then
-				hp, hpMax = current, max
-			else
-				percent = true
-			end
-		else
-			percent = true
-		end
-	end
-	return hp, hpMax, percent
-end
-
--- XPerl_Target_GetHealthMI2
-local function XPerl_Target_GetHealthMI2(self)
-	local partyid = self.partyid
-	local hp, hpMax = XPerl_Unit_GetHealth(self)
-
-	local percent
-	if (hpMax == 100) then
-		local index, current, max, table
-		if (UnitIsPlayer(partyid)) then
-			index = UnitName(partyid)
-			table = MobHealthPlayerDB or MobHealthDB
-		else
-			index = UnitName(partyid)..":"..UnitLevel(partyid)
-			table = MobHealthDB or MobHealthPlayerDB
-		end
-
-		if (table and type(table[index]) == "string") then
-			local pts, pct = strmatch(table[index], "^(%d+)/(%d+)$")
-
-			if (pts and pct) then
-				pts = pts + 0
-				pct = pct + 0
-				if( pct ~= 0 ) then
-					pointsPerPct = pts / pct
-				else
-					pointsPerPct = 0
-				end
-
-				local currentPct = hp
-				if (pointsPerPct > 0) then
-					current = (currentPct * pointsPerPct) + 0.5
-					max = (100 * pointsPerPct) + 0.5
-				end
-			end
-		end
-
-		if (current) then
-			hp, hpMax = current, max
-		else
-			percent = true
-		end
-	end
-
-	return hp, hpMax, percent
-end
-
 -- XPerl_Target_SetHealth
 function XPerl_Target_SetHealth(self)
 	local partyid = self.partyid
@@ -842,7 +743,7 @@ function XPerl_Target_SetHealth(self)
 		-- Try to work around the occasion WoW targettarget bug of a zero hp tank who is not at zero hp
 		if (not UnitIsDeadOrGhost(partyid)) then
 			if (UnitInRaid(partyid)) then
-				for i = 1,GetNumRaidMembers() do
+				for i = 1,GetNumGroupMembers() do
 					local id = "raid"..i
 					if (UnitIsUnit(id, partyid)) then
 						hp, hpMax, percent = UnitHealth(id), UnitHealthMax(id), false
@@ -856,7 +757,11 @@ function XPerl_Target_SetHealth(self)
 	XPerl_SetHealthBar(self, hp, hpMax)
 
 	if (percent) then
-		hbt:SetFormattedText(percD, 100 * hp / hpMax)
+		if UnitIsDeadOrGhost(partyid) or hpMax == 0 then--4.3+ fix so if for some dumb reason max HP is 0, prevent any division by 0.
+			hbt:SetFormattedText(percD, 0)
+		else
+			hbt:SetFormattedText(percD, 100 * hp / hpMax)
+		end	
 	end
 
 	local color
@@ -906,7 +811,11 @@ function XPerl_Target_SetHealth(self)
 	end
 
 	if (color) then
-		XPerl_ColourHealthBar(self, hp / hpMax)
+		if hpMax == 0 then--For some dumb reason max HP is 0, this should never happen, but it does, prevent any division by 0.
+			XPerl_ColourHealthBar(self, 0)
+		else
+			XPerl_ColourHealthBar(self, hp / hpMax)
+		end	
 
 		if (self.statsFrame.greyMana) then
 			self.statsFrame.greyMana = nil
@@ -948,11 +857,11 @@ local function XPerl_Target_UpdateLeader(self)
 	local leader
 	local partyid = self.partyid
 	if (UnitIsUnit(partyid, "player")) then
-		leader = IsPartyLeader()
+		leader = UnitIsGroupLeader("player")
 
 	elseif (UnitInRaid(partyid)) then
 		local find = UnitName(partyid)
-		for i = 1,GetNumRaidMembers() do
+		for i = 1,GetNumGroupMembers() do
 			local name, rank = GetRaidRosterInfo(i)
 			if (name == find) then
 				leader = (rank == 2)
@@ -961,10 +870,12 @@ local function XPerl_Target_UpdateLeader(self)
 		end
 
 	elseif (UnitInParty(partyid)) then
-		local index = GetPartyLeaderIndex()
-		if (index > 0) then
-			leader = UnitIsUnit(partyid, "party"..index)
-		end
+		--local index = GetPartyLeaderIndex()
+		--if (index > 0) then
+		--	leader = UnitIsUnit(partyid, "party"..index)
+		--end
+		
+		leader = UnitIsGroupLeader(partyid);
 	end
 
 	if (leader) then
@@ -974,9 +885,12 @@ local function XPerl_Target_UpdateLeader(self)
 	end
 
 	-- We can't determine who is master looter in raid if not in current party... :(
+	--Don't think this is the case anymore.... -- Cexikitin
 	local ml
-	if (UnitInParty("party1") or UnitInRaid("player")) then
-		local method, index = GetLootMethod()
+	--if (UnitInParty("party1") or UnitInRaid("player")) then
+	
+		method, pindex,rindex = GetLootMethod()
+		--[[local method, index = GetLootMethod()
 
 		if (method == "master" and index) then
 			if (index == 0 and UnitIsUnit("player", partyid)) then
@@ -984,8 +898,23 @@ local function XPerl_Target_UpdateLeader(self)
 			elseif (index >= 1 and index <= 4) then
 				ml = UnitIsUnit(partyid, "party"..index)
 			end
+		end]]--
+		--print(rindex)
+		--print(partyid)
+		
+		if (method == "master") then
+			if (rindex ~= nil) then
+				if (UnitIsUnit("raid"..rindex, partyid)) then
+					ml = true
+				end
+			else
+				if (UnitIsUnit("party"..pindex, partyid) or (pindex == 0 and UnitIsUnit("player", partyid))) then
+					ml = true
+				end
+			end
 		end
-	end
+		
+	--end
 
 	if (ml) then
 		self.nameFrame.masterIcon:Show()
@@ -996,7 +925,6 @@ end
 
 -- RaidTargetUpdate
 local function RaidTargetUpdate(self)
-	if not self.conf then return end
 	local raidIcon = self.nameFrame.raidIcon
 
 	XPerl_Update_RaidIcon(raidIcon, self.partyid)
@@ -1116,36 +1044,28 @@ end
 -- Event Handler --
 -------------------
 function XPerl_Target_OnEvent(self, event, ...)
+
+	--[[
 	local func = XPerl_Target_Events[event]
 	if (func) then
 		func(self, ...)
 	else
 XPerl_ShowMessage("EXTRA EVENT")
-	end
-end
-
--- VARIABLES_LOADED
-function XPerl_Target_Events:VARIABLES_LOADED()
---[[	if (XPerl_Target_GetHealthMH3) then
-		local mh4 = AceLibrary and AceLibrary:HasInstance("LibMobHealth-4.0") and AceLibrary("LibMobHealth-4.0")
-
-		if (mh4) then
-			mobhealth = mh4
-			XPerl_Target_GetHealth = XPerl_Target_GetHealthMH3
-		elseif (MobHealth3) then
-			mobhealth = MobHealth3
-			XPerl_Target_GetHealth = XPerl_Target_GetHealthMH3
-		elseif (MobHealthDB) then
-			XPerl_Target_GetHealth = XPerl_Target_GetHealthMI2
+	end]]--
+	
+	
+	local func = XPerl_Target_Events[event]
+	local unitid = select(1,...);
+	if (strsub(event, 1, 5) == "UNIT_") then
+		if (unitid == "target" or unitid == "focus" or event == "UNIT_COMBO_POINTS") then
+		--print(event)
+			func(self, ...)
 		end
-
-		XPerl_Target_GetHealthMH3 = nil
-		XPerl_Target_GetHealthMI2 = nil
-
-		XPerl_Target_Events.VARIABLES_LOADED = nil
+	else
+		func(self, ...)
 	end
-]]
 end
+
 
 function XPerl_Target_Events:PLAYER_REGEN_ENABLED()
 	XPerl_Unit_ThreatStatus(self, self.partyid == "target" and "player" or nil)
@@ -1153,6 +1073,42 @@ end
 
 function XPerl_Target_Events:PLAYER_REGEN_DISABLED()
 	XPerl_Unit_ThreatStatus(self, self.partyid == "target" and "player" or nil)
+end
+
+function XPerl_Target_Events:PET_BATTLE_OPENING_START()
+	if(XPerl_Target) then
+		XPerl_Target:Hide()
+	end
+	if(XPerl_Focus) then
+		XPerl_Focus:Hide()
+	end
+	if(XPerl_PetTarget) then
+		XPerl_PetTarget:Hide()
+	end
+	if(XPerl_TargetTarget) then
+		XPerl_TargetTarget:Hide()
+	end
+	if(XPerl_FocusTarget) then
+		XPerl_FocusTarget:Hide()
+	end
+end
+
+function XPerl_Target_Events:PET_BATTLE_CLOSE()
+	if(XPerl_Target and UnitExists("target")) then
+		XPerl_Target:Show()
+	end
+	if(XPerl_Focus and XPerl_Focus.conf.enable and UnitExists("focus")) then
+		XPerl_Focus:Show()
+	end
+	if(XPerl_PetTarget and UnitExists("pettarget")) then
+		XPerl_PetTarget:Show()
+	end
+	if(XPerl_TargetTarget and XPerl_TargetTarget.conf.enable and UnitExists("targettarget")) then
+		XPerl_TargetTarget:Show()
+	end
+	if(XPerl_FocusTarget and XPerl_FocusTarget.conf.enable and UnitExists("focustarget")) then
+		XPerl_FocusTarget:Show()
+	end
 end
 
 -- PLAYER_ENTERING_WORLD
@@ -1171,6 +1127,7 @@ local amountIndex = {
 	SWING_DAMAGE = 1,
 	RANGE_DAMAGE = 4,
 	SPELL_DAMAGE = 4,
+	SPELL_PERIODIC_DAMAGE = 4,
 	DAMAGE_SHIELD = 4,
 	ENVIRONMENTAL_DAMAGE = 2,
 }
@@ -1190,8 +1147,8 @@ local function DoEvent(self, timestamp, event, srcGUID, srcName, srcFlags, dstGU
 	local g = 1
 	local b = 1
 
-	if (event == "SWING_DAMAGE" or event == "RANGE_DAMAGE" or event == "SPELL_DAMAGE" or event == "DAMAGE_SHIELD" or event == "ENVIRONMENTAL_DAMAGE") then
-		local amount, school, resisted, blocked, absorbed, critical, glancing, crushing = select(amountIndex[event], ...)
+	if (event == "SWING_DAMAGE" or event == "RANGE_DAMAGE" or event == "SPELL_DAMAGE" or event == "DAMAGE_SHIELD" or event == "ENVIRONMENTAL_DAMAGE" or event == "SPELL_PERIODIC_DAMAGE") then
+		local amount, overkill, school, resisted, blocked, absorbed, critical, glancing, crushing = select(amountIndex[event], ...)
 		if (amount and amount ~= 0) then
 			if (critical or crushing) then
 				fontHeight = fontHeight * 1.5
@@ -1211,7 +1168,7 @@ local function DoEvent(self, timestamp, event, srcGUID, srcName, srcFlags, dstGU
 		end
 
 	elseif (event == "SPELL_HEAL" or event == "SPELL_PERIODIC_HEAL") then
-		local amount, critical = select(4, ...)
+		local amount, overhealing, absorbed, critical = select(4, ...)
 		if (amount and amount ~= 0) then
 			if (critical) then
 				fontHeight = fontHeight * 1.5
@@ -1235,7 +1192,7 @@ local function DoEvent(self, timestamp, event, srcGUID, srcName, srcFlags, dstGU
 end
 
 -- COMBAT_LOG_EVENT_UNFILTERED
-function XPerl_Target_Events:COMBAT_LOG_EVENT_UNFILTERED(timestamp, event, srcGUID, srcName, srcFlags, dstGUID, dstName, dstFlags, ...)
+function XPerl_Target_Events:COMBAT_LOG_EVENT_UNFILTERED(timestamp, event, hideCaster, srcGUID, srcName, srcFlags, srcRaidFlags, dstGUID, dstName, dstFlags, dstRaidFlags, ...)
 	if (self.conf.hitIndicator and self.conf.portrait) then
 		if (bit_band(dstFlags, self.combatMask) ~= 0 and bit_band(srcFlags, 0x00000001) ~= 0) then
 			DoEvent(self, timestamp, event, srcGUID, srcName, srcFlags, dstGUID, dstName, dstFlags, ...)
@@ -1244,28 +1201,30 @@ function XPerl_Target_Events:COMBAT_LOG_EVENT_UNFILTERED(timestamp, event, srcGU
 end
 
 -- UNIT_COMBAT
-function XPerl_Target_Events:UNIT_COMBAT()
-	if (arg1 == self.partyid) then
+function XPerl_Target_Events:UNIT_COMBAT(...)
+	local unitID, action, descriptor, damage, damageType = select(1, ...)
+	
+	if (unitID == self.partyid) then
 		XPerl_Target_Update_Combat(self)
-
+	
 		if (not self.conf.ownDamageOnly) then
 			if (self.conf.hitIndicator and self.conf.portrait) then
-				CombatFeedback_OnCombatEvent(self, arg2, arg3, arg4, arg5)
+			CombatFeedback_OnCombatEvent(self, action, descriptor, damage, damageType)
 			end
 		end
-
-		if (arg2 == "HEAL") then
+	
+		if (action == "HEAL") then
 			XPerl_Target_CombatFlash(self, 0, true, true)
-		elseif (arg4 and arg4 > 0) then
+		elseif (damage and damage > 0) then
 			XPerl_Target_CombatFlash(self, 0, true)
 		end
 	end
 end
 
 -- UNIT_SPELLMISS
-function XPerl_Target_Events:UNIT_SPELLMISS()
+function XPerl_Target_Events:UNIT_SPELLMISS(...)
 	if (self.conf.hitIndicator and self.conf.portrait) then
-		CombatFeedback_OnSpellMissEvent(self, arg2)
+		CombatFeedback_OnSpellMissEvent(self, ...)
 	end
 end
 
@@ -1298,19 +1257,17 @@ end
 XPerl_Target_Events.PLAYER_FOCUS_CHANGED = XPerl_Target_Events.PLAYER_TARGET_CHANGED
 
 -- UNIT_HEALTH, UNIT_MAXHEALTH
-function XPerl_Target_Events:UNIT_HEALTH()
+function XPerl_Target_Events:UNIT_HEALTH_FREQUENT()
 	XPerl_Target_UpdateHealth(self)
 end
-XPerl_Target_Events.UNIT_MAXHEALTH = XPerl_Target_Events.UNIT_HEALTH
+XPerl_Target_Events.UNIT_MAXHEALTH = XPerl_Target_Events.UNIT_HEALTH_FREQUENT
 
--- UNIT_DYNAMIC_FLAGS
-function XPerl_Target_Events:UNIT_DYNAMIC_FLAGS()
+-- UNIT_FLAGS
+function XPerl_Target_Events:UNIT_FLAGS()
 	XPerl_Target_UpdateName(self)
 	XPerl_Target_UpdatePVP(self)
 	XPerl_Target_Update_Combat(self)
 end
-
-XPerl_Target_Events.UNIT_FLAGS = XPerl_Target_Events.UNIT_DYNAMIC_FLAGS
 
 -- RAID_TARGET_UPDATE
 function XPerl_Target_Events:RAID_TARGET_UPDATE()
@@ -1318,37 +1275,12 @@ function XPerl_Target_Events:RAID_TARGET_UPDATE()
 	RaidTargetUpdate(XPerl_Focus)
 end
 
--- WoW 4.0 UNIT_POWER change, thanks Brounks helps me fix this.
--- New UNIT_Power shit for 4.0 and later
-
--- UNIT_POWER / UNIT_MAXPOWER (4.0 and later only)
-function XPerl_Target_Events:UNIT_POWER()
+-- UNIT_POWER / UNIT_MAXPOWER
+function XPerl_Target_Events:UNIT_POWER_FREQUENT()
         XPerl_Target_SetMana(self)
 end
 
-XPerl_Target_Events.UNIT_MAXPOWER = XPerl_Target_Events.UNIT_POWER
-
--- Old UNIT_MANA/UNIT_* shit for 3.3.5 and older
-
--- UNIT_MANA, UNIT_MAXMANA, UNIT_RAGE, UNIT_MAXRAGE, UNIT_ENERGY
--- UNIT_MAXENERGY, UNIT_FOCUS, UNIT_MAXFOCUS (3.3.5 or older only)
-
-function XPerl_Target_Events:UNIT_MANA()
-	XPerl_Target_SetMana(self)
-end
-
-XPerl_Target_Events.UNIT_MAXMANA	= XPerl_Target_Events.UNIT_MANA
-XPerl_Target_Events.UNIT_RAGE		= XPerl_Target_Events.UNIT_MANA
-XPerl_Target_Events.UNIT_MAXRAGE	= XPerl_Target_Events.UNIT_MANA
-XPerl_Target_Events.UNIT_ENERGY		= XPerl_Target_Events.UNIT_MANA
-XPerl_Target_Events.UNIT_MAXENERGY	= XPerl_Target_Events.UNIT_MANA
-XPerl_Target_Events.UNIT_FOCUS		= XPerl_Target_Events.UNIT_MANA
-XPerl_Target_Events.UNIT_MAXFOCUS	= XPerl_Target_Events.UNIT_MANA
-XPerl_Target_Events.UNIT_RUNIC_POWER = XPerl_Target_Events.UNIT_MANA
-XPerl_Target_Events.UNIT_MAXRUNIC_POWER = XPerl_Target_Events.UNIT_MANA
-
--- Now they should working fine with both version of WoW... by PlayerLin
--- (......Blizzard, I hate you guys. :P)
+XPerl_Target_Events.UNIT_MAXPOWER = XPerl_Target_Events.UNIT_POWER_FREQUENT
 
 -- UNIT_DISPLAYPOWER
 function XPerl_Target_Events:UNIT_DISPLAYPOWER()
@@ -1436,21 +1368,27 @@ XPerl_Target_Events.PARTY_MEMBER_DISABLE = XPerl_Target_Events.PARTY_MEMBER_ENAB
 function XPerl_Target_Events:PARTY_LOOT_METHOD_CHANGED()
 	XPerl_Target_UpdateLeader(self)
 end
-XPerl_Target_Events.PARTY_MEMBERS_CHANGED = XPerl_Target_Events.PARTY_LOOT_METHOD_CHANGED
+XPerl_Target_Events.GROUP_ROSTER_UPDATE= XPerl_Target_Events.PARTY_LOOT_METHOD_CHANGED
 XPerl_Target_Events.PARTY_LEADER_CHANGED  = XPerl_Target_Events.PARTY_LOOT_METHOD_CHANGED
 
 function XPerl_Target_Events:UNIT_THREAT_LIST_UPDATE(unit)
-	if (UnitCanAttack("player", self.partyid)) then
+	if (UnitCanAttack("player", self.partyid or "target")) then
 		XPerl_Unit_ThreatStatus(self, self.partyid == "target" and "player" or nil)
 	else
 		XPerl_Unit_ThreatStatus(self)
 	end
 end
 
+function XPerl_Target_Events:UNIT_HEAL_PREDICTION(unit)
+	if (unit == self.partyid) then
+		XPerl_SetExpectedHealth(self)
+	end
+end
+
 -- XPerl_Target_SetWidth
 function XPerl_Target_SetWidth(self)
 
-	self.conf.size.width = max(-40, min(100, self.conf.size.width or 0))
+	self.conf.size.width = max(0, self.conf.size.width or 0)
 	local w = 128 + ((self.conf.portrait or 0) * 60) + ((self.conf.percent or 0) * 32) + self.conf.size.width
 
 	if (not InCombatLockdown()) then
@@ -1496,14 +1434,6 @@ function XPerl_Target_Set_Bits(self)
 		self.portraitFrame:SetWidth(2)
 	end
 
-	if (self.cpFrame) then
-		self.cpFrame:ClearAllPoints()
-		self.cpFrame:SetPoint("TOPLEFT", self.portraitFrame, "TOPLEFT", 2, -2)
-		self.cpFrame:SetWidth(18)
-		self.cpFrame:SetHeight(18)
-		self.cpFrame:SetFrameLevel(self.portraitFrame:GetFrameLevel() + 5)
-	end
-
 	if (self.conf.values) then
 		self.statsFrame.healthBar.text:Show()
 		self.statsFrame.manaBar.text:Show()
@@ -1514,23 +1444,20 @@ function XPerl_Target_Set_Bits(self)
 
 	self.eliteFrame:SetFrameLevel(self.portraitFrame:GetFrameLevel() + 3)
 
-	-- Compact portrait badges: class at top-left, assist count at top-right.
-	if (self.typeFramePlayer) then
+	if self.cpFrame then
+		self.cpFrame:ClearAllPoints()
+		self.cpFrame:SetPoint("TOPLEFT", self.portraitFrame, "TOPLEFT", 2, -2)
+		self.cpFrame:SetSize(18, 18)
+		self.cpFrame:SetFrameLevel(self.portraitFrame:GetFrameLevel() + 5)
+	end
+	if self.typeFramePlayer then
 		self.typeFramePlayer:ClearAllPoints()
 		self.typeFramePlayer:SetSize(16, 16)
 		self.typeFramePlayer:SetPoint("RIGHT", self.nameFrame, "RIGHT", -2, 0)
 		self.typeFramePlayer:SetFrameLevel(self.nameFrame:GetFrameLevel() + 8)
-		if (self.typeFramePlayer.Raise) then self.typeFramePlayer:Raise() end
 	end
-	if (self.partyid == "target" and XPerl_Target_AssistFrame) then
-		XPerl_Target_AssistFrame:ClearAllPoints()
-		XPerl_Target_AssistFrame:SetPoint("TOPRIGHT", self.portraitFrame, "TOPRIGHT", -2, -2)
-		XPerl_Target_AssistFrame:SetFrameLevel(self.portraitFrame:GetFrameLevel() + 5)
-	end
-
 	XPerl_Target_PositionLevelText(self)
-	XPerl_Target_PositionPortraitLevel(self)
-	if (self.conf.level) then self.levelFrame:Show() else self.levelFrame:Hide() end
+	XPerl_Target_UpdateLevel(self)
 
 	if (self.conf.classIcon) then
 		self.typeFramePlayer.classTexture:Show()
@@ -1543,23 +1470,13 @@ function XPerl_Target_Set_Bits(self)
 	self.conf.buffs.size = tonumber(self.conf.buffs.size) or 20
 	XPerl_SetBuffSize(self)
 
-	XPerl_Target_SetWidth(self)
-
-	if (not InCombatLockdown()) then
-		local nh = 40
-		if (not self.statsFrame.manaBar:IsShown()) then
-			nh = 28 + ((conf.bar.fat or 0) * 2)
-		end
-		local ae = (XPerl_Absorb_LayoutExtra and XPerl_Absorb_LayoutExtra(self)) or 0
-		self.statsFrame.xperlNaturalH = nh
-		self.statsFrame.xperlAbsorbLayoutExtra = ae
-		self.statsFrame:SetHeight(nh + ae)
-		if (self.portraitFrame) then
-			self.portraitFrame.xperlNaturalH = 62
-			self.portraitFrame.xperlAbsorbLayoutExtra = ae
-			self.portraitFrame:SetHeight(62 + ae)
-		end
+	if (conf.highlight.enable and conf.highlight.HEAL) then
+		self:RegisterEvent("UNIT_HEAL_PREDICTION")
+	else
+		self:UnregisterEvent("UNIT_HEAL_PREDICTION")
 	end
+
+	XPerl_Target_SetWidth(self)
 
 	if (not InCombatLockdown()) then
 		if (self.conf.enable) then
@@ -1597,6 +1514,12 @@ end
 
 -- Using the Blizzard Combo Point frame, but we move the buttons around a little
 function XPerl_Target_Set_BlizzCPFrame(self)
+	-- Reborn may not expose the original Blizzard ComboFrame or its points.
+	if not ComboFrame or not ComboPoint1 or not ComboPoint2 or not ComboPoint3
+	   or not ComboPoint4 or not ComboPoint5 then
+		tconf.combo.blizzard = nil
+		return
+	end
 	ComboFrame:ClearAllPoints()
 	ComboPoint1:ClearAllPoints()
 	ComboPoint2:ClearAllPoints()

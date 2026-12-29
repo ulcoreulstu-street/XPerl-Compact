@@ -115,6 +115,20 @@
 					</Layer>
 
 					<Layer level="OVERLAY">
+						<!-- Raid Target Icon -->
+						<Texture name="$parentraidIcon" file="Interface\TargetingFrame\UI-RaidTargetingIcons" hidden="true">
+							<Size>
+								<AbsDimension x="20" y="20"/>
+							</Size>
+							<Anchors>
+								<Anchor point="CENTER" relativePoint="TOPLEFT">
+									<Offset>
+										<AbsDimension x="0" y="-4"/>
+									</Offset>
+								</Anchor>
+							</Anchors>
+							<TexCoords left="0" right="0.25" top="0" bottom="0.25" />
+						</Texture>
 						<!-- Leader Icon -->
 						<Texture name="$parentleaderIcon" file="Interface\GroupFrame\UI-Group-LeaderIcon" hidden="true">
 							<Size>
@@ -267,7 +281,28 @@
 					</Frame>
 				</Frames>
 			</Frame>
-
+			<!-- Phase Indicator Frame -->
+			<Frame name="$parentPhasingIcon" parentKey="phasingIcon" forceAlpha="true" hidden="true">
+				<Size x="22" y="22"/>
+				<Anchors>
+					<Anchor point="BOTTOMLEFT" relativeTo="$parentnameFrame" relativePoint="BOTTOMRIGHT" x="0" y="2"/>
+				</Anchors>
+				<Layers>
+					<Layer level="ARTWORK">
+						<Texture file="Interface\TargetingFrame\UI-PhasingIcon" setAllPoints="true">
+							<TexCoords left="0.15625" right="0.84375" top="0.15625" bottom="0.84375"/>
+						</Texture>
+					</Layer>
+				</Layers>
+				<Scripts>
+					<OnEnter>
+						GameTooltip:SetOwner(self, "ANCHOR_RIGHT");
+						GameTooltip:SetText(PARTY_PHASED_MESSAGE, nil, nil, nil, nil, true);
+						GameTooltip:Show();
+					</OnEnter>
+					<OnLeave function="GameTooltip_Hide"/>
+				</Scripts>
+			</Frame>
 			<!-- Party Target Frame -->
 			<Button name="$parenttargetFrame" hidden="true" inherits="SecureUnitButtonTemplate">	--frameStrata="MEDIUM"
 				<Scripts>
@@ -473,44 +508,12 @@
 	</Frame>
 
 	<!-- The Real Frames -->
-	<Button name="XPerl_party1" inherits="XPerl_Party_FrameTemplate" parent="XPerl_Party_SecureHeader" id="1">
-		<Anchors>
-			<Anchor point="TOPLEFT">
-				<Offset>
-					<AbsDimension x="0" y="-150"/>
-				</Offset>
-			</Anchor>
-		</Anchors>
-	</Button>
-	<Button name="XPerl_party2" inherits="XPerl_Party_FrameTemplate" parent="XPerl_Party_SecureHeader" id="2">
-		<Anchors>
-			<Anchor point="TOPLEFT">
-				<Offset>
-					<AbsDimension x="0" y="-230"/>
-				</Offset>
-			</Anchor>
-		</Anchors>
-	</Button>
-	<Button name="XPerl_party3" inherits="XPerl_Party_FrameTemplate" parent="XPerl_Party_SecureHeader" id="3">
-		<Anchors>
-			<Anchor point="TOPLEFT">
-				<Offset>
-					<AbsDimension x="0" y="-310"/>
-				</Offset>
-			</Anchor>
-		</Anchors>
-	</Button>
-	<Button name="XPerl_party4" inherits="XPerl_Party_FrameTemplate" parent="XPerl_Party_SecureHeader" id="4">
-		<Anchors>
-			<Anchor point="TOPLEFT">
-				<Offset>
-					<AbsDimension x="0" y="-390"/>
-				</Offset>
-			</Anchor>
-		</Anchors>
-	</Button>
+	<Button name="XPerl_party1" inherits="XPerl_Party_FrameTemplate" parent="XPerl_Party_SecureHeader" id="1"/>
+	<Button name="XPerl_party2" inherits="XPerl_Party_FrameTemplate" parent="XPerl_Party_SecureHeader" id="2"/>
+	<Button name="XPerl_party3" inherits="XPerl_Party_FrameTemplate" parent="XPerl_Party_SecureHeader" id="3"/>
+	<Button name="XPerl_party4" inherits="XPerl_Party_FrameTemplate" parent="XPerl_Party_SecureHeader" id="4"/>
 
-	<Frame name="XPerl_Party_Events">
+	<Frame name="XPerl_Party_Events_Frame">
 		<Scripts>
 			<OnLoad function="XPerl_Party_Events_OnLoad"/>
 		</Scripts>

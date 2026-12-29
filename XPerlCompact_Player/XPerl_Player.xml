@@ -2,6 +2,8 @@
 
 	<Script file="XPerl_Player.lua"/>
 
+
+
 	<Button name="XPerl_RuneButtonIndividualTemplate" virtual="true" hidden="false">
 		<Size>
 			<AbsDimension x="22" y="22"/>
@@ -36,11 +38,49 @@
 					</Layer>
 				</Layers>
 			</Frame>
+			<Frame frameStrata="HIGH" setAllPoints="true">
+				<Layers>
+					<Layer level="OVERLAY" textureSublevel = "-1">
+						<Texture name="$parentRuneWhiteGlow" file="Interface\PlayerFrame\Deathknight-Energize-White" alpha="0">
+							<Size x="8" y="8"/>
+							<Anchors>
+								<Anchor point="TOPLEFT">
+									<Offset>
+										<AbsDimension x="0" y="0"/>
+									</Offset>
+								</Anchor>
+								<Anchor point="BOTTOMRIGHT">
+									<Offset>
+										<AbsDimension x="0" y="1"/>
+									</Offset>
+								</Anchor>
+							</Anchors>
+						</Texture>
+					</Layer>
+					<Layer level="OVERLAY">
+						<Texture name="$parentRuneColorGlow" file="Interface\PlayerFrame\Deathknight-Energize-Blood" alpha="0">
+							<Size x="32" y="32"/>
+							<Anchors>
+								<Anchor point="TOPLEFT">
+									<Offset>
+										<AbsDimension x="0" y="0"/>
+									</Offset>
+								</Anchor>
+								<Anchor point="BOTTOMRIGHT">
+									<Offset>
+										<AbsDimension x="0" y="1"/>
+									</Offset>
+								</Anchor>
+							</Anchors>
+						</Texture>
+					</Layer>
+				</Layers>
+			</Frame>
 		</Frames>
 		<Layers>
 			<Layer level="ARTWORK">
-				<Texture name="$parentRune" file="Interface\PlayerFrame\UI-PlayerFrame-Deathknight-Blood">
-					<Anchors>
+				<Texture name="$parentRune" file="Interface\PlayerFrame\UI-PlayerFrame-Deathknight-Blood" parentKey="rune">
+ 					<Anchors>
 						<Anchor point="TOPLEFT">
 							<Offset>
 								<AbsDimension x="1" y="-1"/>
@@ -55,6 +95,15 @@
 				</Texture>
 			</Layer>
 		</Layers>
+		<Animations>
+			<AnimationGroup parentKey="energize">
+				<Scale target="$parentRuneWhiteGlow" endDelay="1" duration="0.15"  scaleX="4" scaleY="4" order="1"/>
+				<Alpha target="$parentRuneWhiteGlow" endDelay="1" change="1.0" duration="0.2" order="1" />
+				<Alpha target="$parentRuneColorGlow" startDelay="0.3" endDelay="4" change="1.0" duration="0.1" order="1" smoothing="IN_OUT"/>
+				<Alpha target="$parentRuneWhiteGlow" change="-1.0" duration="0.1" order="2" smoothing="IN_OUT"/>
+				<Alpha target="$parentRuneColorGlow" change="-1.0" duration="0.1" order="2" smoothing="IN_OUT"/>
+			</AnimationGroup>
+		</Animations>
 		<Scripts>
 			<OnLoad function="RuneButton_OnLoad"/>
 			<OnEnter function="RuneButton_OnEnter"/>
@@ -205,6 +254,20 @@
 						</Texture>
 					</Layer -->
 					<Layer level="ARTWORK">
+						<!-- Raid Target Icon -->
+						<Texture name="$parentraidIcon" file="Interface\TargetingFrame\UI-RaidTargetingIcons" hidden="true">
+							<Size>
+								<AbsDimension x="20" y="20"/>
+							</Size>
+							<Anchors>
+								<Anchor point="CENTER" relativePoint="TOPLEFT">
+									<Offset>
+										<AbsDimension x="5" y="-4"/>
+									</Offset>
+								</Anchor>
+							</Anchors>
+							<TexCoords left="0" right="0.25" top="0" bottom="0.25" />
+						</Texture>
 						<!-- Leader Icon -->
 						<Texture name="$parentleaderIcon" file="Interface\GroupFrame\UI-Group-LeaderIcon" hidden="true">
 							<Size>
@@ -267,14 +330,6 @@
 							<Color r="1" g="1" b="0" />
 						</FontString>
 
-						<FontString name="$parentlevelText" inherits="GameFontNormalSmall" text="58" justifyH="RIGHT">
-							<Size><AbsDimension x="24" y="18"/></Size>
-							<Anchors>
-								<Anchor point="RIGHT"><Offset><AbsDimension x="-7" y="0"/></Offset></Anchor>
-							</Anchors>
-							<Color r="1" g="0.82" b="0"/>
-						</FontString>
-
 						<FontString name="$parentgroup" inherits="GameFontNormalSmall" text="G" hidden="true" justifyH="LEFT">
 							<Anchors>
 								<Anchor point="LEFT">
@@ -289,7 +344,7 @@
 					</Layer>
 				</Layers>
 			</Button>
-			<Frame name="$parentlevelFrame">
+			<Frame name="$parentlevelFrame" inherits="XPerl_BorderStyleTemplate">
 				<Size>
 					<AbsDimension x="27" y="22"/>
 				</Size>

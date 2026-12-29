@@ -4,10 +4,10 @@
 
 local playerClass, playerName, playerGUID
 local conf
-XPerl_RequestConfig(function(new) conf = new end, "$Revision: 396 $")
+XPerl_RequestConfig(function(new) conf = new end, "$Revision: 744 $")
 
-local GetNumPartyMembers = GetNumPartyMembers
-local GetNumRaidMembers = GetNumRaidMembers
+local GetNumSubgroupMembers = GetNumSubgroupMembers
+local GetNumGroupMembers = GetNumGroupMembers
 local GetTime = GetTime
 local UnitBuff = UnitBuff
 local UnitClass = UnitClass
@@ -20,15 +20,93 @@ local UnitName = UnitName
 local cos = math.cos
 local sin = math.sin
 local band = bit.band
-local HealComm4, HealComm3
 
 local new, del, copy = XPerl_GetReusableTable, XPerl_FreeTable, XPerl_CopyTable
 
 local hotSpells  = XPERL_HIGHLIGHT_SPELLS.hotSpells
 local pomSpells = XPERL_HIGHLIGHT_SPELLS.pomSpells
+local shieldSpells = XPERL_HIGHLIGHT_SPELLS.shieldSpells
+
+local function GetTalentPosition(findName)
+	for i = 1,GetNumSpecializations() do
+		for j = 1,GetNumTalents(i) do
+			local name = GetTalentInfo(i, j)
+			if (name == findName) then
+				return i, j
+			end
+		end
+	end
+end
+
+local function GetTalentValueByName(name)
+	local group = GetActiveSpecGroup()
+	local tab, index = GetTalentPosition(name)
+	if (index) then
+		local name, iconPath, tier, column, currentRank, maxRank, isExceptional, meetsPrereq = GetTalentInfo(tab, index, nil, nil, group)
+		return currentRank
+	end
+	return 0
+end
+
+local function getTalentModifier(self)
+	if (self.improved) then
+		local spent = GetTalentValueByName(self.improved.name)
+		return 1 + (self.improved.percentPerRank * (spent or 0)) / 100
+	end
+	return 1
+end
+
+local function getRankAmount(self, spellId)
+	local amount = self.ranks[spellId]
+	if (amount) then
+		return amount * self:GetModifier()
+	end
+end
+
+local absorbSpells = {
+	[XPerl_RebornSpellKey(11426)] = {			-- Ice Barrier
+		ranks = {
+			[11426]	= 3686--level 85 (3686 + $SPFR * 0.807)
+		},
+		school = "FROST",
+		class = "MAGE",
+		GetModifier = getTalentModifier,
+		GetRankAmount = getRankAmount,
+	},
+	[XPerl_RebornSpellKey(1463)] = {			-- Mana Shield
+		ranks = {
+			[1463]	= 1485--level 85 (1485 + 0.807 * $SPA)
+		},
+		class = "MAGE",
+		school = "ARCANE",
+		improved = {
+			name = GetSpellInfo(12605),
+			ranks = 2,
+			percentPerRank = 10,
+		},
+		GetModifier = getTalentModifier,
+		GetRankAmount = getRankAmount,
+	},
+	[XPerl_RebornSpellKey(17)] = {				-- Power Word: Shield
+		ranks = {
+			[17]	= 3906--level 85 (3906 + ($SP * 0.418))
+		},
+		class = "PRIEST",
+		targetable = true,
+		school = "HOLY",
+		improved = {
+			name = GetSpellInfo(14748),
+			ranks = 2,
+			percentPerRank = 5,
+		},
+		GetModifier = getTalentModifier,
+		GetRankAmount = getRankAmount,
+	},
+}
 
 local colours = {HOT = {r = 0.2, g = 0.4, b = 0.8, canFlash = true},
 		 POM = {r = 0.8, g = 0.6, b = 0.4},
+		 SHIELD = {r = 0.6, g = 0.1, b = 0.6, canFlash = true},
 		 AGGRO = {r = 0.8, g = 0, b = 0},
 		 HEAL = {r = 0.2, g = 0.8, b = 0.2},
 		 SEL = {r = 0.86, g = 0.82, b = 0.41},
@@ -40,8 +118,8 @@ xpHigh.list = {}
 xpHigh.callbacks = {}
 xpHigh.lastExpireCheck = 0
 xpHigh.flashers = {}
---xpHigh.gettingGUIDsFrom = {}
 xpHigh.mendingIcons = {}
+xpHigh.shields = {}
 
 -- rotate
 -- Positive angle is clockwise rotation
@@ -167,7 +245,7 @@ function xpHigh:OnUpdate(elapsed)
 	if (self.rosterUpdate) then
 		self.rosterUpdate = nil
 		self:RefreshAllAuras()			-- New roster, get all
-		if (not (conf.highlight.enable and (conf.highlight.HOT or conf.highlight.HEAL))) then
+		if (not (conf.highlight.enable and (conf.highlight.HOT or conf.highlight.SHIELD or conf.highlight.HEAL))) then
 			self:SetScript("OnUpdate", nil)
 			return
 		end
@@ -238,7 +316,7 @@ function xpHigh:SetHighlight(frame, guid)
 
 	self:OnUpdate(0)
 
-	local hotCount, pomActive, hotBar, hotSparks
+	local hotCount, pomActive, hotBar, hotSparks, showShield
 	if (guid and conf.highlight.enable) then
 		local r = self.list[guid]
 		if (r) then
@@ -293,6 +371,7 @@ function xpHigh:SetHighlight(frame, guid)
 				self:ShowMending(frame, pomActive)
 				self:ShowHotBar(frame, hotBar)
 				self:ShowHotSparks(frame, hotSparks)
+				self:ShowShieldBar(frame, self.shields[guid])
 				return
 			end
 		end
@@ -303,6 +382,7 @@ function xpHigh:SetHighlight(frame, guid)
 	self:ShowMending(frame, pomActive)
 	self:ShowHotBar(frame, hotBar)
 	self:ShowHotSparks(frame, hotSparks)
+	self:ShowShieldBar(frame, self.shields[guid])
 end
 
 -- fluctuateOnUpdate
@@ -388,6 +468,83 @@ local function hotBarOnUpdate(self, elapsed)
 	self.spark:SetVertexColor(1, 1, 1, a * fluctuateOnUpdate(self.spark, elapsed))
 	self.shine:SetVertexColor(1, 1, 1, a * fluctuateOnUpdate(self.shine, elapsed))
 	self.alpha = a
+end
+
+-- CreateShieldBar
+function xpHigh:CreateShieldBar(frame)
+	local parent = frame.healthBar
+	if (not parent) then
+		parent = frame.statsFrame and frame.statsFrame.healthBar
+	end
+	if (not parent) then
+		return
+	end
+
+	local f = CreateFrame("StatusBar", nil, parent)
+	frame.highlight.shieldBar = f
+	f:SetPoint("BOTTOMLEFT")
+	f:SetPoint("TOPRIGHT", parent, "BOTTOMRIGHT", 0, 4)
+	f:SetMinMaxValues(0, 0.1)
+	f:Hide()
+
+	f.spark = self:CreateShine(f)
+	f.shine = self:CreateShine(f)
+	f.shine:SetPoint("CENTER", f, "LEFT")
+
+	f:SetStatusBarTexture("Interface\\TargetingFrame\\UI-StatusBar")
+	f:GetStatusBarTexture():SetHorizTile(false)
+	f:GetStatusBarTexture():SetVertTile(false)
+	f:SetStatusBarColor(1, 0.4, 1)
+
+	f:SetScript("OnUpdate", hotBarOnUpdate)
+	f:SetScript("OnShow",
+		function(self)
+			self.angle = 0
+			self.alpha = 1
+			self.alphaPulse = "out"
+		end)
+end
+
+-- TotalShield
+function xpHigh:TotalShield(guid)
+	local list = self.shields[guid]
+	if (list) then
+		local total, maxAmount = 0, 0
+		for i,s in pairs(list) do
+			total = total + s.amount
+			maxAmount = maxAmount + s.maxAmount
+		end
+		return total, maxAmount
+	end
+end
+
+-- ShowHotBar
+function xpHigh:ShowShieldBar(frame, show)
+	local h = frame.highlight
+	if (show and conf.highlight.SHIELD and conf.highlight.sparkles) then
+		local unit = SecureButton_GetUnit(frame)
+		local guid = unit and UnitGUID(unit)
+		if (guid) then
+			local shield = self.shields[guid]
+			if (shield) then
+				if (not h.shieldBar) then
+					self:CreateShieldBar(frame)
+				end
+
+				h.shieldBar.unit = unit
+				local cur, max = self:TotalShield(guid)
+				h.shieldBar:SetMinMaxValues(0, max)
+				h.shieldBar:SetValue(cur)
+				h.shieldBar:Show()
+				return
+			end
+		end
+	end
+
+	if (h.shieldBar) then
+		h.shieldBar:Hide()
+		h.shieldBar:SetMinMaxValues(0, 0.1)
+	end
 end
 
 -- CreateShine
@@ -696,7 +853,7 @@ end
 -- TriggerMendingAnimation
 function xpHigh:TriggerMendingAnimation(sourceGUID, targetGUID)
 	local sourceFrame, targetFrame
-	if (GetNumRaidMembers() > 0 and XPerl_Raid_GetUnitFrameByUnit) then
+	if (IsInRaid() and XPerl_Raid_GetUnitFrameByUnit) then
 		sourceFrame, targetFrame = XPerl_Raid_GetUnitFrameByGUID(sourceGUID), XPerl_Raid_GetUnitFrameByGUID(targetGUID)
 		if (not sourceFrame and XPerl_Raid_Pet_GetUnitFrameByGUID) then
 			sourceFrame = XPerl_Raid_Pet_GetUnitFrameByGUID(sourceGUID)
@@ -705,7 +862,7 @@ function xpHigh:TriggerMendingAnimation(sourceGUID, targetGUID)
 			targetFrame = XPerl_Raid_Pet_GetUnitFrameByGUID(targetGUID)
 		end
 
-	elseif (GetNumPartyMembers() > 0 and XPerl_Party_GetUnitFrameByUnit) then
+	elseif (GetNumSubgroupMembers() > 0 and XPerl_Party_GetUnitFrameByUnit) then
 		sourceFrame = sourceID == "player" and XPerl_Player or XPerl_Party_GetUnitFrameByGUID(sourceGUID)
 		targetFrame = targetID == "player" and XPerl_Player or XPerl_Party_GetUnitFrameByGUID(targetGUID)
 		if (not sourceFrame and XPerl_Party_Pet_GetUnitFrameByGUID) then
@@ -1095,6 +1252,12 @@ end
 
 -- xpHigh:ClearAll
 function xpHigh:ClearAll(clearType)
+	if (clearType == "SHIELD") then
+		for guid,s in pairs(self.shields) do
+			self.shields[guid] = del(self.shields[guid])
+			self:Send(guid)
+		end
+	end
 	for k,v in pairs(self.list) do
 		if (v[clearType]) then
 			v[clearType] = nil
@@ -1124,7 +1287,7 @@ xpHigh.clEvents = {}
 -- COMBAT_LOG_EVENT_UNFILTERED
 -- Using this instead of UNIT_SPELLCAST_SUCCEEDED so we can use the dstGUID for a guarenteed correct target, rather than implied and not necessarily correct name
 local dstMask = COMBATLOG_OBJECT_AFFILIATION_MINE + COMBATLOG_OBJECT_AFFILIATION_PARTY + COMBATLOG_OBJECT_AFFILIATION_RAID
-function xpHigh:COMBAT_LOG_EVENT_UNFILTERED(timestamp, event, srcGUID, srcName, srcFlags, dstGUID, dstName, dstFlags, ...)
+function xpHigh:COMBAT_LOG_EVENT_UNFILTERED(timestamp, event, hideCaster, srcGUID, srcName, srcFlags, srcRaidFlags, dstGUID, dstName, dstFlags, dstRaidFlags, ...)
 	local ev = self.clEvents[event]
 	if (ev) then
 		ev(self, timestamp, event, srcGUID, srcName, srcFlags, dstGUID, dstName, dstFlags, ...)
@@ -1133,12 +1296,16 @@ end
 
 -- COMBATLOG:SPELL_CAST_SUCCESS
 function xpHigh.clEvents:SPELL_CAST_SUCCESS(timestamp, event, srcGUID, srcName, srcFlags, dstGUID, dstName, dstFlags, ...)
-	if (srcGUID == UnitGUID("player")) then
+	if (srcGUID == playerGUID) then
 		if (band(dstFlags, dstMask) ~= 0) then
 			local spellId, spellName, spellSchool = ...
 			if (hotSpells[spellName]) then
 				if (conf.highlight.HOT) then
 					self:Add(dstGUID, "HOT", hotSpells[spellName])
+				end
+			elseif (shieldSpells[spellName]) then
+				if (conf.highlight.SHIELD) then
+					self:Add(dstGUID, "SHIELD", shieldSpells[spellName])
 				end
 			elseif (pomSpells[spellName]) then
 				if (conf.highlight.POM) then
@@ -1156,7 +1323,7 @@ end
 
 -- COMBATLOG:SPELL_HEAL
 function xpHigh.clEvents:SPELL_HEAL(timestamp, event, srcGUID, srcName, srcFlags, dstGUID, dstName, dstFlags, ...)
-	if (conf.highlight.HEAL and conf.highlight.extraSparkles and srcGUID == UnitGUID("player")) then
+	if (srcGUID == playerGUID and conf.highlight.HEAL and conf.highlight.extraSparkles) then
 		if (band(dstFlags, dstMask) ~= 0) then
 			-- Pretty sparkles for our healing target
 			self:Add(dstGUID, "HOTSPARKS", 0.1)
@@ -1166,7 +1333,7 @@ end
 
 -- COMBATLOG:SPELL_PERIODIC_HEAL
 function xpHigh.clEvents:SPELL_PERIODIC_HEAL(timestamp, event, srcGUID, srcName, srcFlags, dstGUID, dstName, dstFlags, ...)
-	if (conf.highlight.HOT and conf.highlight.extraSparkles and srcGUID == UnitGUID("player")) then
+	if (srcGUID == playerGUID and conf.highlight.HOT and conf.highlight.extraSparkles) then
 		if (band(dstFlags, dstMask) ~= 0) then
 			local spellId, spellName, spellSchool, amount = ...
 			if (hotSpells[spellName]) then
@@ -1179,47 +1346,175 @@ function xpHigh.clEvents:SPELL_PERIODIC_HEAL(timestamp, event, srcGUID, srcName,
 	end
 end
 
--- LibHealComm-3.0 - Heal Started
-function xpHigh:HealComm_DirectHealStart(e, healerFullName, CastInfoHealingSize, endTime, ...)
-	for i = 1,select("#", ...) do
-		local who = select(i, ...)
-		local guid = who and UnitGUID(who)
-		if (guid) then
-			self:Add(guid, "HEAL", max(1, endTime - GetTime()), healerFullName)
+-- COMBATLOG:SPELL_DAMAGE
+function xpHigh.clEvents:SPELL_DAMAGE(timestamp, event, srcGUID, srcName, srcFlags, dstGUID, dstName, dstFlags, spellID, spellName, spellSchool, amount, ...)
+	if (band(dstFlags, dstMask) ~= 0) then
+		local overkill, school, resisted, blocked, absorbed, critical, glancing, crushing = ...
+		if (absorbed) then
+			self:Damage(dstGUID, absorbed)
+		end
+	end
+end
+xpHigh.clEvents.SPELL_PERIODIC_DAMAGE = xpHigh.clEvents.SPELL_DAMAGE
+
+-- COMBATLOG:SPELL_MISSED
+function xpHigh.clEvents:SPELL_MISSED(timestamp, event, srcGUID, srcName, srcFlags, dstGUID, dstName, dstFlags, ...)
+	if (band(dstFlags, dstMask) ~= 0) then
+		local spellId, spellName, spellSchool, missType, missAmount = ...
+		if (missType == "ABSORB") then
+			self:Damage(dstGUID, missAmount)
+		end
+	end
+end
+xpHigh.clEvents.SPELL_PERIODIC_MISSED = xpHigh.clEvents.SPELL_MISSED
+
+-- COMBATLOG:SWING_DAMAGE
+function xpHigh.clEvents:SWING_DAMAGE(timestamp, event, srcGUID, srcName, srcFlags, dstGUID, dstName, dstFlags, amount, ...)
+	if (band(dstFlags, dstMask) ~= 0) then
+		local overkill, school, resisted, blocked, absorbed, critical, glancing, crushing = ...
+		if (absorbed) then
+			self:Damage(dstGUID, absorbed)
 		end
 	end
 end
 
--- LibHealComm-3.0 - Heal Stopped
-function xpHigh:HealComm_DirectHealStop(e, healerFullName, healSize, succeeded, ...)
-	for i = 1,select("#", ...) do
-		local who = select(i, ...)
-		local guid = who and UnitGUID(who)
-		if (guid) then
-			self:Remove(guid, "HEAL")
+-- COMBATLOG:SWING_MISSED
+function xpHigh.clEvents:SWING_MISSED(timestamp, event, srcGUID, srcName, srcFlags, dstGUID, dstName, dstFlags, ...)
+	if (band(dstFlags, dstMask) ~= 0) then
+		local missType, missAmount = ...
+		if (missType == "ABSORB") then
+			self:Damage(dstGUID, missAmount)
 		end
 	end
 end
 
--- LibHealComm-4.0 - Heal Started
-function xpHigh:HealComm_HealStarted(e, healerGUID, spellID, bitType, endTime, ...)
-	if (bit.band(bitType, HealComm4.DIRECT_HEALS) ~= 0) then
-		for i = 1,select("#", ...) do
-			local guid = select(i, ...)
-			local unit = HealComm4.guidToUnit[guid]
-			self:Add(guid, "HEAL", max(1, endTime - GetTime()), unit and UnitName(unit))
+-- ENVIRONMENTAL_DAMAGE
+function xpHigh.clEvents:ENVIRONMENTAL_DAMAGE(timestamp, event, srcGUID, srcName, srcFlags, dstGUID, dstName, dstFlags, ...)
+	if (band(dstFlags, dstMask) ~= 0) then
+		local environmentalType, amount, overkill, school, resisted, blocked, absorbed, critical, glancing, crushing = ...
+		if (missType == "ABSORB") then
+			self:Damage(dstGUID, absorbed)
 		end
 	end
 end
 
--- LibHealComm-4.0 - Heal Stopped
-function xpHigh:HealComm_HealStopped(e, healerGUID, spellID, bitType, interrupted, ...)
-	if (bit.band(bitType, HealComm4.DIRECT_HEALS) ~= 0) then
-		for i = 1,select("#", ...) do
-			local guid = select(i, ...)
-			self:Remove(guid, "HEAL")
+-- COMBATLOG:SPELL_AURA_APPLIED
+function xpHigh.clEvents:SPELL_AURA_APPLIED(timestamp, event, srcGUID, srcName, srcFlags, dstGUID, dstName, dstFlags, spellId, spellName, spellSchool, auraType)
+	if (conf.highlight.SHIELD) then
+		if ((srcGUID == dstGUID or srcGUID == playerGUID or dstGUID == playerGUID) and band(dstFlags, dstMask) ~= 0) then
+			local def = absorbSpells[spellName]
+			if (not def) then
+				def = absorbSpells[spellId]
+			end
+			if (def) then
+				local rankAmount = def:GetRankAmount(spellId)
+				if (rankAmount) then
+					if (event == "SPELL_AURA_APPLIED") then
+						if (not self.shields[dstGUID]) then
+							self.shields[dstGUID] = new()
+						end
+						tinsert(self.shields[dstGUID], 1, {
+							amount = rankAmount,
+							maxAmount = rankAmount,
+							name = spellName,
+							id = spellId,
+						})
+						self:Send(dstGUID)
+					elseif (dstGUID == playerGUID) then
+						local s = self.shields and self.shields[dstGUID]
+						if (s) then
+							for i,data in pairs(s) do
+								if (data.name == spellName) then
+									data.amount = rankAmount
+									data.maxAmount = rankAmount
+									self:Send(dstGUID)
+									break
+								end
+							end
+						end
+					end
+				end
+			end
 		end
 	end
+end
+xpHigh.clEvents.SPELL_AURA_REFRESH = xpHigh.clEvents.SPELL_AURA_APPLIED
+
+-- COMBATLOG:SPELL_AURA_REMOVED
+function xpHigh.clEvents:SPELL_AURA_REMOVED(timestamp, event, srcGUID, srcName, srcFlags, dstGUID, dstName, dstFlags, spellId, spellName, spellSchool, auraType, ...)
+	if (conf.highlight.SHIELD) then
+		if (band(dstFlags, dstMask) ~= 0) then
+			local def = absorbSpells[spellName]
+			if (not def) then
+				def = absorbSpells[spellId]
+			end
+			if (def) then
+				local rankAmount = def:GetRankAmount(spellId)
+				if (rankAmount) then
+					local list = self.shields[dstGUID]
+					if (list) then
+						for i,info in pairs(list) do
+							if (info.id == spellId) then
+								del(tremove(list, i))
+								if (not next(list)) then
+									self.shields[dstGUID] = del(self.shields[dstGUID])
+								end
+								self:Send(dstGUID)
+								break
+							end
+						end
+					end
+				end
+			end
+		end
+	end
+end
+
+-- Damage
+function xpHigh:Damage(guid, absorbed)
+	local list = self.shields[guid]
+	if (list) then
+		local s = list[1]
+		if (s) and absorbed then
+			local update
+			if (absorbed >= s.amount) then
+				absorbed = absorbed - s.amount
+				del(tremove(list, 1))
+				if (not next(list)) then
+					self.shields[guid] = del(self.shields[guid])
+				end
+				if (absorbed > 0) then
+					self:Damage(guid, absorbed)			-- Recursion
+				else
+					update = true
+				end
+			else
+				s.amount = s.amount - absorbed
+				update = true
+			end
+
+			if (update) then
+				self:Send(guid)
+			end
+		end
+	end
+end
+
+-- UNIT_HEAL_PREDICTION
+function xpHigh:UNIT_HEAL_PREDICTION(unit)
+	local guid = UnitGUID(unit)
+	if (conf.highlight and conf.highlight.HEAL) then
+		local amount = UnitGetIncomingHeals(unit) or 0
+		if (amount and amount > 0 and not UnitIsDeadOrGhost(unit)) then
+			local health, healthmax = UnitHealth(unit), UnitHealthMax(unit)
+			local missing = healthmax - health
+			if (missing > healthmax / 20) then			-- More than 5% to heal
+				self:Add(guid, "HEAL", amount)
+				return
+			end
+		end
+	end
+	self:Remove(guid, "HEAL")
 end
 
 -- xpHigh:HasMyPomPom(unit)
@@ -1230,6 +1525,19 @@ function xpHigh:HasMyPomPom(unit)
 			break
 		end
 		if (pomSpells[name]) then
+			return endTime - GetTime()
+		end
+	end
+end
+
+-- xpHigh:HasMyShield(unit)
+function xpHigh:HasMyShield(unit)
+	for i = 1,20 do
+		local name, rank, tex, count, buffType, dur, endTime, isMine = UnitBuff(unit, i, "PLAYER")
+		if (not name) then
+			break
+		end
+		if (shieldSpells[name]) then
 			return endTime - GetTime()
 		end
 	end
@@ -1297,6 +1605,15 @@ function xpHigh:UNIT_AURA(unit)
 		end
 	end
 
+	-- Check for pre-mature end of shield buff (Power Word: Shield, Earth Shield)
+	if (playerClass == "SHAMAN") then	-- or playerClass == "PRIEST") then
+		if (self:HasEffect(guid, "SHIELD")) then
+			if (not self:HasMyShield(unit)) then
+				self:Remove(guid, "SHIELD")
+			end
+		end
+	end
+
 	if (conf.highlight.HOTCOUNT) then
 		local hotCount = 0
 		for i = 1,40 do
@@ -1317,13 +1634,13 @@ function xpHigh:UNIT_AURA(unit)
 	end
 end
 
--- xpHigh:RAID_ROSTER_UPDATE
-function xpHigh:RAID_ROSTER_UPDATE()
+-- xpHigh:GROUP_ROSTER_UPDATE
+function xpHigh:GROUP_ROSTER_UPDATE()
 	self.rosterUpdate = true
 	self:SetScript("OnUpdate", self.OnUpdate)
 end
 
-xpHigh.PARTY_MEMBERS_CHANGED = xpHigh.RAID_ROSTER_UPDATE
+xpHigh.GROUP_ROSTER_UPDATE= xpHigh.GROUP_ROSTER_UPDATE
 
 -- PLAYER_TARGET_CHANGED
 function xpHigh:PLAYER_TARGET_CHANGED()
@@ -1348,8 +1665,6 @@ function xpHigh:RefreshAllAuras()
 	end
 end
 
-local hcTried
-
 -- xpHigh:OptionChange
 function xpHigh:OptionChange()
 	local events
@@ -1358,7 +1673,7 @@ function xpHigh:OptionChange()
 	_, playerClass = UnitClass("player")
 	playerName = UnitName("player")
 
-	if (conf.highlight.enable and (conf.highlight.HOT or conf.highlight.HEAL)) then
+	if (conf.highlight.enable and (conf.highlight.HOT or conf.highlight.SHIELD or conf.highlight.HEAL)) then
 		events = true
 		self:RegisterEvent("COMBAT_LOG_EVENT_UNFILTERED")
 	else
@@ -1369,50 +1684,26 @@ function xpHigh:OptionChange()
 		self:ClearAll("HOT")
 		self:ClearAll("POM")
 	end
-	self:ClearAll("SHIELD")
+	if (not conf.highlight.enable or not conf.highlight.SHIELD) then
+		self:ClearAll("SHIELD")
+	end
 
 	if (conf.highlight.enable and conf.highlight.HEAL) then
 		events = true
-
-		if (not hcTried) then
-			hcTried = true
-			if (playerClass == "SHAMAN" or playerClass == "PRIEST" or playerClass == "DRUID" or playerClass == "PALADIN") then
-				HealComm4 = LibStub("LibHealComm-4.0", true)
-				if (not HealComm4) then
-					HealComm3 = LibStub("LibHealComm-3.0", true)
-				end
-			end
-
-			if (HealComm4) then
-				HealComm4.RegisterCallback(self, "HealComm_HealStarted")
-				HealComm4.RegisterCallback(self, "HealComm_HealStopped")
-			elseif (HealComm3) then
-				HealComm3.RegisterCallback(self, "HealComm_DirectHealStart")
-				HealComm3.RegisterCallback(self, "HealComm_DirectHealStop")
-			end
-		end
+		self:RegisterEvent("UNIT_HEAL_PREDICTION")
 	else
-		if (HealComm4) then
-			HealComm4.UnregisterCallback(self, "HealComm_HealStarted")
-			HealComm4.UnregisterCallback(self, "HealComm_HealStopped")
-		elseif (HealComm3) then
-			HealComm3.UnregisterCallback(self, "HealComm_DirectHealStart")
-			HealComm3.UnregisterCallback(self, "HealComm_DirectHealStop")
-		end
-
+		self:UnregisterEvent("UNIT_HEAL_PREDICTION")
 		self:ClearAll("HEAL")
 	end
 
-	if (conf.highlight.enable and (conf.highlight.HOTCOUNT or conf.highlight.HOT)) then
+	if (conf.highlight.enable and (conf.highlight.HOTCOUNT or conf.highlight.HOT or conf.highlight.SHIELD)) then
 		events = true
 		self:RegisterEvent("UNIT_AURA")
-		self:RegisterEvent("RAID_ROSTER_UPDATE")
-		self:RegisterEvent("PARTY_MEMBERS_CHANGED")
+		self:RegisterEvent("GROUP_ROSTER_UPDATE")
 		self:RefreshAllAuras()
 	else
 		self:UnregisterEvent("UNIT_AURA")
-		self:UnregisterEvent("RAID_ROSTER_UPDATE")
-		self:UnregisterEvent("PARTY_MEMBERS_CHANGED")
+		self:UnregisterEvent("GROUP_ROSTER_UPDATE")
 		self:ClearAll("HOTCOUNT")
 	end
 
@@ -1435,7 +1726,7 @@ function xpHigh:OptionChange()
 		self:SetScript("OnEvent", nil)
 	end
 
-	if (conf.highlight.enable and (conf.highlight.HOT or conf.highlight.HEAL)) then
+	if (conf.highlight.enable and (conf.highlight.HOT or conf.highlight.SHIELD or conf.highlight.HEAL)) then
 		self:SetScript("OnUpdate", self.OnUpdate)
 	else
 		self:SetScript("OnUpdate", nil)

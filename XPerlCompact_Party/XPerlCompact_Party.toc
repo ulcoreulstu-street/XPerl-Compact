@@ -1,17 +1,14 @@
-## Interface: 30300
-## Version: 1.0.0
-## Title: XPerl Compact — Группа
-## Title-ruRU: XPerl Compact — Группа
-## Title-zhCN: X-Perl |cffeda55f小队窗|r
-## Title-zhTW: X-Perl |cffeda55f隊伍框架|r 由 |cFFFF8080Ulcore@|r 開發
+﻿## Interface: 50400
+## Version: 2.0.0-alpha01
+## Title: XPerl Compact Reborn — Группа
+## Title-ruRU: XPerl Compact Reborn — Группа
 ## Notes: Replaces the default party frames.
+## Notes-itIT: Rimpiazza la finestra del gruppo.
 ## Notes-ruRU: Заменяет стандартные фреймы группы.
-## Notes-deDE: Ersetzt die Gruppenframes.
+## Notes-deDE: Ersetzt die Gruppenfenster.
 ## Notes-zhTW: 整合預設的隊伍框架顯示.
-## Author: Ulcore@
+## Author: Ulcore@ (original: Zek)
 ## X-License: GNU GPL v3, 29 June 2007
-## X-Sirus-Category: 16
-## X-Sirus-Update: https://github.com/ulcoreulstu-street/XPerl-Compact/tree/main/XPerlCompact_Party
 ## RequiredDeps: XPerlCompact
 ## OptionalDeps: XPerlCompact_ArcaneBar
 XPerl_Party.xml

@@ -40,7 +40,7 @@ XPERL_LOC_ZONE_SUNWELL_PLATEAU = "太阳之井高地"
 XPERL_LOC_ZONE_ULDUAR = "奥杜尔"
 XPERL_LOC_ZONE_TRIAL_OF_THE_CRUSADER = "十字军的试炼"
 XPERL_LOC_ZONE_ICECROWN_CITADEL = "冰冠堡垒"
-XPERL_LOC_ZONE_RUBY_SANCTUM = "The Ruby Sanctum"--Do not have this one translated yet
+XPERL_LOC_ZONE_RUBY_SANCTUM = "红玉圣殿"
 
 -- Status
 XPERL_LOC_DEAD		= DEAD		--"死亡"
@@ -93,7 +93,7 @@ XPERL_DRAGHINT1		= "|c00FFFFFF点击|r 改变窗口比例"
 XPERL_DRAGHINT2		= "|c00FFFFFFShift+单击|r 改变窗口大小"
 
 -- Usage
-XPerlUsageNameList = {XPerl = "主体文件", XPerl_Player = "玩家", XPerl_PlayerPet = "玩家宠物", XPerl_Target = "目标", XPerl_TargetTarget = "目标的目标", XPerl_Party = "队伍", XPerl_PartyPet = "队友宠物", XPerl_RaidFrames = "团队框", XPerl_RaidHelper = "团队助手", XPerl_RaidAdmin = "团队管理", XPerl_TeamSpeak = "TS监视", XPerl_RaidMonitor = "团队监控", XPerl_RaidPets = "团队宠物", XPerl_ArcaneBar = "施法条", XPerl_PlayerBuffs = "玩家增益", XPerl_GrimReaper = "死神之收割"}
+XPerlUsageNameList = {XPerlCompact = "主体文件", XPerlCompact_Player = "玩家", XPerlCompact_PlayerPet = "玩家宠物", XPerlCompact_Target = "目标", XPerlCompact_TargetTarget = "目标的目标", XPerlCompact_Party = "队伍", XPerlCompact_PartyPet = "队友宠物", XPerlCompact_RaidFrames = "团队框", XPerlCompact_RaidHelper = "团队助手", XPerlCompact_RaidAdmin = "团队管理", XPerl_TeamSpeak = "TS监视", XPerlCompact_RaidMonitor = "团队监控", XPerlCompact_RaidPets = "团队宠物", XPerlCompact_ArcaneBar = "施法条", XPerlCompact_PlayerBuffs = "玩家增益", XPerl_GrimReaper = "死神之收割"}
 XPERL_USAGE_MEMMAX	= "UI Mem Max: %d"
 XPERL_USAGE_MODULES	= "模块: "
 XPERL_USAGE_NEWVERSION	= "*新版本"
@@ -112,4 +112,5 @@ XPerl_DefaultRangeSpells.ANY = {item = "厚灵纹布绷带"}
 XPERL_RAID_TOOLTIP_WITHBUFF	= "有该buff的成员： (%s)"
 XPERL_RAID_TOOLTIP_WITHOUTBUFF	= "无该buff的成员： (%s)"
 XPERL_RAID_TOOLTIP_BUFFEXPIRING	= "%s的%s将在%s后过期"	-- Name, buff name, time to expire
+
 end

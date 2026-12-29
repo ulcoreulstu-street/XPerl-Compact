@@ -1,17 +1,14 @@
-## Interface: 30300
-## Version: 1.0.0
-## Title: XPerl Compact — Помощник рейда
-## Title-ruRU: XPerl Compact — Помощник рейда
-## Title-zhCN: X-Perl |cffeda55f团队助手|r
-## Title-zhTW: X-Perl |cffeda55f團隊助手|r 由 |cFFFF8080Ulcore@|r 開發
+﻿## Interface: 50400
+## Version: 2.0.0-alpha01
+## Title: XPerl Compact Reborn — Помощник рейда
+## Title-ruRU: XPerl Compact Reborn — Помощник рейда
 ## Notes: Replaces CTRA MT Targets window with extra functionality, and provides assists frame.
+## Notes-itIT: Rimpiazza la finestra dei bersagli dei guardiani di CTRA, aggiungendo funzioni extra e crea la finestra degli assist.
 ## Notes-ruRU: Заменяет окно главных танков CTRA на более функциональное, и обеспечивает фреймом поддержки.
-## Notes-deDE: Ersetzt das CTRA MT-Fenster mit Extrafunktionen und bietet einen Assistentenframe an.
+## Notes-deDE: Ersetzt das CTRA MT-Fenster mit Extra-Funktionen und bietet einen Assistentenfenster an.
 ## Notes-zhTW: 整合 CTRA MT目標視窗另增加額外功能, 以及提供協助框架.
-## Author: Ulcore@
+## Author: Ulcore@ (original: Zek)
 ## X-License: GNU GPL v3, 29 June 2007
-## X-Sirus-Category: 16
-## X-Sirus-Update: https://github.com/ulcoreulstu-street/XPerl-Compact/tree/main/XPerlCompact_RaidHelper
 ## SavedVariablesPerCharacter: XPerlConfigHelper, XPerl_MainTanks
 ## RequiredDeps: XPerlCompact
 XPerl_RaidHelper.xml

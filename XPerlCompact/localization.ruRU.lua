@@ -1,25 +1,12 @@
--- X-Perl UnitFrames
--- Original author: Zek <Boodhoof-EU>
--- Sirus.su adaptation lineage: Sesqiwake; Compact Edition maintainer: Ulcore@
+﻿-- X-Perl UnitFrames
+-- Author: Zek <Boodhoof-EU>
 -- License: GNU GPL v3, 29 June 2007 (see LICENSE.txt)
 --Russian localization file translated by StingerSoft
 if (GetLocale() == "ruRU") then
-
-XPerl_ProductName	    = "|cFFD00000XPerl Compact|r"
-XPerl_SirusTag		    = "|cffeda55fКомпактная сборка для Sirus|r"
-XPerl_Description	    = XPerl_ProductName.." — "..XPerl_SirusTag.." ("..XPerl_Author..")"
-XPerl_Version		    = XPerl_Description.." - "..XPerl_VersionNumber
-XPerl_LongDescription	= "Замена стандартных фреймов игрока, питомца, группы, цели, цели цели, фокуса и рейда.\n"..
-	XPerl_SirusTag.." (доработка: "..XPerl_Author..", оригинал: "..XPerl_OriginalAuthor..").\n\n"..
-	"Изменения 3.1.1:\n"..
-	"• Скрытие выбранных баффов/дебаффов на игроке/группе/цели/фокусе (вкладка «Все»)\n"..
-	"• Исправлен падение Custom Highlight (conf.custom)\n\n"..
-	"Изменения 3.1.0:\n"..
-	"• Профили раскладки: сохранение масштаба и позиций фреймов (общий список на клиенте)\n"..
-	"• В тултипах бафов показывается источник (кастер)\n"..
-	"• Исправлены описания бафов в тултипах\n"..
-	"• Исправлена прогрузка иконок групп рейда при смене слоёв\n"..
-	"• Исправлена загрузка рейд-фреймов и просадка FPS"
+	XPerl_ProductName = "|cFFD00000XPerl Compact|r Reborn"
+XPerl_Description	    = XPerl_ProductName.." от "..XPerl_Author
+XPerl_Version		    = XPerl_Description.." - 2.0.0-alpha01"
+XPERL_LongDescription	= "Фреймы Игроков заменяются на новый вид Игроков, Питомцев, Группы, Цели, Целей Цели, Фокуса, Рейда"
 
 	XPERL_MINIMAP_HELP1		= "|c00FFFFFFЛевый rклик|r - опции  (а также |c0000FF00перемещение фреймов|r)"
 	XPERL_MINIMAP_HELP2		= "|c00FFFFFFПравый клик|r - перемещение иконки"
@@ -38,11 +25,6 @@ XPerl_LongDescription	= "Замена стандартных фреймов иг
 	XPERL_MINIMENU_RAIDSORT		= "Сортировка рейда"
 	XPERL_MINIMENU_RAIDSORT_GROUP	= "Сортировать по группам"
 	XPERL_MINIMENU_RAIDSORT_CLASS	= "Сортировать по классам"
-	XPERL_MINIMENU_PROFILES		= "Профили"
-	XPERL_MINIMAP_PROFILES_HINT	= "Профили раскладки (общие для аккаунта)"
-	XPERL_CONF_PROFILES_APPLIED		= "Профиль применён: %s"
-	XPERL_CONF_PROFILES_SAVED		= "Профиль сохранён: %s"
-	XPERL_CONF_PROFILES_NOT_FOUND		= "Профиль не найден: %s"
 
 	XPERL_TYPE_NOT_SPECIFIED	= "Не указанно"
 	XPERL_TYPE_PET				= PET		-- "Pet"
@@ -50,17 +32,20 @@ XPerl_LongDescription	= "Замена стандартных фреймов иг
 	XPERL_TYPE_RAREPLUS			= "Редкий+"
 	XPERL_TYPE_ELITE			= "Элита"
 	XPERL_TYPE_RARE				= "Редкий"
-
+	
 -- Zones
-	XPERL_LOC_ZONE_SERPENTSHRINE_CAVERN = "Змеиное святилище"
-	XPERL_LOC_ZONE_BLACK_TEMPLE = "Черный храм"
-	XPERL_LOC_ZONE_HYJAL_SUMMIT = "Вершина Хиджала"
-	XPERL_LOC_ZONE_KARAZHAN = "Каражан"
-	XPERL_LOC_ZONE_SUNWELL_PLATEAU = "Плато Солнечного Колодца"
-	XPERL_LOC_ZONE_ULDUAR = "Ульдуар"
-	XPERL_LOC_ZONE_TRIAL_OF_THE_CRUSADER = "Испытание крестоносца"
-	XPERL_LOC_ZONE_ICECROWN_CITADEL = "Цитадель Ледяной Короны"
-	XPERL_LOC_ZONE_RUBY_SANCTUM = "Рубиновое святилище"
+XPERL_LOC_ZONE_SERPENTSHRINE_CAVERN = "Змеиное святилище"
+XPERL_LOC_ZONE_BLACK_TEMPLE = "Черный храм"
+XPERL_LOC_ZONE_HYJAL_SUMMIT = "Вершина Хиджала"
+XPERL_LOC_ZONE_KARAZHAN = "Каражан"
+XPERL_LOC_ZONE_SUNWELL_PLATEAU = "Плато Солнечного Колодца"
+XPERL_LOC_ZONE_NAXXRAMAS = "Наксрамас"
+XPERL_LOC_ZONE_OBSIDIAN_SANCTUM = "Обсидиановое святилище"
+XPERL_LOC_ZONE_EYE_OF_ETERNITY = "Око Вечности"
+XPERL_LOC_ZONE_ULDUAR = "Ульдуар"
+XPERL_LOC_ZONE_TRIAL_OF_THE_CRUSADER = "Испытание крестоносца"
+XPERL_LOC_ZONE_ICECROWN_CITADEL = "Цитадель Ледяной Короны"
+XPERL_LOC_ZONE_RUBY_SANCTUM = "Рубиновое святилище"
 
 -- Status
 	XPERL_LOC_DEAD			= DEAD		-- "Dead"
@@ -113,7 +98,7 @@ XPerl_LongDescription	= "Замена стандартных фреймов иг
 	XPERL_DRAGHINT2	= "|c00FFFFFFShift+Клик|r для изменения размера окна"
 
 -- Usage
-	XPerlUsageNameList	= {XPerl = "Основной", 	XPERL_Player = "Игрок", 	XPERL_PlayerPet = "Питомец", 	XPERL_Target = "Цель", 	XPERL_TargetTarget = "Цель цели", 	XPERL_Party = "Группа", 	XPERL_PartyPet = "Питомцы группы", 	XPERL_RaidFrames = "Фреймы рейда", 	XPERL_RaidHelper = "Помощник рейда", 	XPERL_RaidAdmin = "Рейд-админ", 	XPERL_TeamSpeak = "Монитор TS", 	XPERL_RaidMonitor = "Рейд-монитор", 	XPERL_RaidPets = "Питомцы рейда", 	XPERL_ArcaneBar = "Индикатор заклинаний", 	XPERL_PlayerBuffs = "Баффы игрока", 	XPERL_GrimReaper = "Grim Reaper"}
+	XPerlUsageNameList	= {XPerlCompact = "Основной", 	XPERL_Player = "Игрок", 	XPERL_PlayerPet = "Питомец", 	XPERL_Target = "Цель", 	XPERL_TargetTarget = "Цель цели", 	XPERL_Party = "Группа", 	XPERL_PartyPet = "Питомцы группы", 	XPERL_RaidFrames = "Фреймы рейда", 	XPERL_RaidHelper = "Помощник рейда", 	XPERL_RaidAdmin = "Рейд-админ", 	XPERL_TeamSpeak = "Монитор TS", 	XPERL_RaidMonitor = "Рейд-монитор", 	XPERL_RaidPets = "Питомцы рейда", 	XPERL_ArcaneBar = "Индикатор заклинаний", 	XPERL_PlayerBuffs = "Баффы игрока", 	XPERL_GrimReaper = "Grim Reaper"}
 	XPERL_USAGE_MEMMAX	= "UI Макс Пам: %d"
 	XPERL_USAGE_MODULES = "Модули: "
 	XPERL_USAGE_NEWVERSION	= "*Новейшая версия"
@@ -131,4 +116,8 @@ XPerl_LongDescription	= "Замена стандартных фреймов иг
 	XPERL_RAID_TOOLTIP_WITHOUTBUFF	= "Без баффа: (%s)"
 	XPERL_RAID_TOOLTIP_BUFFEXPIRING	= "%s'а %s заканчивается через %s"	-- Name, buff name, time to expire
 
+end
+
+if GetLocale() == "ruRU" then
+XPERL_MINIMENU_PROFILES = "Профили"
 end

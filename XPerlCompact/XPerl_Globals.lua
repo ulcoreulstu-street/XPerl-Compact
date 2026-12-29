@@ -29,7 +29,7 @@ function XPerl_SetModuleRevision(rev)
 end
 local AddRevision = XPerl_SetModuleRevision
 
-XPerl_SetModuleRevision("$Revision: 384 $")
+XPerl_SetModuleRevision("$Revision: 791 $")
 
 function XPerl_Notice(...)
 	if (DEFAULT_CHAT_FRAME) then
@@ -250,65 +250,92 @@ function XPerl_RegisterBasics(self, eventArray)
         --        tinsert(events, "UNIT_POWER")
         --end
    
-	local events = {"UNIT_RAGE", "UNIT_MAXRAGE", "UNIT_MAXENERGY",
-			"UNIT_MAXMANA", "UNIT_MAXRUNIC_POWER", "UNIT_POWER", "UNIT_MAXPOWER",
-			"UNIT_HEALTH", "UNIT_MAXHEALTH", "UNIT_LEVEL", "UNIT_DISPLAYPOWER",
-			"UNIT_NAME_UPDATE"}
+	local events = { "UNIT_POWER", "UNIT_MAXPOWER", "UNIT_HEALTH", "UNIT_MAXHEALTH", "UNIT_LEVEL", "UNIT_DISPLAYPOWER", "UNIT_NAME_UPDATE"}
 
         if (self ~= XPerl_Player or not GetCVarBool("predictedPower")) then
-                tinsert(events, "UNIT_MANA")
-                tinsert(events, "UNIT_ENERGY")
-                tinsert(events, "UNIT_RUNIC_POWER")
                 tinsert(events, "UNIT_POWER")
         end
                
 	XPerl_UnitEvents(self, eventArray, events)
 end
 
+--[[
+-- XPerl_GuildStatusUpdate()
+function XPerl_GuildRoster_Update()
+	if (conf.colour.class and conf.colour.guildList) then
+		local col = _G.GuildRosterColumnButton4
+		if (_G.GuildFrame.selectedTab ~= 2 or not col or col.sortType ~= "zone") then
+			return
+		end
+
+		local myZone = GetRealZoneText()
+
+		local scrollFrame = GuildRosterContainer
+		local offset = HybridScrollFrame_GetOffset(scrollFrame)
+		local buttons = scrollFrame.buttons
+		local numButtons = #buttons
+		local button, index, class
+		local totalMembers, onlineMembers = GetNumGuildMembers()
+		local selectedGuildMember = GetGuildRosterSelection()
+
+		for i = 1, numButtons do
+			button = buttons[i]
+			index = offset + i
+			local name, rank, rankIndex, level, class, zone, note, officernote, online, status, classFileName, achievementPoints, achievementRank, isMobile = GetGuildRosterInfo(index)
+
+			local color = GetQuestDifficultyColor(level)
+			if (online) then
+				_G["GuildRosterContainerButton"..i.."String1"]:SetTextColor(color.r, color.g, color.b)
+			else
+				_G["GuildRosterContainerButton"..i.."String1"]:SetTextColor(color.r / 2, color.g / 2, color.b / 2)
+			end
+
+			if (zone == myZone) then
+				if (online) then
+					_G["GuildRosterContainerButton"..i.."String3"]:SetTextColor(0, 1, 0)
+				else
+					_G["GuildRosterContainerButton"..i.."String3"]:SetTextColor(0, 0.5, 0)
+				end
+			end
+
+		end
+	end
+end
+
+if (_G.GuildRoster_Update) then
+	hooksecurefunc("GuildRoster_Update", XPerl_GuildRoster_Update)
+end ]]
+
 -- onEventPostSetup
 local function onEventPostSetup(self, event, unit, ...)
-	if (unit and XPerl_UnitEvent(unit, event, unit, ...)) then
-		return
-	end
-
-	if (event == "PLAYER_REGEN_ENABLED") then
+	--if (unit and XPerl_UnitEvent(unit, event, unit, ...)) then
+	--	return
+	--end
+	--print(event)
+	--if (event == "PLAYER_REGEN_ENABLED") then
+		--print("something useful")
 		if (not XPerlDB) then
 			return
 		end
+		--print("dsadasd")
 		if (XPerl_OutOfCombatOptionSet) then
 			XPerl_OutOfCombatOptionSet = nil
 			XPerl_OptionActions()
 		end
-		-- Keyed by function (Z-Perl style): one entry per func, last arg wins.
-		for func, arg in pairs(XPerl_OutOfCombatQueue) do
-			if (type(func) == "function") then
-				if (arg == false or arg == nil) then
-					func()
-				else
-					func(arg)
-				end
-			end
+		for func,arg in pairs(XPerl_OutOfCombatQueue) do
+			assert(type(func) == "function")
+			func(arg)
+			--print("out of combat magiczzz:" .. tostring(arg))
+			--if (type(v) == "function") then
+			--	v()
+			--elseif (type(v) == "table") then
+			--	v[1](v[2])
+			--elseif (type(v) == "string") then
+			--	RunScript(v)
+			--end
 			XPerl_OutOfCombatQueue[func] = nil
 		end
-
-	--elseif (event == "ADDON_ACTION_BLOCKED") then
-		--totalBlocked = totalBlocked + 1
-		--if (strfind(arg2, "^XPerl")) then
-		--	xperlBlocked = xperlBlocked + 1
-		--end
-		--if (not iFixed1) then
-		--	if (strfind(arg2, "PetActionBarFrame")) then
-		--		if (not PetActionBarFrame:GetAttribute("unit", "pet")) then
-		--			iFixed1 = true
-		--			--XPerl_Notice("Pet Frame Issue Detected: Setting up workaround")
-		--			XPerl_ProtectedCall(function()
-		--				PetActionBarFrame:SetAttribute("unit", "pet")
-		--				RegisterUnitWatch(PetActionBarFrame)
-		--			end)
-		--		end
-		--	end
-		--end
-	end
+	--end
 end
 
 -- XPerl_RegisterLDB
@@ -332,7 +359,8 @@ local function XPerl_RegisterLDB()
 	XPerl_RegisterLDB = nil
 end
 
-local function startupCheckSettings(self,event)
+
+local function settingspart1(self,event)
 	playerName = UnitName("player")
 	self:UnregisterEvent(event)
 
@@ -346,27 +374,18 @@ local function startupCheckSettings(self,event)
 		end
 	end
 
-	-- XPerl Compact: migrate the legacy shared config once, then default to per-character mode.
-	if (not XPerlConfigNew._XPerlCompactPerCharacterMigration) then
-		if (not XPerlConfigSavePerCharacter) then
-			local realm = GetRealmName()
-			local realmConfig = XPerlConfigNew[realm]
-
-			if (not (realmConfig and realmConfig[playerName]) and XPerlConfigNew.global) then
-				if (not realmConfig) then
-					realmConfig = {}
-					XPerlConfigNew[realm] = realmConfig
-				end
-
-				realmConfig[playerName] = XPerl_CopyTable(XPerlConfigNew.global)
-			end
-		end
-
-		XPerlConfigSavePerCharacter = true
-		XPerlConfigNew._XPerlCompactPerCharacterMigration = true
-	elseif (XPerlConfigSavePerCharacter == nil) then
-		XPerlConfigSavePerCharacter = true
-	end
+    -- Migrate the original global config once. Never overwrite a character.
+    if not XPerlConfigNew._CompactRebornPerCharacter then
+        if not XPerlConfigSavePerCharacter then
+            local realm = GetRealmName()
+            XPerlConfigNew[realm] = XPerlConfigNew[realm] or {}
+            if not XPerlConfigNew[realm][playerName] and XPerlConfigNew.global then
+                XPerlConfigNew[realm][playerName] = XPerl_CopyTable(XPerlConfigNew.global)
+            end
+            XPerlConfigSavePerCharacter = 1
+        end
+        XPerlConfigNew._CompactRebornPerCharacter = 1
+    end
 
 	GiveConfig()
 
@@ -381,10 +400,12 @@ local function startupCheckSettings(self,event)
 	XPerl_UpgradeSettings = nil
 
 	XPerl_pcall(XPerl_ValidateSettings)
+end
+	
 
-	if (newUser) then
-		conf.ShowTutorials = true
-	end
+
+local function startupCheckSettings(self,event)
+
 
 	XPerl_Init()
 	XPerl_BlizzFrameDisable = nil
@@ -395,16 +416,12 @@ local function startupCheckSettings(self,event)
 end
 
 -- XPerl_Globals_OnEvent
-function XPerl_Globals_OnEvent(self, event, ...)
+function XPerl_Globals_OnEvent(self, event, arg1, ...)
 
-	--if (event == "ADDON_LOADED") then
-	--	if (... == "XPerlCompact") then
-    --
-	--	end
-
-	if (event == "VARIABLES_LOADED") then
+	--if (event == "VARIABLES_LOADED") then
+	if (event == "ADDON_LOADED" and arg1 == "XPerlCompact") then
 		self:UnregisterEvent(event)
-
+		settingspart1(self,event)
 		-- Tell DHUD to hide Blizzard default Player and Target frames
 		if (type(DHUD_Config) == "table") then
 			if (XPerl_Player) then
@@ -415,29 +432,24 @@ function XPerl_Globals_OnEvent(self, event, ...)
 			end
 		end
 
-		--XPerl_Init()
-		--XPerl_BlizzFrameDisable = nil
-		--XPerl_RegisterLDB()
+--	elseif (event == "ADDON_LOADED") then
+--		if (arg1 == "Blizzard_GuildUI") then
+--			hooksecurefunc("GuildRoster_Update", XPerl_GuildRoster_Update)
+--		end
 
 	elseif (event == "PLAYER_LOGIN") then
 		self:UnregisterEvent(event)
 		startupCheckSettings(self,event)
 		XPerl_MinimapButton_Init(XPerl_MinimapButton_Frame)
-		XPerl_Load_LQHLHC()			-- Load LibHealComm / LibQuickHealth
 
 	elseif (event == "PLAYER_ENTERING_WORLD") then
 		self:UnregisterEvent(event)
-
+		self:UnregisterAllEvents();
+		self:RegisterEvent("PLAYER_REGEN_ENABLED");
 		self:SetScript("OnEvent", onEventPostSetup)
 		XPerl_Globals_OnEvent = nil
 	end
 end
-
--- XPerl_GetBlocked()
--- debug
---function XPerl_GetBlocked()
---	return xperlBlocked, totalBlocked
---end
 
 -- XPerl_SetMyGlobal
 function XPerl_SetMyGlobal()
@@ -558,34 +570,6 @@ function XPerl_ValidateSettings()
 			s	= {r = 0.25, g = 0.25, b = 0.25, a = 1},
 			e	= {r = 0.1, g = 0.1, b = 0.1, a = 0}
 		}
-	end
-
-	if (not conf.buffs) then
-		conf.buffs = {}
-	end
-	if (conf.buffs.names == nil) then
-		conf.buffs.names = 1
-	end
-
-	if (not conf.custom) then
-		conf.custom = {
-			enable = true,
-			alpha = 0.5,
-			blend = "ADD",
-		}
-	end
-
-	if (XPerl_HiddenDebuffs_EnsureConfig) then
-		XPerl_HiddenDebuffs_EnsureConfig(conf)
-	end
-
-	if (XPerl_Absorb_EnsureConfig) then
-		XPerl_Absorb_EnsureConfig(conf)
-	end
-
-	-- Existing characters: keep previous always-on heal prediction until toggled off
-	if (conf.healPrediction == nil) then
-		conf.healPrediction = 1
 	end
 
 	XPerl_ValidateSettings = nil

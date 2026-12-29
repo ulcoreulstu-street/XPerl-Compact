@@ -10,29 +10,8 @@ XPerl_RequestConfig(function(new)
 			if (XPerl_Player_Pet) then
 				XPerl_Player_Pet.conf = pconf
 			end
-		end, "$Revision: 394 $")
-
+		end, "$Revision: 852 $")
 local XPerl_Player_Pet_HighlightCallback
-
--- Set_FOM_FeedButton
--- Set Feed'O'Matic button to same location as happy icon
--- We do a convoluted method here rather than attaching it to the happiness frame,
--- because it's an action button which would lock the Happiness frame during combat
-local function Set_FOM_FeedButton()
-	FOM_FeedButton:SetParent(UIParent)
-	FOM_FeedButton:SetScale(XPerl_Player_Pet.happyFrame:GetScale())
-
-	FOM_FeedButton:ClearAllPoints()
-	if (pconf.name or pconf.portrait) then
-		FOM_FeedButton:SetPoint("BOTTOMRIGHT", XPerl_Player_Pet.portraitFrame, "BOTTOMLEFT", 2, 0)
-	else
-		FOM_FeedButton:SetPoint("BOTTOMRIGHT", XPerl_Player_Pet.statsFrame, "BOTTOMLEFT", 2, 0)
-	end
-	FOM_FeedButton:SetHeight(XPerl_Player_Pet.happyFrame:GetHeight())
-	FOM_FeedButton:SetWidth(XPerl_Player_Pet.happyFrame:GetWidth())
-
-	FOM_FeedButton:Show()
-end
 
 -- XPerl_Player_Pet_OnLoad
 function XPerl_Player_Pet_OnLoad(self)
@@ -82,26 +61,22 @@ function XPerl_Player_Pet_OnLoad(self)
 
 	CombatFeedback_Initialize(self, self.hitIndicator.text, 30)
 
-	XPerl_SecureUnitButton_OnLoad(self, "pet", nil, PetFrameDropDown, PetFrame.menu)
-	XPerl_SecureUnitButton_OnLoad(self.nameFrame, "pet", nil, PetFrameDropDown, PetFrame.menu)
+	XPerl_SecureUnitButton_OnLoad(self, "pet", nil, PetFrameDropDown, XPerl_ShowGenericMenu)			--PetFrame.menu)
+	XPerl_SecureUnitButton_OnLoad(self.nameFrame, "pet", nil, PetFrameDropDown, XPerl_ShowGenericMenu)	--PetFrame.menu)
 
 	--RegisterUnitWatch(self)
         --Added UNIT_POWER/UNIT_MAXPOWER shit on events list by PlayerLin
-	local events = {"UNIT_RAGE", "UNIT_MAXRAGE", "UNIT_MAXENERGY", "UNIT_MAXMANA", "UNIT_MAXRUNIC_POWER",
-					"UNIT_HEALTH", "UNIT_MAXHEALTH", "UNIT_LEVEL", "UNIT_POWER",
+	local events = {
+					"UNIT_HEALTH", "UNIT_MAXHEALTH", "UNIT_LEVEL", "UNIT_POWER_FREQUENT",
 					"UNIT_MAXPOWER", "UNIT_DISPLAYPOWER", "UNIT_NAME_UPDATE",
-					"UNIT_MANA", "UNIT_ENERGY", "UNIT_RUNIC_POWER", "UNIT_FACTION", "UNIT_PORTRAIT_UPDATE",
-					"UNIT_FLAGS", "UNIT_DYNAMIC_FLAGS", "UNIT_AURA",
+					"UNIT_FACTION", "UNIT_PORTRAIT_UPDATE",
+					"UNIT_FLAGS", "UNIT_AURA",
 					"UNIT_PET", "PET_ATTACK_START", "UNIT_COMBAT", "UNIT_SPELLMISS", "VARIABLES_LOADED",
 					"PLAYER_REGEN_ENABLED", "PLAYER_ENTERING_WORLD", "UNIT_ENTERED_VEHICLE", "UNIT_EXITED_VEHICLE",
-					"UNIT_THREAT_LIST_UPDATE", "PLAYER_TARGET_CHANGED", "UNIT_TARGET"}
+					"UNIT_THREAT_LIST_UPDATE", "PLAYER_TARGET_CHANGED", "UNIT_TARGET", "PET_BATTLE_OPENING_START","PET_BATTLE_CLOSE"}
 	for i,event in pairs(events) do
 		self:RegisterEvent(event)
 	end
-
-	--XPerl_UnitEvents(self, XPerl_Player_Pet_Events, {"UNIT_FACTION", "UNIT_PORTRAIT_UPDATE", "UNIT_FLAGS", "UNIT_DYNAMIC_FLAGS",
-	--					"UNIT_AURA"})
-	--XPerl_RegisterBasics(self, XPerl_Player_Pet_Events)
 
 	self.time = 0
 
@@ -123,7 +98,7 @@ function XPerl_Player_Pet_OnLoad(self)
 	end
 
 	XPerl_RegisterHighlight(self.highlight, 2)
-	XPerl_RegisterPerlFrames(self, {self.nameFrame, self.statsFrame, self.portraitFrame, self.levelFrame, self.happyFrame})
+	XPerl_RegisterPerlFrames(self, {self.nameFrame, self.statsFrame, self.portraitFrame, self.levelFrame})
 	self.FlashFrames = {self.nameFrame, self.levelFrame, self.statsFrame, self.portraitFrame}
 
 	XPerl_RegisterOptionChanger(XPerl_Player_Pet_Set_Bits, self)
@@ -180,16 +155,11 @@ end
 -- XPerl_Player_Pet_UpdateLevel
 local function XPerl_Player_Pet_UpdateLevel(self)
 	XPerl_Unit_UpdateLevel(self)
-	local petxp, petxpmax = GetPetExperience()
-	self.statsFrame.xpBar:SetStatusBarColor(0.3, 0.3, 1, 1)
-	self.statsFrame.xpBar.bg:SetVertexColor(0.3, 0.3, 1, 0.25)
-	self.statsFrame.xpBar:SetMinMaxValues(0, petxpmax)
-	self.statsFrame.xpBar:SetValue(petxp)
 end
 
 -- XPerl_Player_Pet_UpdateHealth
 function XPerl_Player_Pet_UpdateHealth(self)
-	local pethealth = XPerl_UnitHealth(self.partyid)
+	local pethealth = UnitHealth(self.partyid)
 	local pethealthmax = UnitHealthMax(self.partyid)
 
 	XPerl_SetHealthBar(self, pethealth, pethealthmax)
@@ -202,8 +172,8 @@ end
 
 -- XPerl_Player_Pet_UpdateMana()
 local function XPerl_Player_Pet_UpdateMana(self)
-	local petmana = UnitMana(self.partyid)
-	local petmanamax = UnitManaMax(self.partyid)
+	local petmana = UnitPower(self.partyid)
+	local petmanamax = UnitPowerMax(self.partyid)
 
 	self.statsFrame.manaBar:SetMinMaxValues(0, petmanamax)
 	self.statsFrame.manaBar:SetValue(petmana)
@@ -226,7 +196,7 @@ end
 function XPerl_Player_Pet_OnUpdate(self, elapsed)
 	CombatFeedback_OnUpdate(self, elapsed)
 	if (self.PlayerFlash) then
-		XPerl_Player_Pet_CombatFlash(self, arg1, false)
+		XPerl_Player_Pet_CombatFlash(self, elapsed, false)
 	end
 end
 
@@ -238,36 +208,6 @@ local function XPerl_Player_Pet_Buff_UpdateAll(self)
 		XPerl_Unit_UpdateBuffs(self)
 		XPerl_Unit_BuffPositions(self, self.buffFrame.buff, self.buffFrame.debuff, self.conf.buffs.size, self.conf.debuffs.size)
 		XPerl_CheckDebuffs(self, self.partyid)
-	end
-end
-
----------------
--- Happiness --
----------------
-local lastHappy
-function XPerl_Player_Pet_SetHappiness(self)
-	local happiness, damagePercentage = GetPetHappiness()
-	if (not happiness) then
-		happiness = 3
-	end
-
-	local icon = self.happyFrame.icon
-	icon.tex:SetTexCoord(0.5625 - (0.1875 * happiness), 0.75 - (0.1875 * happiness), 0, 0.359375)
-
-	if (pconf.happiness.enable and (not pconf.happiness.onlyWhenSad or happiness < 3)) then
-		self.happyFrame:Show()
-
-		icon.tooltip = _G["PET_HAPPINESS"..happiness]
-		icon.tooltipDamage = format(PET_DAMAGE_PERCENTAGE, damagePercentage)
-
-		if (pconf.happiness.flashWhenSad and happiness < 3) then
-			XPerl_FrameFlash(self.happyFrame)
-		else
-			XPerl_FrameFlashStop(self.happyFrame)
-		end
-	else
-		XPerl_FrameFlashStop(self.happyFrame)
-		self.happyFrame:Hide()
 	end
 end
 
@@ -294,15 +234,28 @@ end
 
 -- XPerl_Player_Pet_UpdateDisplay
 function XPerl_Player_Pet_UpdateDisplay(self)
+	local unit = self:GetAttribute("unit")
+	if (unit ~= self.partyid) then
+		self.portraitFrame:SetAlpha(0)
+		self.nameFrame:SetAlpha(0)
+		self.statsFrame:SetAlpha(0)
+		self.levelFrame:SetAlpha(0)
+		self.buffFrame:SetAlpha(0)
+		self.debuffFrame:SetAlpha(0)
+	else
+		self.portraitFrame:SetAlpha(1)
+		self.nameFrame:SetAlpha(1)
+		self.statsFrame:SetAlpha(1)
+		self.levelFrame:SetAlpha(1)
+		self.buffFrame:SetAlpha(1)
+		self.debuffFrame:SetAlpha(1)
+	end
 	XPerl_Unit_UpdatePortrait(self)
 	XPerl_Player_Pet_UpdateName(self)
 	XPerl_Player_Pet_UpdateHealth(self)
 	XPerl_SetManaBarType(self)
 	XPerl_Player_Pet_UpdateMana(self)
 	XPerl_Player_Pet_UpdateLevel(self)
-	if (XPerl_Player_Pet_SetHappiness) then
-		XPerl_Player_Pet_SetHappiness(self)
-	end
 	XPerl_Player_Pet_Buff_UpdateAll(self)
 	XPerl_Player_Pet_UpdateCombat(self)
 end
@@ -310,33 +263,21 @@ end
 -------------------
 -- Event Handler --
 -------------------
-function XPerl_Player_Pet_OnEvent(self, event, unit, ...)
+function XPerl_Player_Pet_OnEvent(self, event, unitID, ...)
 	local func = XPerl_Player_Pet_Events[event]
-	if (func) then
-		if (strfind(event, "^UNIT_")) then
-			if (unit == self.partyid and not strfind(event, "VEHICLE") and event ~= "UNIT_THREAT_LIST_UPDATE") then
-				func(self, ...)
-			else
-				func(self, unit, ...)
-			end
-		else
-			func(self, unit, ...)
+	if (strsub(event, 1, 5) == "UNIT_") then
+	 	if (unitID == "pet" or unitID == "player") then
+			func(self,unitID,...)
 		end
 	else
-XPerl_ShowMessage("EXTRA EVENT")
+		func(self, unitID,...)
 	end
 end
 
 -- VARIABLES_LOADED
 function XPerl_Player_Pet_Events:VARIABLES_LOADED()
-	if (select(2, UnitClass("player")) == "HUNTER") then
-		-- added UNIT_POWER event check for 4.0 by PlayerLin, thanks Brounks.
-		XPerl_UnitEvents(self, XPerl_Player_Pet_Events, {"UNIT_FOCUS", "UNIT_MAXFOCUS", "UNIT_PET_EXPERIENCE", "UNIT_HAPPINESS", "UNIT_POWER"})
-	else
-		-- the UNIT_POWER shit must 'nil'ed when Player Pet isn't exist.
-		XPerl_Player_Pet_Events.UNIT_HAPPINESS = nil
-		XPerl_Player_Pet_SetHappiness = nil
-	end
+	-- added UNIT_POWER event check for 4.0 by PlayerLin, thanks Brounks.
+	--XPerl_UnitEvents(self, XPerl_Player_Pet_Events, {"UNIT_FOCUS", "UNIT_MAXFOCUS", "UNIT_PET_EXPERIENCE", "UNIT_POWER"})
 
 	XPerl_Player_Pet_Events.VARIABLES_LOADED = nil
 end
@@ -350,6 +291,18 @@ end
 function XPerl_Player_Pet_Events:UNIT_PET()
 	if (conf) then		-- DK can issue very early UNIT_PET, long before PEW. We refresh on entering world regardless
 		XPerl_Player_Pet_UpdateDisplay(XPerl_Player_Pet)
+	end
+end
+
+function XPerl_Player_Pet_Events:PET_BATTLE_OPENING_START()
+	if(UnitExists("pet")) then
+		self:Hide()
+	end
+end
+
+function XPerl_Player_Pet_Events:PET_BATTLE_CLOSE()
+	if(UnitExists("pet")) then
+		XPerl_ProtectedCall(Show, self);
 	end
 end
 
@@ -372,46 +325,18 @@ end
 
 XPerl_Player_Pet_Events.UNIT_MAXHEALTH = XPerl_Player_Pet_Events.UNIT_HEALTH
 
--- Ticket 727 Player Pet frame's happiness not update fix.
 -- Ticket 735 Player Pet frame's power bar fix.
 -- Thanks Brounks pointed out again... -.- By PlayerLin
 
 -- UNIT_POWER/UNIT_MAXPOWER shit for 4.0 and later.
--- All power bars and Pet Happiness will firing UNIT_POWER/UNIT_MAXPOWER shit.
--- And SetHappiness shit too for Pet Happiness updating!
-function XPerl_Player_Pet_Events:UNIT_POWER()
+-- All power bars will be firing UNIT_POWER/UNIT_MAXPOWER events.
+function XPerl_Player_Pet_Events:UNIT_POWER_FREQUENT()
 	XPerl_Player_Pet_UpdateMana(self)
-	if (XPerl_Player_Pet_SetHappiness) then
-		XPerl_Player_Pet_SetHappiness(self)
-	end
 	XPerl_Player_Pet_UpdateCombat(self)
 end
 
-XPerl_Player_Pet_Events.UNIT_MAXPOWER = XPerl_Player_Pet_Events.UNIT_POWER
+XPerl_Player_Pet_Events.UNIT_MAXPOWER = XPerl_Player_Pet_Events.UNIT_POWER_FREQUENT
 
--- UNIT_RAGE / others for 3.3.5 and older.
-
-function XPerl_Player_Pet_Events:UNIT_RAGE()
-	XPerl_Player_Pet_UpdateMana(self)
-end
-
-XPerl_Player_Pet_Events.UNIT_MAXRAGE		= XPerl_Player_Pet_Events.UNIT_RAGE
-XPerl_Player_Pet_Events.UNIT_ENERGY		= XPerl_Player_Pet_Events.UNIT_RAGE
-XPerl_Player_Pet_Events.UNIT_MAXENERGY		= XPerl_Player_Pet_Events.UNIT_RAGE
-XPerl_Player_Pet_Events.UNIT_MANA		= XPerl_Player_Pet_Events.UNIT_RAGE
-XPerl_Player_Pet_Events.UNIT_MAXMANA		= XPerl_Player_Pet_Events.UNIT_RAGE
-XPerl_Player_Pet_Events.UNIT_FOCUS		= XPerl_Player_Pet_Events.UNIT_RAGE
-XPerl_Player_Pet_Events.UNIT_MAXFOCUS		= XPerl_Player_Pet_Events.UNIT_RAGE
-XPerl_Player_Pet_Events.UNIT_MAXRUNIC_POWER	= XPerl_Player_Pet_Events.UNIT_RAGE
-XPerl_Player_Pet_Events.UNIT_RUNIC_POWER	= XPerl_Player_Pet_Events.UNIT_RAGE
-
--- UNIT_HAPPINESS (Same as for 3.3.5 and older)
--- Happiness events come while you have a pet up, each 2 secs
-function XPerl_Player_Pet_Events:UNIT_HAPPINESS()
-	--XPerl_Player_Pet_UpdateDisplay();	-- Update all, fixes bug with stables in 1.11
-	XPerl_Player_Pet_SetHappiness(self)
-	XPerl_Player_Pet_UpdateCombat(self)
-end
 
 -- UNIT_LEVEL
 function XPerl_Player_Pet_Events:UNIT_LEVEL()
@@ -432,36 +357,35 @@ end
 
 -- UNIT_COMBAT
 function XPerl_Player_Pet_Events:UNIT_COMBAT(...)
-	if (arg1 == self.partyid) then
+	local unitID, action, descriptor, damage, damageType = select(1, ...)
+	
+	if (unitID == self.partyid) then
 		if (pconf.hitIndicator and pconf.portrait) then
 			CombatFeedback_OnCombatEvent(self, ...)
 		end
-
-		if (arg2 == "HEAL") then
+	
+		if (action == "HEAL") then
 			XPerl_Player_Pet_CombatFlash(XPerl_Player_Pet, 0, true, true)
-		elseif (arg4 and arg4 > 0) then
+		elseif (damage and damage > 0) then
 			XPerl_Player_Pet_CombatFlash(XPerl_Player_Pet, 0, true)
 		end
 	end
 end
 
 -- UNIT_SPELLMISS
-function XPerl_Player_Pet_Events:UNIT_SPELLMISS()
-	if (arg1 == self.partyid) then
-		if (pconf.hitIndicator and pconf.portrait) then
-			CombatFeedback_OnSpellMissEvent(self, arg2)
-		end
+function XPerl_Player_Pet_Events:UNIT_SPELLMISS(...)
+	if (pconf.hitIndicator and pconf.portrait) then
+		CombatFeedback_OnSpellMissEvent(self, ...)
 	end
 end
 
--- UNIT_DYNAMIC_FLAGS
+-- UNIT_FACTION
 function XPerl_Player_Pet_Events:UNIT_FACTION()
 	XPerl_Player_Pet_UpdateName(self)
 	XPerl_Player_Pet_UpdateCombat(self)
 end
 
 XPerl_Player_Pet_Events.UNIT_FLAGS = XPerl_Player_Pet_Events.UNIT_FACTION
-XPerl_Player_Pet_Events.UNIT_DYNAMIC_FLAGS = XPerl_Player_Pet_Events.UNIT_FACTION
 
 -- PLAYER_REGEN_ENABLED
 function XPerl_Player_Pet_Events:PLAYER_REGEN_ENABLED()
@@ -549,13 +473,19 @@ function XPerl_Player_Pet_Events:PLAYER_REGEN_DISABLED()
 	end
 end
 
+function XPerl_Player_Pet_Events:UNIT_HEAL_PREDICTION(unit)
+	if (unit == self.partyid) then
+		XPerl_SetExpectedHealth(self)
+	end
+end
+
 -- XPerl_Player_Pet_SetWidth
 function XPerl_Player_Pet_SetWidth(self)
 	pconf.size.width = max(0, pconf.size.width or 0)
 	self.statsFrame:SetWidth(80 + pconf.size.width)
 	self.nameFrame:SetWidth(80 + pconf.size.width)
 	self:SetScale(pconf.scale)
-	XPerl_StatsFrameSetup(self, {self.statsFrame.xpBar}, 2)
+	XPerl_StatsFrameSetup(self, nil, 2)
 	XPerl_SavePosition(self, true)
 end
 
@@ -617,29 +547,13 @@ function XPerl_Player_Pet_Set_Bits(self)
 	end
 
 	if (pconf.name or pconf.portrait) then
-		self.happyFrame:SetPoint("BOTTOMRIGHT", self.portraitFrame, "BOTTOMLEFT", 2, 0)
-
 		if (pconf.level) then
 			self.levelFrame:SetPoint("TOPRIGHT", self.portraitFrame, "TOPLEFT", 2, 0)
 		end
 	else
-		self.happyFrame:SetPoint("BOTTOMRIGHT", self.statsFrame, "BOTTOMLEFT", 2, 0)
-
 		if (pconf.level) then
-			self.levelFrame:SetPoint("TOPRIGHT", self.happyFrame, "TOPLEFT", 2, 0)
+			self.levelFrame:SetPoint("TOPRIGHT", self.statsFrame, "TOPLEFT", 2, 0)
 		end
-	end
-
-	if (FOM_FeedButton) then
-		Set_FOM_FeedButton()
-	end
-
-	if (pconf.xpBar) then
-		self.statsFrame.xpBar:Show()
-		self.statsFrame:SetHeight(44)
-	else
-		self.statsFrame.xpBar:Hide()
-		self.statsFrame:SetHeight(34)
 	end
 
 	if (pconf.level) then
@@ -657,7 +571,7 @@ function XPerl_Player_Pet_Set_Bits(self)
 			self.buffFrame:SetPoint("BOTTOMLEFT", self.nameFrame, "TOPLEFT", 3, 0)
 		end
 	else
-		if (not pconf.extendPortrait and (pconf.xpBar or not pconf.portrait or not pconf.name)) then
+		if (not pconf.extendPortrait and (not pconf.portrait or not pconf.name)) then
 			self.buffFrame:SetPoint("TOPLEFT", self.statsFrame, "BOTTOMLEFT", 3, 0)
 		else
 			self.buffFrame:SetPoint("TOPLEFT", self.portraitFrame, "BOTTOMLEFT", 3, 0)
@@ -672,7 +586,7 @@ function XPerl_Player_Pet_Set_Bits(self)
 		self.statsFrame.manaBar.text:Hide()
 	end
 
-	self.portraitFrame:SetHeight(56 + ((pconf.extendPortrait and pconf.xpBar) or 0) * 10)
+	self.portraitFrame:SetHeight(56 + (pconf.extendPortrait or 0) * 10)
 
 	self.highlight:ClearAllPoints()
 	if (pconf.portrait or pconf.name) then
@@ -684,6 +598,12 @@ function XPerl_Player_Pet_Set_Bits(self)
 
 	pconf.buffs.size = tonumber(pconf.buffs.size) or 20
 	XPerl_SetBuffSize(self)
+
+	if (conf.highlight.enable and conf.highlight.HEAL) then
+		self:RegisterEvent("UNIT_HEAL_PREDICTION")
+	else
+		self:UnregisterEvent("UNIT_HEAL_PREDICTION")
+	end
 
 	XPerl_Player_Pet_SetWidth(self)
 

@@ -7,26 +7,7 @@ if (not XPerl_RequestConfig) then
 end
 
 local conf
-
-local function EnsureCustomConfig(db)
-	if (not db) then
-		return {
-			enable = true,
-			alpha = 0.5,
-			blend = "ADD",
-		}
-	end
-	if (not db.custom) then
-		db.custom = {
-			enable = true,
-			alpha = 0.5,
-			blend = "ADD",
-		}
-	end
-	return db.custom
-end
-
-XPerl_RequestConfig(function(new) conf = EnsureCustomConfig(new) end, "$Revision: 368 $")
+XPerl_RequestConfig(function(new) conf = new.custom end, "$Revision: 637 $")
 
 local ch = CreateFrame("Frame", "XPerl_Custom")
 ch.active = {}
@@ -52,10 +33,24 @@ function ch:AddBuff(buffName)
 	local zoneName = GetRealZoneText()
 end
 
+-- Pull zone names from encounter journal so they don't need to be localized.
+-- Cataclysm Raids
+local XPERL_LOC_ZONE_BARADIN_HOLD = EJ_GetInstanceInfo(75)
+local XPERL_LOC_ZONE_BLACKWING_DECENT = EJ_GetInstanceInfo(73)
+local XPERL_LOC_ZONE_BASTION_OF_TWILIGHT = EJ_GetInstanceInfo(72)
+local XPERL_LOC_ZONE_THRONE_OF_FOUR_WINDS = EJ_GetInstanceInfo(74)
+local XPERL_LOC_ZONE_FIRELANDS = EJ_GetInstanceInfo(78)
+local XPERL_LOC_ZONE_DRAGONSOUL = EJ_GetInstanceInfo(187)
+--[[
+-- Mists of Pandaria Raids
+local XPERL_LOC_ZONE_MOGUSHAN_VAULTS = EJ_GetInstanceInfo(317)
+local XPERL_LOC_ZONE_TERRACE_OF_ENDLESS_SPRING = EJ_GetInstanceInfo(320)
+local XPERL_LOC_ZONE_HEART_OF_FEAR = EJ_GetInstanceInfo(1009)
+--]]
 -- DefaultZoneData
 function ch:DefaultZoneData()
 	return {
-		[XPERL_LOC_ZONE_SERPENTSHRINE_CAVERN] =
+--[[		[XPERL_LOC_ZONE_SERPENTSHRINE_CAVERN] =
 			{
 				[38132] = true								-- Paralyze - Picked up Tainted Core
 			},
@@ -91,15 +86,7 @@ function ch:DefaultZoneData()
 			},
 		[XPERL_LOC_ZONE_NAXXRAMAS] =
 			{
-				[55314] = true,								-- Strangulate (Trash)
-
-				[28786] = true,								-- Locust Swarm (Anub'Rekhan)
-
-				[28796] = true,								-- Poison Bolt Volley (Grand Widow Faerlina)
-				[28794] = true,								-- Rain of Fire (Grand Widow Faerlina)
-
 				[29213] = true,								-- Curse of the Plaguebringer (Noth the Plaguebringer)
-				[29214] = true,								-- Wrath of the Plaguebringer (Noth the Plaguebringer)
 				[29212] = true,								-- Cripple (Noth the Plaguebringer)
 
 				[29998] = true,								-- Decrepit Fever (Heigan the Unclean)
@@ -110,9 +97,6 @@ function ch:DefaultZoneData()
 				[54378] = true,								-- Mortal Wound (Gluth)
 				[29306] = true,								-- Infected Wound (Gluth)
 
-				[55550] = true,								-- Jagged Knife (Instructor Razuvious)
-
-				[28522] = true,								-- Icebolt (Sapphiron)
 				[28542] = true,								-- Life Drain (Sapphiron)
 
 				[28410] = true,								-- Chains of Kel'Thuzad (Kel'Thuzad)
@@ -125,7 +109,6 @@ function ch:DefaultZoneData()
 		[XPERL_LOC_ZONE_OBSIDIAN_SANCTUM] =
 			{
 				[39647] = true,								-- Curse of Mending (Trash)
-				[58936] = true,								-- Rain of Fire (Trash)
 
 				[60708] = true,								-- Fade Armor (Sartharion)
 				[57491] = true,								-- Flame Tsunami (Sartharion)
@@ -137,21 +120,16 @@ function ch:DefaultZoneData()
 			},
 		[XPERL_LOC_ZONE_ULDUAR] =
 			{
-				[62928] = true,								-- Impale (Trash)
-				[63612] = true,								-- Lightning Brand (Trash)
-				[63615] = true,								-- Ravage Armor (Trash)
-				[64705] = true,								-- Unquenchable Flames (Trash)
+				[62928] = true,								-- Impale (Elder IronBranch)
 
 				[62589] = true,								-- Nature's Fury (Freya)
 				[62532] = true,								-- Conservator's Grip (Freya)
 				[62861] = true,								-- Iron Roots (Freya)
 
-				[64544] = true,								-- Frozen Blows (Hodir)
 				[62469] = true,								-- Freeze (Hodir)
 				[61969] = true,								-- Flash Freeze (Hodir)
 				[62188] = true,								-- Biting Cold (Hodir)
 
-				[62548] = true,								-- Scorch (Ignis the Furnace Master)
 				[62680] = true,								-- Flame Jet (Ignis the Furnace Master)
 				[62717] = true,								-- Slag Pot (Ignis the Furnace Master)
 
@@ -169,7 +147,6 @@ function ch:DefaultZoneData()
 				[63024] = true,								-- Gravity Bomb (XT-002 Deconstructor)
 
 				[61888] = true,								-- Overwhelming Power(The Assembly of Iron)
-				[62269] = true,								-- Rune of Death (The Assembly of Iron)
 				[61903] = true,								-- Fusion Punch (The Assembly of Iron)
 
 				[63666] = true,								-- Napalm Shell (Mimiron)
@@ -197,11 +174,9 @@ function ch:DefaultZoneData()
 			},
 		[XPERL_LOC_ZONE_ICECROWN_CITADEL] =
 			{
-				[72865] = true,								-- Death Plague (Trash)
-				[70451] = true,								-- Blood Mirror (Trash)
-				[70432] = true,								-- Blood Sap (Trash)
-				[71154] = true,								-- Rend Flesh (Trash)
-				[70645] = true,								-- Chains of Shadow (Trash)
+--				[70451] = true,								-- Blood Mirror (Trash)
+--				[70432] = true,								-- Blood Sap (Trash)
+--				[71154] = true,								-- Rend Flesh (Trash)
 
 				[69065] = true,								-- Impaled (Lord Marrowgars)
 
@@ -242,6 +217,100 @@ function ch:DefaultZoneData()
 
 				[74792] = true,								-- Shadow Consumption (Halion)
 				[74562] = true,								-- Fiery Combustion (Halion)
+			},--]]
+		[XPERL_LOC_ZONE_BARADIN_HOLD] =
+			{
+				[88954] = true,								-- Consuming Darkness (Argaloth)
+			},
+		[XPERL_LOC_ZONE_BLACKWING_DECENT] =
+			{
+				[80094] = true,								-- Fixate (Toxitron)
+				[79501] = true,								-- Aquiring Target (Magmatron)
+				[79888] = true,								-- Lightning Conductor (Electron)
+				[92053] = true,								-- Shadow Conductor (Omnitron Heroic)
+
+				[89773] = true,								-- Mangle (Magmaw)
+				[78941] = true,								-- Paracite Infection (Magmaw)
+
+				[77699] = true,								-- Flash Freeze (Maloriak)
+				[77760] = true,								-- Biting Chill (Maloriak)
+				[77786] = true,								-- Consuming Flames (Maloriak)
+
+				[82935] = true,								-- Caustic Slime (Chimaeron)
+				[89084] = true,								-- Low Health (Chimaeron)
+
+				[78092] = true,								-- Tracking (Atramedes)
+				[92685] = true,								-- Pestered! (Atramedes Heroic)
+
+				[79318] = true,								-- Dominion (Nefarian Heroic)				
+				[79339] = true,								-- Explosive Cinders (Nefarian Heroic)
+			},
+		[XPERL_LOC_ZONE_BASTION_OF_TWILIGHT] =
+			{
+				[86788] = true,								-- Blackout (Valiona & Theralion)
+				[86622] = true,								-- Engulfing Magic (Valiona & Theralion)
+				[88518] = true,								-- Twilight Meteorite (Valiona & Theralion)
+
+				[82665] = true,								-- Heart of Ice (Ascendant Council)
+				[82772] = true,								-- Frozen (Ascendant Council)
+				[82660] = true,								-- Burning Blood (Ascendant Council)
+				[83099] = true,								-- Lightning Rod (Ascendant Council)
+				[84948] = true,								-- Gravity Crush (Ascendant Council)
+				[92067] = true,								-- Static Overload (Ascendant Council Heroic)
+				[92075] = true,								-- Gravity Core (Ascendant Council Heroic)
+				[92307] = true,								-- Frost Beacon (Ascendant Council Heroic)
+
+				[91317] = true,								-- Worshipping (Cho'gall)
+
+				[89421] = true,								-- Wrack (Sinestra)
+			},
+		[XPERL_LOC_ZONE_THRONE_OF_FOUR_WINDS] =
+			{
+				[93057] = true,								-- Slicing Gale (Conclave of Wind)
+				[84645] = true,								-- Wind Chill (Conclave of Wind)
+
+				[89668] = true,								-- Lightning Rod (Al'Akir)
+			},
+		[XPERL_LOC_ZONE_FIRELANDS] =
+			{
+				[99837] = true,								-- Crystal Prison Trapped (Shannox)
+				[99838] = true,								-- Immo Trap Debuff (Shannox)
+
+				[99476] = true,								-- Widows Kiss (Beth'tilac)		
+				[99526] = true,								-- Fixate (Beth'tilac Heroic)
+
+				[101223] = true,							-- Fieroblast(Alysrazor)
+
+				[99402] = true,								-- Tormented (Baloroc)
+				[99516] = true,								-- Countdown (Baloroc Heroic)
+
+				[98450] = true,								-- Searing Seed (Staghelm)
+				[98584] = true,								-- Burning Orb (Staghelm)
+
+				[100460] = true,							-- Blazing Heat(Ragnaros)
+				[99849] = true,								-- Fixate (Ragnaros)
+				[98928] = true,								-- Lava Wave (Ragnaros)
+			},
+		[XPERL_LOC_ZONE_DRAGONSOUL] =
+			{
+				[103434] = true,							-- Disrupting Shadows (Zon'Ozz)
+
+				[105171] = true,							-- Deep Corruption (Yor'Sahj)
+
+				[109325] = true,							-- Frostflake (Hagara Heroic)	
+	
+				[109075] = true,							-- Fading Light (Ultraxion)
+
+				[107439] = true,							-- Twilight Barrage (Blackhorn Heroic)
+				[110214] = true,							-- Consuming Shroud (Blackhorn Heroic)
+
+				[105479] = true,							-- Searing Plasma (Spine of Deathwing)
+				[105490] = true,							-- Grip (Spine of Deathwing)
+				[106199] = true,							-- Blood Corruption: Death (Heroic Spine of Deathwing)
+
+				[106794] = true,							-- Shrapnal (Madness of Deathwing)
+				[106730] = true,							-- Tetanus (Madness of Deathwing)
+				[108649] = true,							-- Parasite (Madness of Deathwing Heroic)
 			},
 		}
 end
@@ -391,7 +460,7 @@ end
 
 -- ch:Check
 function ch:Check(frame, unit)
-	if (not conf or not conf.enable) then
+	if (not conf.enable) then
 		return
 	end
 
@@ -408,12 +477,12 @@ function ch:Check(frame, unit)
 		end
 
 		for i = 1,40 do
-			local name, rank, buffIcon = UnitDebuff(unit, i)
+			local name, _, icon = UnitDebuff(unit, i)
 			if (not name) then
 				break
 			end
 			if (z[name]) then
-				self:Highlight(frame, "debuff", unit, name, buffIcon)
+				self:Highlight(frame, "debuff", unit, name, icon)
 				return
 			end
 		end
@@ -423,7 +492,10 @@ function ch:Check(frame, unit)
 end
 
 if (not conf) then
-	conf = EnsureCustomConfig(nil)
+	conf = {
+		enable = true,
+		zones = ch:DefaultZoneData(),
+	}
 end
 
 ch:SetScript("OnEvent", ch.OnEvent)

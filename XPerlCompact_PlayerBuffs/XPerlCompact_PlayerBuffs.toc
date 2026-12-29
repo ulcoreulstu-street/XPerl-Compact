@@ -1,15 +1,14 @@
-## Interface: 30300
-## Version: 1.0.0
-## Title: XPerl Compact — Бафы игрока
-## Title-ruRU: XPerl Compact — Бафы игрока
-## Title-zhCN: X-Perl |cffeda55f玩家Buff|r
-## Title-zhTW: X-Perl |cffeda55f玩家增益狀態|r 由 |cFFFF8080Ulcore@|r 開發
+﻿## Interface: 50400
+## Version: 2.0.0-alpha01
+## Title: XPerl Compact Reborn — Бафы игрока
+## Title-ruRU: XPerl Compact Reborn — Бафы игрока
 ## Notes: Gives buff icons on the X-Perl player frame.
+## Notes-itIT: Gestisce i benefici e le penalità del giocatore.
 ## Notes-ruRU: Отображает иконки баффов на фрейме игрока.
+## Notes-deDE: Zeigt die Buffsymbole am X-Perl Spielerfenster an.
 ## Notes-zhTW: 給予 X-Perl 玩家框架增益狀態圖標功能.
-## Author: Ulcore@
+## Author: Ulcore@ (original: Zek)
 ## X-License: GNU GPL v3, 29 June 2007
-## X-Sirus-Category: 16
-## X-Sirus-Update: https://github.com/ulcoreulstu-street/XPerl-Compact/tree/main/XPerlCompact_PlayerBuffs
 ## RequiredDeps: XPerlCompact_Player
 XPerl_PlayerBuffs.lua
+XPerl_PlayerBuffs.xml

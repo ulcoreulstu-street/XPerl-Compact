@@ -1,27 +1,14 @@
--- X-Perl UnitFrames
--- Original author: Zek <Boodhoof-EU>
--- Sirus.su adaptation lineage: Sesqiwake; Compact Edition maintainer: Ulcore@
+﻿-- X-Perl UnitFrames
+-- Author: Zek <Boodhoof-EU>
 -- License: GNU GPL v3, 29 June 2007 (see LICENSE.txt)
 
-XPerl_ProductName		= "|cFFD00000XPerl Compact|r"
+XPerl_ProductName		= "|cFFD00000XPerl Compact|r Reborn"
 XPerl_ShortProductName	= "|cFFD00000XPerl Compact|r"
-XPerl_OriginalAuthor	= "|cFFFF8080Zek|r"
-XPerl_Author			= "|cFFFF8080Ulcore@|r"
-XPerl_SirusTag			= "|cffeda55fAdapted for Sirus.su|r"
-XPerl_Description		= XPerl_ProductName.." by "..XPerl_Author.." — "..XPerl_SirusTag
-XPerl_VersionNumber 	= "1.0.0"
-XPerl_Version			= XPerl_Description.." - "..XPerl_VersionNumber
-XPerl_LongDescription	= "UnitFrame replacement for Player, Pet, Party, Target, Target's Target, Focus and Raid.\n"..
-	XPerl_SirusTag.." (fork by "..XPerl_Author..", original by "..XPerl_OriginalAuthor..").\n\n"..
-	"3.1.1 changes:\n"..
-	"• Hidden auras: blacklist buffs/debuffs on player/party/target/ToT/focus/FoT (All tab)\n"..
-	"• Fixed CustomHighlight crash when XPerlDB.custom is missing\n\n"..
-	"3.1.0 changes:\n"..
-	"• Layout profiles: save/apply scale and frame positions (account-wide list)\n"..
-	"• Buff tooltips: show caster source\n"..
-	"• Fixed buff tooltip descriptions\n"..
-	"• Fixed raid group icon refresh when switching layout layers\n"..
-	"• Fixed raid frames not loading and related FPS drops"
+XPerl_Author			= "|cFFFF8080Ulcore@|r (Zek)"
+XPerl_Description		= XPerl_ProductName.." by "..XPerl_Author
+XPerl_VersionNumber 	= "3.7.5"
+XPerl_Version			= XPerl_Description.." - 2.0.0-alpha01"
+XPerl_LongDescription	= "UnitFrame replacement for new look Player, Pet, Party, Target, Target's Target, Focus, Raid"
 XPerl_ModMenuIcon		= "Interface\\Icons\\INV_Misc_Gem_Pearl_02"
 
 XPERL_COMMS_PREFIX		= "X-Perl"
@@ -42,11 +29,6 @@ XPERL_MINIMENU_ROSTERTEXT="Roster Text"
 XPERL_MINIMENU_RAIDSORT = "Raid Sort"
 XPERL_MINIMENU_RAIDSORT_GROUP = "Sort by Group"
 XPERL_MINIMENU_RAIDSORT_CLASS = "Sort by Class"
-XPERL_MINIMENU_PROFILES = "Profiles"
-XPERL_MINIMAP_PROFILES_HINT = "Layout profiles — pick one from the list"
-XPERL_CONF_PROFILES_APPLIED = "Profile applied: %s"
-XPERL_CONF_PROFILES_SAVED = "Profile saved: %s"
-XPERL_CONF_PROFILES_NOT_FOUND = "Profile not found: %s"
 
 XPERL_TYPE_NOT_SPECIFIED = "Not specified"
 XPERL_TYPE_PET		= PET			-- "Pet"
@@ -56,18 +38,19 @@ XPERL_TYPE_ELITE	= "Elite"
 XPERL_TYPE_RARE 	= "Rare"
 
 -- Zones
-XPERL_LOC_ZONE_SERPENTSHRINE_CAVERN = "Serpentshrine Cavern"
-XPERL_LOC_ZONE_BLACK_TEMPLE = "Black Temple"
-XPERL_LOC_ZONE_HYJAL_SUMMIT = "Hyjal Summit"
-XPERL_LOC_ZONE_KARAZHAN = "Karazhan"
-XPERL_LOC_ZONE_SUNWELL_PLATEAU = "Sunwell Plateau"
-XPERL_LOC_ZONE_NAXXRAMAS = "Naxxramas"
-XPERL_LOC_ZONE_OBSIDIAN_SANCTUM = "The Obsidian Sanctum"
-XPERL_LOC_ZONE_EYE_OF_ETERNITY = "The Eye of Eternity"
-XPERL_LOC_ZONE_ULDUAR = "Ulduar"
-XPERL_LOC_ZONE_TRIAL_OF_THE_CRUSADER = "Trial of the Crusader"
-XPERL_LOC_ZONE_ICECROWN_CITADEL = "Icecrown Citadel"
-XPERL_LOC_ZONE_RUBY_SANCTUM = "The Ruby Sanctum"
+XPERL_LOC_ZONE_SERPENTSHRINE_CAVERN	= "Serpentshrine Cavern"
+XPERL_LOC_ZONE_BLACK_TEMPLE			= "Black Temple"
+XPERL_LOC_ZONE_HYJAL_SUMMIT			= "Hyjal Summit"
+XPERL_LOC_ZONE_KARAZHAN				= "Karazhan"
+XPERL_LOC_ZONE_SUNWELL_PLATEAU		= "Sunwell Plateau"
+XPERL_LOC_ZONE_NAXXRAMAS			= "Naxxramas"
+XPERL_LOC_ZONE_OBSIDIAN_SANCTUM		= "The Obsidian Sanctum"
+XPERL_LOC_ZONE_EYE_OF_ETERNITY		= "The Eye of Eternity"
+XPERL_LOC_ZONE_ULDUAR				= "Ulduar"
+XPERL_LOC_ZONE_TRIAL_OF_THE_CRUSADER= "Trial of the Crusader"
+XPERL_LOC_ZONE_ICECROWN_CITADEL		= "Icecrown Citadel"
+XPERL_LOC_ZONE_RUBY_SANCTUM			= "The Ruby Sanctum"
+--Any zones 4.x and higher can all be localized from EJ, in 5.0, even these above zones are in EJ which means the rest can go bye bye too
 
 -- Status
 XPERL_LOC_DEAD		= DEAD			-- "Dead"
@@ -120,7 +103,7 @@ XPERL_DRAGHINT1		= "|c00FFFFFFClick|r to scale window"
 XPERL_DRAGHINT2		= "|c00FFFFFFShift+Click|r to resize window"
 
 -- Usage
-XPerlUsageNameList	= {XPerl = "Core", XPerl_Player = "Player", XPerl_PlayerPet = "Pet", XPerl_Target = "Target", XPerl_TargetTarget = "Target's Target", XPerl_Party = "Party", XPerl_PartyPet = "Party Pets", XPerl_RaidFrames = "Raid Frames", XPerl_RaidHelper = "Raid Helper", XPerl_RaidAdmin = "Raid Admin", XPerl_TeamSpeak = "TS Monitor", XPerl_RaidMonitor = "Raid Monitor", XPerl_RaidPets = "Raid Pets", XPerl_ArcaneBar = "Arcane Bar", XPerl_PlayerBuffs = "Player Buffs", XPerl_GrimReaper = "Grim Reaper"}
+XPerlUsageNameList	= {XPerlCompact = "Core", XPerlCompact_Player = "Player", XPerlCompact_PlayerPet = "Pet", XPerlCompact_Target = "Target", XPerlCompact_TargetTarget = "Target's Target", XPerlCompact_Party = "Party", XPerlCompact_PartyPet = "Party Pets", XPerlCompact_RaidFrames = "Raid Frames", XPerlCompact_RaidHelper = "Raid Helper", XPerlCompact_RaidAdmin = "Raid Admin", XPerl_TeamSpeak = "TS Monitor", XPerlCompact_RaidMonitor = "Raid Monitor", XPerlCompact_RaidPets = "Raid Pets", XPerlCompact_ArcaneBar = "Arcane Bar", XPerlCompact_PlayerBuffs = "Player Buffs", XPerl_GrimReaper = "Grim Reaper"}
 XPERL_USAGE_MEMMAX	= "UI Mem Max: %d"
 XPERL_USAGE_MODULES = "Modules: "
 XPERL_USAGE_NEWVERSION	= "*Newer version"
@@ -145,52 +128,29 @@ XPERL_RAID_TOOLTIP_WITHBUFF	= "With buff: (%s)"
 XPERL_RAID_TOOLTIP_WITHOUTBUFF	= "Without buff: (%s)"
 XPERL_RAID_TOOLTIP_BUFFEXPIRING	= "%s's %s expires in %s"	-- Name, buff name, time to expire
 
+
 -- Status highlight spells
--- Cata client check
-if select(4, _G.GetBuildInfo()) >= 40000 then
 XPERL_HIGHLIGHT_SPELLS = {
 	hotSpells  = {
-		[GetSpellInfo(774)] = 12,			-- Rejuvenation (old id 26982)
-		[GetSpellInfo(8936)] = 21,			-- Regrowth (old id 26980)
-		[GetSpellInfo(139)] = 15,			-- Renew (old id 25222)
-	    [GetSpellInfo(48438)] = 7,			-- Wild Growth 
-		[GetSpellInfo(33763)] = 8,			-- Lifebloom
-		[GetSpellInfo(28880)] = 15,			-- Gift of the Naaru (Racial)
-		[GetSpellInfo(61295)] = 15,			-- Riptide
-		-- [GetSpellInfo(66922)] = 10,			-- Flash of Light hot
+		[XPerl_RebornSpellKey(774)] = 12,			-- Rejuvenation (old id 26982)
+		[XPerl_RebornSpellKey(8936)] = 6,			-- Regrowth (old id 26980)
+		[XPerl_RebornSpellKey(139)] = 12,			-- Renew (old id 25222)
+	    [XPerl_RebornSpellKey(48438)] = 7,			-- Wild Growth 
+		[XPerl_RebornSpellKey(33763)] = 8,			-- Lifebloom
+		[XPerl_RebornSpellKey(28880)] = 15,			-- Gift of the Naaru (Racial)
+		[XPerl_RebornSpellKey(61295)] = 15,			-- Riptide
+		[XPerl_RebornSpellKey(115151)] = 18,		-- Renewing Mist
+		[XPerl_RebornSpellKey(115175)] = 8,			-- Soothing Mist
+		[XPerl_RebornSpellKey(124682)] = 6,			-- Enveloping Mist
+		[XPerl_RebornSpellKey(124682)] = 30,		-- Eternal Flame
 	},
 	pomSpells = {
-		[GetSpellInfo(33076)] = 30			-- Prayer of Mending
+		[XPerl_RebornSpellKey(33076)] = 30			-- Prayer of Mending
 	},
-	healSpells = {
-		[GetSpellInfo(2061)] = 1,			-- Flash Heal (old id 25235)
-		[GetSpellInfo(2060)] = 3,			-- Greater Heal (old id 25213)
-		[GetSpellInfo(2050)] = 3,			-- Heal (old id 6064)
-		[GetSpellInfo(5185)] = 2,			-- Healing Touch (old id 26979)
-		[GetSpellInfo(8936)] = 2,			-- Regrowth (old id 26980)
-		[GetSpellInfo(331)] = 3,			-- Healing Wave (old id 25396)
-		[GetSpellInfo(8004)] = 2,			-- Lesser Healing Wave (old id 25420)
-		[GetSpellInfo(19750)] = 1.5,		-- Flash of Light (old id 27137)
-		[GetSpellInfo(635)] = 2.5,			-- Holy Light (old id 27136))
-		[GetSpellInfo(34861)] = 0.5,		-- Circle of Healing (old id 34866)
-		[GetSpellInfo(50464)] = 1.5			-- Nourish
-	},
-	buffSpells = {
-		PRIEST = {
-			[GetSpellInfo(21532)] = true,	-- Power Word: Fortitude (old id 25389)
-			[GetSpellInfo(39231)] = true	-- Prayer of Fortitude (old id 25392)
-		},
-	    DRUID = {
-			[GetSpellInfo(1126)] = true		-- Mark of the Wild (old id 26990)
-			-- TODO Find Gift Of the Wild
-		},
-	    MAGE = {
-			[GetSpellInfo(1459)] = true		-- Arcane Intellect (old id 27126)
-			-- TODO Find Arcane Brilliance
-		},
-	},
-	groupHealSpells = {
-		[GetSpellInfo(596)] = 3,			-- Prayer of Healing (old id 25308)
+	shieldSpells = {
+		[XPerl_RebornSpellKey(17)] = 30,			-- Power Word: Shield
+		[XPerl_RebornSpellKey(76669)] = 6,			-- Illuminated Healing
+		[XPerl_RebornSpellKey(974)] = 600			-- Earth Shield	(old id 32594)
 	},
 }
 
@@ -202,110 +162,30 @@ XPerl_DefaultRangeSpells = {
 	PRIEST	= {spell = GetSpellInfo(2061)},				-- Flash Heal
 	SHAMAN	= {spell = GetSpellInfo(331)},				-- Healing Wave
 	MAGE	= {spell = GetSpellInfo(475)},				-- Remove Lesser Curse
-	WARLOCK	= {spell = GetSpellInfo(5227)},				-- Underwater Breathing
-	ANY		= {item = "Heavy Netherweave Bandage"}		-- TODO - Use Item ID
+	WARLOCK	= {spell = GetSpellInfo(5697)},				-- Underwater Breathing
+	ANY		= {item = GetItemInfo(21991)}				-- Heavy Netherweave Bandage
 }
 
 -- Don't highlight these magical debuffs
 XPerl_ArcaneExclusions = {
-	[GetSpellInfo(63559)] = true,						-- Bind Life
-	[GetSpellInfo(30451)] = true,						-- Arcane Blast (again) (old 42897)
-	[GetSpellInfo(30108)] = true,						-- Unstable Affliction (old 30405)
-	[GetSpellInfo(15822)] = true,						-- Dreamless Sleep
-	[GetSpellInfo(24360)] = true,						-- Greater Dreamless Sleep
-	[GetSpellInfo(28504)] = true,						-- Major Dreamless Sleep
-	[GetSpellInfo(31257)] = true,						-- Chilled
-	[GetSpellInfo(710)] = true,							-- Banish
-	[GetSpellInfo(44836)] = true,						-- Also Banish !?
-	[GetSpellInfo(24306)] = true,						-- Delusions of Jin'do
-	[GetSpellInfo(46543)] = {ROGUE = true, WARRIOR = true},	-- Ignite Mana
-	[GetSpellInfo(16567)] = {ROGUE = true, WARRIOR = true},	-- Tainted Mind
-	[GetSpellInfo(39052)] = {ROGUE = true},				-- Sonic Burst
-	[GetSpellInfo(41190)] = {ROGUE = true, WARRIOR = true}, -- Mind-numbing Poison
-	[GetSpellInfo(25195)] = {ROGUE = true},				-- Curse of Tongues
-	[GetSpellInfo(30129)] = true,						-- Charred Earth - Nightbane debuff, can't be cleansed, but shows as magic
-	[GetSpellInfo(31651)] = {MAGE = true, WARLOCK = true, PRIEST = true},	-- Banshee Curse, Melee hit rating debuff
-	[GetSpellInfo(38913)] = {ROGUE = true},				-- Silence
-	[GetSpellInfo(31555)] = {ROGUE = true, WARRIOR = true}, -- Decayed Intellect
+	[XPerl_RebornSpellKey(63559)] = true,						-- Bind Life
+	[XPerl_RebornSpellKey(30451)] = true,						-- Arcane Blast (again) (old 42897)
+	[XPerl_RebornSpellKey(30108)] = true,						-- Unstable Affliction (old 30405)
+	[XPerl_RebornSpellKey(15822)] = true,						-- Dreamless Sleep
+	[XPerl_RebornSpellKey(24360)] = true,						-- Greater Dreamless Sleep
+	[XPerl_RebornSpellKey(28504)] = true,						-- Major Dreamless Sleep
+	[XPerl_RebornSpellKey(31257)] = true,						-- Chilled
+	[XPerl_RebornSpellKey(710)] = true,							-- Banish
+	[XPerl_RebornSpellKey(44836)] = true,						-- Also Banish !?
+	[XPerl_RebornSpellKey(24306)] = true,						-- Delusions of Jin'do
+	[XPerl_RebornSpellKey(46543)] = {ROGUE = true, WARRIOR = true},	-- Ignite Mana
+	[XPerl_RebornSpellKey(16567)] = {ROGUE = true, WARRIOR = true},	-- Tainted Mind
+	[XPerl_RebornSpellKey(39052)] = {ROGUE = true},				-- Sonic Burst
+	[XPerl_RebornSpellKey(41190)] = {ROGUE = true, WARRIOR = true}, -- Mind-numbing Poison
+	[XPerl_RebornSpellKey(25195)] = {ROGUE = true},				-- Curse of Tongues
+	[XPerl_RebornSpellKey(30129)] = true,						-- Charred Earth - Nightbane debuff, can't be cleansed, but shows as magic
+	[XPerl_RebornSpellKey(31651)] = {MAGE = true, WARLOCK = true, PRIEST = true},	-- Banshee Curse, Melee hit rating debuff
+	[XPerl_RebornSpellKey(38913)] = {ROGUE = true},				-- Silence
+	[XPerl_RebornSpellKey(31555)] = {ROGUE = true, WARRIOR = true}, -- Decayed Intellect
 }
-else
-XPERL_HIGHLIGHT_SPELLS = {
-	hotSpells  = {
-		[GetSpellInfo(26982)] = 12,			-- Rejuvenation
-		[GetSpellInfo(26980)] = 21,			-- Regrowth
-		[GetSpellInfo(25222)] = 15,			-- Renew
-		[GetSpellInfo(48438)] = 7,			-- Wild Growth
-		[GetSpellInfo(33763)] = 8,			-- Lifebloom
-		[GetSpellInfo(28880)] = 15,			-- Gift of the Naaru (Racial)
-		[GetSpellInfo(61295)] = 15,			-- Riptide
-		[GetSpellInfo(66922)] = 10,			-- Flash of Light hot
-	},
-	pomSpells = {
-		[GetSpellInfo(33076)] = 30			-- Prayer of Mending
-	},
-	healSpells = {
-		[GetSpellInfo(25235)] = 1,			-- Flash Heal
-		[GetSpellInfo(25213)] = 3,			-- Greater Heal
-		[GetSpellInfo(2053)] = 2,			-- Lesser Heal
-		[GetSpellInfo(6064)] = 2,			-- Heal
-		[GetSpellInfo(26979)] = 2,			-- Healing Touch
-		[GetSpellInfo(26980)] = 2,			-- Regrowth
-		[GetSpellInfo(25396)] = 3,			-- Healing Wave
-		[GetSpellInfo(25420)] = 2,			-- Lesser Healing Wave
-		[GetSpellInfo(27137)] = 1.5,		-- Flash of Light
-		[GetSpellInfo(27136)] = 2.5,		-- Holy Light
-		[GetSpellInfo(34866)] = 0.5,		-- Circle of Healing
-		[GetSpellInfo(50464)] = 1.5,		-- Nourish
-	},
-	buffSpells = {
-		PRIEST = {
-			[GetSpellInfo(25389)] = true,	-- Power Word: Fortitude
-			[GetSpellInfo(25392)] = true	-- Prayer of Fortitude
-		},
-	    DRUID = {
-			[GetSpellInfo(26990)] = true,	-- Mark of the Wild
-			[GetSpellInfo(26991)] = true	-- Gift of the Wild
-		},
-	    MAGE = {
-			[GetSpellInfo(27126)] = true,	-- Arcane Intellect
-			[GetSpellInfo(27127)] = true	-- "Arcane Brilliance"
-		},
-	},
-	groupHealSpells = {
-		[GetSpellInfo(25308)] = 3,			-- Prayer of Healing
-	},
-}
-
--- Default spells for range checking in the healer visual out-of-range cues.
-XPerl_DefaultRangeSpells = {
-	DRUID	= {spell = GetSpellInfo(26979)},			-- Healing Touch
-	PALADIN = {spell = GetSpellInfo(27136)},			-- Holy Light
-	PRIEST	= {spell = GetSpellInfo(2053)},				-- Lesser Heal
-	SHAMAN	= {spell = GetSpellInfo(25396)},			-- Healing Wave
-	MAGE	= {spell = GetSpellInfo(475)},				-- Remove Lesser Curse
-	WARLOCK	= {spell = GetSpellInfo(132)},				-- Detect Invisibility
-	ANY		= {item = "Heavy Netherweave Bandage"}		-- TODO - Use Item ID
-}
-
--- Don't highlight these magical debuffs
-XPerl_ArcaneExclusions = {
-	[GetSpellInfo(63559)] = true,						-- Bind Life
-	[GetSpellInfo(42897)] = true,						-- Arcane Blast (again)
-	[GetSpellInfo(30405)] = true,						-- Unstable Affliction
-	[GetSpellInfo(15822)] = true,						-- Dreamless Sleep
-	[GetSpellInfo(24360)] = true,						-- Greater Dreamless Sleep
-	[GetSpellInfo(28504)] = true,						-- Major Dreamless Sleep
-	[GetSpellInfo(31257)] = true,						-- Chilled
-	[GetSpellInfo(44836)] = true,						-- Banish
-	[GetSpellInfo(24306)] = true,						-- Delusions of Jin'do
-	[GetSpellInfo(46543)] = {ROGUE = true, WARRIOR = true},	-- Ignite Mana
-	[GetSpellInfo(16567)] = {ROGUE = true, WARRIOR = true},	-- Tainted Mind
-	[GetSpellInfo(39052)] = {ROGUE = true},				-- Sonic Burst
-	[GetSpellInfo(41190)] = {ROGUE = true, WARRIOR = true}, -- Mind-numbing Poison
-	[GetSpellInfo(25195)] = {ROGUE = true},				-- Curse of Tongues
-	[GetSpellInfo(30129)] = true,						-- Charred Earth - Nightbane debuff, can't be cleansed, but shows as magic
-	[GetSpellInfo(31651)] = {MAGE = true, WARLOCK = true, PRIEST = true},	-- Banshee Curse, Melee hit rating debuff
-	[GetSpellInfo(38913)] = {ROGUE = true},				-- Silence
-	[GetSpellInfo(31555)] = {ROGUE = true, WARRIOR = true}, -- Decayed Intellect
-}
-end
+XPERL_MINIMENU_PROFILES = "Profiles"

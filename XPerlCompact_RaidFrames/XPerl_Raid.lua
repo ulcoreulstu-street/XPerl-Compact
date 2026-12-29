@@ -3,7 +3,7 @@
 -- License: GNU GPL v3, 29 June 2007 (see LICENSE.txt)
 
 local XPerl_Raid_Events = {}
-local RaidGroupCounts = {0,0,0,0,0,0,0,0,0,0}
+local RaidGroupCounts = {0,0,0,0,0,0,0,0,0,0,0}
 local myGroup = 0
 local FrameArray = {}		-- List of raid frames indexed by raid ID
 local RaidPositions = {}	-- Back-matching of unit names to raid ID
@@ -11,38 +11,47 @@ local ResArray = {}		-- List of currently active resserections in progress
 local buffUpdates = {}		-- Queue for buff updates after a roster change
 local raidLoaded
 local rosterUpdated
-local raidAttributesStale
-local lastRaidSize = 0
-local MAX_RAID_HEADERS = 10
+local percF = "%.1f"..PERCENT_SYMBOL
 local percD = "%d"..PERCENT_SYMBOL
-local lastNamesList, lastName, lastWith, lastNamesCount		-- Stores with/without buff list (OnUpdate optimization)
+local lastNamesList, lastName, lastWith, lastNamesCount -- Stores with/without buff list (OnUpdate optimization)
 local fullyInitiallized
+
+local taintFrames = {}
+
+if type(RegisterAddonMessagePrefix) == "function" then
+	RegisterAddonMessagePrefix("CTRA")
+end
+
+--[===[@debug@
+local function d(...)
+	ChatFrame1:AddMessage(format(...))
+end
+--@end-debug@]===]
 
 local new, del, copy = XPerl_GetReusableTable, XPerl_FreeTable, XPerl_CopyTable
 
 local format = format
 local strsub = strsub
-local GetNumRaidMembers = GetNumRaidMembers
+local GetNumGroupMembers = GetNumGroupMembers
 local UnitHealth = UnitHealth
 local UnitHealthMax = UnitHealthMax
 local UnitIsConnected = UnitIsConnected
 local UnitIsDead = UnitIsDead
 local UnitIsDeadOrGhost = UnitIsDeadOrGhost
 local UnitIsGhost = UnitIsGhost
-local UnitMana = UnitMana
-local UnitManaMax = UnitManaMax
+local UnitPower = UnitPower
+local UnitPowerMax = UnitPowerMax
 local UnitName = UnitName
-local UnitPowerType = UnitPowerType
 local XPerl_UnitBuff = XPerl_UnitBuff
 local XPerl_UnitDebuff = XPerl_UnitDebuff
 local XPerl_CheckDebuffs = XPerl_CheckDebuffs
 local XPerl_ColourFriendlyUnit = XPerl_ColourFriendlyUnit
 local XPerl_ColourHealthBar = XPerl_ColourHealthBar
 
--- TODO - Watch for:   ERR_FRIEND_OFFLINE_S = "%s has gone offline."
+-- TODO - Watch for:	 ERR_FRIEND_OFFLINE_S = "%s has gone offline."
 
 local conf, rconf
-XPerl_RequestConfig(function(newConf) conf = newConf rconf = conf.raid end, "$Revision: 398 $")
+XPerl_RequestConfig(function(newConf) conf = newConf rconf = conf.raid end, "$Revision: 856 $")
 
 XPERL_RAIDGRP_PREFIX	= "XPerl_Raid_Grp"
 
@@ -59,12 +68,13 @@ local localGroups = LOCALIZED_CLASS_NAMES_MALE
 local WoWclassCount = 0
 for k,v in pairs(localGroups) do WoWclassCount = WoWclassCount + 1 end
 
-local resSpells  = {
-	[GetSpellInfo(2006)] = true,			-- Resurrection
-	[GetSpellInfo(2008)] = true,			-- Ancestral Spirit
-	[GetSpellInfo(20484)] = true,			-- Rebirth
-	[GetSpellInfo(7328)] = true,			-- Redemption
-	[GetSpellInfo(50769)] = true,			-- Revive
+local resSpells = {
+	[XPerl_RebornSpellKey(2006)] = true,			-- Resurrection
+	[XPerl_RebornSpellKey(2008)] = true,			-- Ancestral Spirit
+	[XPerl_RebornSpellKey(20484)] = true,			-- Rebirth
+	[XPerl_RebornSpellKey(7328)] = true,			-- Redemption
+	[XPerl_RebornSpellKey(50769)] = true,			-- Revive
+	[XPerl_RebornSpellKey(83968)] = true,			-- Mass Resurrection
 }
 
 local hotSpells = XPERL_HIGHLIGHT_SPELLS.hotSpells
@@ -77,28 +87,41 @@ local raidHeaders = {}
 
 -- XPerl_Raid_OnLoad
 function XPerl_Raid_OnLoad(self)
-	-- Added UNIT_POWER/UNIT_MAXPOWER to events list for 4.0 (By PlayerLin)
-	local events = {"CHAT_MSG_ADDON",	-- "CHAT_MSG_RAID", "CHAT_MSG_RAID_LEADER", "CHAT_MSG_PARTY",
-			"PLAYER_ENTERING_WORLD", "VARIABLES_LOADED", "RAID_ROSTER_UPDATE", "UNIT_FACTION",
-			"UNIT_DYNAMIC_FLAGS", "UNIT_FLAGS", "UNIT_AURA", "UNIT_POWER", "UNIT_MAXPOWER",
-			"UNIT_HEALTH", "UNIT_MAXHEALTH", "UNIT_NAME_UPDATE", "PLAYER_FLAGS_CHANGED",
+	local events = {"CHAT_MSG_ADDON",
+			"PLAYER_ENTERING_WORLD", "VARIABLES_LOADED", "GROUP_ROSTER_UPDATE",
+			"UNIT_FLAGS", "UNIT_AURA", "UNIT_POWER", "UNIT_MAXPOWER",
+			"UNIT_HEALTH_FREQUENT", "UNIT_MAXHEALTH", "UNIT_NAME_UPDATE", "PLAYER_FLAGS_CHANGED",
 			"UNIT_COMBAT", "UNIT_SPELLCAST_START", "UNIT_SPELLCAST_STOP", "UNIT_SPELLCAST_FAILED",
 			"UNIT_SPELLCAST_INTERRUPTED", "READY_CHECK", "READY_CHECK_CONFIRM", "READY_CHECK_FINISHED",
-			"RAID_TARGET_UPDATE", "PLAYER_LOGIN"
+			"RAID_TARGET_UPDATE", "PLAYER_LOGIN", "ROLE_CHANGED_INFORM", 
+			"PET_BATTLE_OPENING_START","PET_BATTLE_CLOSE","UNIT_CONNECTION","PLAYER_REGEN_ENABLED"
 			}
+			
+			
+			--"UNIT_FACTION"
 	for i,event in pairs(events) do
 		self:RegisterEvent(event)
 	end
-	pcall(function() self:RegisterEvent("GROUP_ROSTER_UPDATE") end)
+	
+	self:SetScript("OnEvent", XPerl_Raid_OnEvent);
 
-	for i = 1,min(WoWclassCount, MAX_RAID_HEADERS) do			-- Fix for WoW 2.1 UNIT_NAME_UPDATE issue
-		_G["XPerl_Raid_Grp"..i]:UnregisterEvent("UNIT_NAME_UPDATE")
+	for i = 1,WoWclassCount do
+		--_G["XPerl_Raid_Grp"..i]:UnregisterEvent("UNIT_NAME_UPDATE")
 		tinsert(raidHeaders, _G[XPERL_RAIDGRP_PREFIX..i])
 	end
 
 	self.time = 0
 	self.Array = {}
 
+
+	--Disable the creation of blizz CompactRaidFrameX, theres an issue with taint due to dropdown with more 7 items
+	--From http://www.wowinterface.com/forums/showpost.php?p=261589&postcount=5
+	
+	if (rconf.enable and CompactUnitFrameProfiles) then
+		--CompactRaidFrameManager:SetParent(self)
+		CompactUnitFrameProfiles:UnregisterAllEvents()--This disables the creation of the blizzard raid frames
+	end
+	
 	XPerl_RegisterOptionChanger(function()
 		if (raidLoaded) then
 			XPerl_RaidTitles()
@@ -138,37 +161,25 @@ end
 
 -- Setup1RaidFrame
 local function Setup1RaidFrame(self)
-	local absorbExtra = (XPerl_Absorb_LayoutExtra and XPerl_Absorb_LayoutExtra(self)) or 0
-	local frameNatural
-	local statsNatural
-
 	if (rconf.mana) then
 		if (not self.statsFrame.manaBar) then
 			CreateManaBar(self)
 		end
 
-		frameNatural = 43
-		statsNatural = 26
 		if (not InCombatLockdown()) then
-			self:SetHeight(frameNatural + absorbExtra)
+			self:SetHeight(43)
 		end
+		self.statsFrame:SetHeight(26)
 		self.statsFrame.manaBar:Show()
 	else
-		frameNatural = 38
-		statsNatural = 21
 		if (not InCombatLockdown()) then
-			self:SetHeight(frameNatural + absorbExtra)
+			self:SetHeight(38)
 		end
+		self.statsFrame:SetHeight(21)
 		if (self.statsFrame.manaBar) then
 			self.statsFrame.manaBar:Hide()
 		end
 	end
-
-	self.xperlNaturalH = frameNatural
-	self.xperlAbsorbLayoutExtra = absorbExtra
-	self.statsFrame.xperlNaturalH = statsNatural
-	self.statsFrame.xperlAbsorbLayoutExtra = absorbExtra
-	self.statsFrame:SetHeight(statsNatural + absorbExtra)
 
 	if (rconf.percent) then
 		self.statsFrame.healthBar.text:Show()
@@ -185,15 +196,11 @@ local function Setup1RaidFrame(self)
 	if (XPerl_Voice) then
 		XPerl_Voice:Register(self, true)
 	end
-
-	if (XPerl_SetAbsorbBar) then
-		XPerl_SetAbsorbBar(self)
-	end
 end
 
 -- XPerl_MainTankSet_OnClick
 function XPerl_MainTankSet_OnClick(self, value)
-	if (self.value[1] == "Main Tanks") then				-- Must be 'this'
+	if (self.value[1] == "Main Tanks") and UnitInRaid("player") then -- Must be 'this'
 		if (self.value[4]) then
 			SendAddonMessage("CTRA", "R "..self.value[2], "RAID")
 		else
@@ -201,88 +208,6 @@ function XPerl_MainTankSet_OnClick(self, value)
 		end
 	end
 	CloseMenus()
-end
-
--- XPerl_RaidFrameDropDown_Initialize
-function XPerl_RaidFrameDropDown_Initialize(self, ct)
-	if (type(ct) ~= "table") then
-		ct = nil
-	end
-
-	local info
-	if (XPerl_MainTanks and type(UIDROPDOWNMENU_MENU_VALUE) == "table" and UIDROPDOWNMENU_MENU_VALUE[1] == "Main Tanks") then
-		info = UIDropDownMenu_CreateInfo()
-		info.text = XPERL_RAID_DROPDOWN_MAINTANKS
-		info.isTitle = 1
-		info.notCheckable = 1
-		UIDropDownMenu_AddButton(info, UIDROPDOWNMENU_MENU_LEVEL)
-		for i = 1,10 do
-			info = UIDropDownMenu_CreateInfo()
-			info.notCheckable = 1
-			if (XPerl_MainTanks[i] and XPerl_MainTanks[i][2] == UIDROPDOWNMENU_MENU_VALUE[2]) then
-				info.text = format("|c00FFFF80"..XPERL_RAID_DROPDOWN_REMOVEMT.."|r", i)
-				info.value = {UIDROPDOWNMENU_MENU_VALUE[1], UIDROPDOWNMENU_MENU_VALUE[2], i, 1}
-			else
-				info.text = format(XPERL_RAID_DROPDOWN_SETMT, i)
-				info.value = {UIDROPDOWNMENU_MENU_VALUE[1], UIDROPDOWNMENU_MENU_VALUE[2], i}
-			end
-			info.func = XPerl_MainTankSet_OnClick
-			UIDropDownMenu_AddButton(info, UIDROPDOWNMENU_MENU_LEVEL)
-		end
-		return
-	end
-
-	RaidFrameDropDown_Initialize(self)
-
-	if (UIDROPDOWNMENU_MENU_LEVEL > 1) then
-		return
-	end
-
-	local titleDone
-	if (DropDownList1.numButtons == 0 and (IsRaidOfficer() or (ct and CT_RATab_AutoPromotions))) then
-		titleDone = true
-		info = UIDropDownMenu_CreateInfo()
-		info.text = self.name
-		if (self.server) then
-			info.text = info.text.."-"..self.server
-		end
-		info.isTitle = 1
-		info.notCheckable = 1
-		UIDropDownMenu_AddButton(info)
-	end
-
-	if (IsRaidOfficer() and XPerl_MainTanks) then
-		if (not titleDone and DropDownList1.numButtons > 0) then
-			-- We want our MT option above the Cancel option, so we trick the menu into thinking it's got 1 less button
-			DropDownList1.numButtons = DropDownList1.numButtons - 1
-		end
-
-		info = UIDropDownMenu_CreateInfo()
-		info.text = XPERL_RAID_DROPDOWN_MAINTANKS
-		info.value = {"Main Tanks", self.name, self.id}			-- Must be 'this'
-		info.hasArrow = 1
-		info.dist = 0
-		info.notCheckable = 1
-		UIDropDownMenu_AddButton(info)
-
-		-- Re-add the cancel button after our MT option
-		info = UIDropDownMenu_CreateInfo()
-		info.text = XPERL_CANCEL
-		info.value = "CANCEL"
-		info.owner = "RAID"
-		info.func = UnitPopup_OnClick
-		info.notCheckable = 1
-		UIDropDownMenu_AddButton(info)
-	end
-
-	if (ct and CT_RATab_AutoPromotions) then
-		info = UIDropDownMenu_CreateInfo()
-		info.text = XPERL_RAID_AUTOPROMOTE
-		info.checked = CT_RATab_AutoPromotions[self.name]	-- Must be 'this'
-		info.value = self.id					-- Must be 'this'
-		info.func = CT_RATab_AutoPromote_OnClick
-		UIDropDownMenu_AddButton(info)
-	end
 end
 
 -- ShowPopup
@@ -463,7 +388,7 @@ function XPerl_Raid_UpdateHealth(self)
 		return
 	end
 
-	local health = XPerl_UnitHealth(partyid)
+	local health = UnitHealth(partyid)
 	local healthmax = UnitHealthMax(partyid)
 
 	if (health > healthmax) then
@@ -489,7 +414,6 @@ function XPerl_Raid_UpdateHealth(self)
 	end
 
 	XPerl_SetExpectedHealth(self)
-	XPerl_SetAbsorbBar(self)
 
 	local name = UnitName(partyid)
 	local myRoster = XPerl_Roster[name]
@@ -539,14 +463,26 @@ function XPerl_Raid_UpdateHealth(self)
 			end
 			self.dead = nil
 
-			local percentHp = health / healthmax
+			--Begin 4.3 division by 0 work around to ensure we don't divide if max is 0
+			local percentHp
+			if health > 0 and healthmax == 0 then--We have current ho but max hp failed.
+				healthmax = health--Make max hp at least equal to current health
+				percentHp = 100--And percent 100% cause a number divided by itself is 1, duh.
+			elseif health == 0 and healthmax == 0 then--Probably dead target
+				percentHp = 0--So just automatically set percent to 0 and avoid division of 0/0 all together in this situation.
+			else
+				percentHp = health / healthmax--Everything is dandy, so just do it right way.
+			end
+			--end division by 0 check
 			if (rconf.healerMode.enable) then
 				self.statsFrame.healthBar.text:SetText(-(healthmax - health))
 			else
-				if (rconf.values) then
+				if rconf.values then
 					self.statsFrame.healthBar.text:SetFormattedText("%d/%d", health, healthmax)
+				elseif rconf.precisionPercent then
+					self.statsFrame.healthBar.text:SetFormattedText(percF, (percentHp) * 100)
 				else
-					self.statsFrame.healthBar.text:SetFormattedText(percD, (percentHp + 0.005) * 100)
+					self.statsFrame.healthBar.text:SetFormattedText(percD, (percentHp) * 100)
 				end
 			end
 
@@ -586,16 +522,34 @@ local function XPerl_Raid_UpdateMana(self)
 		if (not partyid) then
 			return
 		end
+		
+		local pType = XPerl_GetDisplayedPowerType(self.partyid);
 
-		local mana = UnitMana(partyid)
-		local manamax = UnitManaMax(partyid)
+		local mana = UnitPower(partyid, pType)
+		local manamax = UnitPowerMax(partyid, pType)
 
-		if (rconf.manaPercent and UnitPowerType(partyid) == 0 and not self.pet) then
-			if (rconf.values) then			-- TODO rconf.manavalues
+		if (rconf.manaPercent and XPerl_GetDisplayedPowerType(partyid) == 0 and not self.pet) then
+			if (rconf.values) then -- TODO rconf.manavalues
 			 	self.statsFrame.manaBar.text:SetFormattedText("%d/%d", mana, manamax)
 		 	else
-		 		local pmanaPct = (mana * 100.0) / manamax
-				self.statsFrame.manaBar.text:SetFormattedText(percD, pmanaPct)	-- XPerl_Percent[floor(pmanaPct)])
+				--Begin 4.3 division by 0 work around to ensure we don't divide if max is 0
+				local pmanaPct
+				if mana > 0 and manamax == 0 then--We have current mana but max mana failed.
+					manamax = mana--Make max mana at least equal to current health
+					pmanaPct = 100--And percent 100% cause a number divided by itself is 1, duh.
+				elseif mana == 0 and manamax == 0 then--Probably doesn't use mana or is oom?
+					pmanaPct = 0--So just automatically set percent to 0 and avoid division of 0/0 all together in this situation.
+				else
+					pmanaPct = mana / manamax--Everything is dandy, so just do it right way.
+				end
+				--end division by 0 check
+				
+				if rconf.precisionManaPercent then
+					self.statsFrame.manaBar.text:SetFormattedText(percF, pmanaPct * 100)
+				else
+					self.statsFrame.manaBar.text:SetFormattedText(percD, pmanaPct * 100)
+				end
+				
 			end
 		else
 			self.statsFrame.manaBar.text:SetText("")
@@ -609,6 +563,7 @@ end
 -- onAttrChanged
 local function onAttrChanged(self, name, value)
 	if (name == "unit") then
+		--print(debugstack())
 		if (value) then
 			SetFrameArray(self, value)
 			if (self.lastID ~= value or self.lastName ~= UnitName(value)) then
@@ -623,12 +578,33 @@ local function onAttrChanged(self, name, value)
 	end
 end
 
+
+local function taintable(self)
+	--self:SetAttribute("*type1", "target")
+	--self:SetAttribute("type2", "menu")
+	
+	--self.menu = XPerl_Raid_ShowPopup -- Wtf, doesnt seem todo anything....
+	
+	if(not self or self == 1) then
+		return
+	end
+	
+	-- Does AllowAttributeChange work for children?
+	-- This taints the UI if done in combat. there a fix?
+	self.nameFrame:SetAttribute("useparent-unit", true)
+	--self.nameFrame:SetAttribute("*type1", "target")
+	--self.nameFrame:SetAttribute("type2", "menu")
+	--self.nameFrame.menu = XPerl_Raid_ShowPopup --Again, doesnt seem todo anything...
+	XPerl_SecureUnitButton_OnLoad(self.nameFrame, partyid, nil, TargetFrameDropDown, XPerl_ShowGenericMenu, 1)
+	XPerl_SecureUnitButton_OnLoad(self, partyid, nil, TargetFrameDropDown, XPerl_ShowGenericMenu, 1)
+end
+
 -- XPerl_Raid_Single_OnLoad
 function XPerl_Raid_Single_OnLoad(self)
 	XPerl_SetChildMembers(self)
 	self:RegisterForClicks("AnyUp")
 
-	self.edgeFile = "Interface\\Addons\\XPerlCompact\\images\\XPerl_ThinEdge"
+	self.edgeFile = "Interface\\Addons\\XPerlCompact\\Images\\XPerl_ThinEdge"
 	self.edgeSize = 10
 	self.edgeInsets = 2
 
@@ -637,9 +613,20 @@ function XPerl_Raid_Single_OnLoad(self)
 	XPerl_RegisterPerlFrames(self, {self.nameFrame, self.statsFrame})
 	self.FlashFrames = {self.nameFrame, self.statsFrame}
 
-	--self:SetScript("OnAttributeChanged", onAttrChanged)
-	--XPerl_RegisterClickCastFrame(self)
-	--XPerl_RegisterClickCastFrame(self.nameFrame)
+	--FIX FOR 4.0.1 raids
+	self:SetScript("OnAttributeChanged", onAttrChanged)
+	XPerl_RegisterClickCastFrame(self)
+	XPerl_RegisterClickCastFrame(self.nameFrame)
+
+	Setup1RaidFrame(self)
+
+	if (InCombatLockdown()) then
+		tinsert(taintFrames,self);
+		return
+	else
+		taintable(self)
+	end
+
 end
 
 -- XPerl_Raid_CombatFlash
@@ -690,6 +677,8 @@ end
 
 -- XPerl_Raid_HighlightCallback(updateName)
 local function XPerl_Raid_HighlightCallback(self, updateGUID)
+	if not updateGUID then return end
+
 	local f = XPerl_Raid_GetUnitFrameByGUID(updateGUID)
 	if (f) then
 		XPerl_Highlight:SetHighlight(f, updateGUID)
@@ -844,7 +833,7 @@ local function UpdateBuffs(self)
 
 			local prevBuff
 			for i = 1,buffCount do
-	  			local buff = bf.buff[i]
+				local buff = bf.buff[i]
 				buff:ClearAllPoints()
 				if (prevBuff) then
 					buff:SetPoint("TOPLEFT", prevBuff, "TOPRIGHT", 0, 0)
@@ -902,13 +891,10 @@ end
 
 -- XPerl_Raid_UpdatePlayerFlags(self)
 local function XPerl_Raid_UpdatePlayerFlags(self, partyid,...)
-	
-	if (not partyid) then
 
+	if (not partyid) then
 		partyid = self:GetAttribute("unit")
 	end
-
-
 
 	local f = FrameArray[partyid]
 	if (f) then
@@ -966,21 +952,13 @@ end
 function XPerl_Raid_OnUpdate(self, elapsed)
 	if (rosterUpdated) then
 		rosterUpdated = nil
-		if (InCombatLockdown()) then
-			-- Cannot touch secure headers in combat; rebuild once OOC.
-			XPerl_QueueOutOfCombat(XPerl_Raid_ApplyStaleAttributes)
-			raidAttributesStale = nil
-		else
+		if (not InCombatLockdown()) then
 			XPerl_Raid_Position(self)
-			if (raidAttributesStale) then
-				raidAttributesStale = nil
-				XPerl_Raid_ChangeAttributes()
-			end
 		end
 		if (XPerl_Custom) then
 			XPerl_Custom:UpdateUnits()
 		end
-		if (GetNumRaidMembers() == 0) then
+		if (not IsInRaid()) then
 			ResArray = {}
 			XPerl_Roster = {}
 			buffUpdates = {}
@@ -990,27 +968,20 @@ function XPerl_Raid_OnUpdate(self, elapsed)
 
 	local updateHighlights, someUpdate
 	local enemyUnitList
-
 	self.time = self.time + elapsed
-	local interval = (conf and conf.rangeFinder and conf.rangeFinder.updateInterval) or 0.5
-	if (interval < 0.2) then
-		interval = 0.2
-	elseif (interval > 1) then
-		interval = 1
-	end
-	if (self.time >= interval) then
+	if (self.time >= 0.2) then
 		self.time = 0
 		someUpdate = true
-	end
+	
 
 	for i,frame in pairs(FrameArray) do
 		if (frame:IsShown()) then
 			if (frame.PlayerFlash) then
-				XPerl_Raid_CombatFlash(frame, arg1, false)
+				XPerl_Raid_CombatFlash(frame, elapsed, false)
 			end
 
-			if (someUpdate) then
-				local unit = frame.partyid	-- frame:GetAttribute("unit")
+			--[[if (someUpdate) then
+				local unit = frame.partyid -- frame:GetAttribute("unit")
 				if (unit) then
 					local name = UnitName(unit)
 					if (name) then
@@ -1030,7 +1001,12 @@ function XPerl_Raid_OnUpdate(self, elapsed)
 
 					XPerl_UpdateSpellRange(frame, unit, true)
 				end
+			end]]--
+			
+			if (frame.partyid) then
+				XPerl_UpdateSpellRange(frame, frame.partyid, true)
 			end
+			
 		end
 	end
 
@@ -1043,7 +1019,7 @@ function XPerl_Raid_OnUpdate(self, elapsed)
 			break
 		end
 	end
-
+end
 	fullyInitiallized = true
 end
 
@@ -1051,6 +1027,7 @@ end
 local function XPerl_Raid_RaidTargetUpdate(self)
 	local icon = self.nameFrame.raidIcon
 	local raidIcon = GetRaidTargetIndex(self.partyid)
+
 
 	if (raidIcon) then
 		if (not icon) then
@@ -1066,6 +1043,54 @@ local function XPerl_Raid_RaidTargetUpdate(self)
 		SetRaidTargetIconTexture(icon, raidIcon)
 	elseif (icon) then
 		icon:Hide()
+	end
+end
+
+local function SetRoleIconTexture(texture, role)
+	if (conf.xperlOldroleicons) then
+		if role == "TANK" then
+			texture:SetTexture("Interface\\GroupFrame\\UI-Group-MainTankIcon")
+		elseif role == "HEALER" then
+			texture:SetTexture("Interface\\Addons\\XPerlCompact\\Images\\XPerl_RoleHealer_old")
+		elseif role == "DAMAGER" then
+			texture:SetTexture("Interface\\GroupFrame\\UI-Group-MainAssistIcon")
+		else
+			return false
+		end
+	else
+		if role == "TANK" then
+			texture:SetTexture("Interface\\Addons\\XPerlCompact\\Images\\XPerl_RoleTank")
+		elseif role == "HEALER" then
+			texture:SetTexture("Interface\\Addons\\XPerlCompact\\Images\\XPerl_RoleHealer")
+		elseif role == "DAMAGER" then
+			texture:SetTexture("Interface\\Addons\\XPerlCompact\\Images\\XPerl_RoleDamage")
+		else
+			return false
+		end
+	end
+	return true
+end
+
+-- XPerl_Raid_RoleUpdate
+local function XPerl_Raid_RoleUpdate(self, role)
+	if(not self) then
+		return
+	end
+	local icon = self.nameFrame.roleIcon or nil
+
+	if (role) then
+		if (not icon) then
+			icon = self.nameFrame:CreateTexture(nil, "OVERLAY")
+			self.nameFrame.roleIcon = icon
+			icon:SetPoint("RIGHT", 7, 7)
+			icon:SetWidth(16)
+			icon:SetHeight(16)
+		end
+
+		if (SetRoleIconTexture(icon, role)) then
+			icon:Show()
+			return
+		end
 	end
 end
 
@@ -1087,6 +1112,9 @@ function XPerl_Raid_UpdateDisplay(self)
 		XPerl_Raid_UpdateManaType(self)
 		XPerl_Raid_UpdateMana(self)
 	end
+	if (rconf.role_icons) then
+		XPerl_Raid_RoleUpdate(self, UnitGroupRolesAssigned(self.partyid))
+	end
 	XPerl_Raid_UpdatePlayerFlags(self)
 	XPerl_Raid_UpdateHealth(self)		-- <<< -- AFTER MANA -- <<< --
 	XPerl_Raid_UpdateName(self)
@@ -1094,7 +1122,7 @@ function XPerl_Raid_UpdateDisplay(self)
 	XPerl_Unit_UpdateReadyState(self)
 	XPerl_Raid_RaidTargetUpdate(self)
 
-	buffUpdates[self] = true		-- UpdateBuffs(self)
+	buffUpdates[self] = true        -- UpdateBuffs(self)
 
 	if (not SkipHighlightUpdate) then
 		XPerl_Highlight:SetHighlight(self)
@@ -1113,7 +1141,7 @@ function XPerl_Raid_HideShowRaid()
 			singleGroup = XPerl_Party_SingleGroup()
 		end
 	end
-	
+
 	local enable = rconf.enable
 	if (enable) then
 		if (select(2, IsInInstance()) == "pvp") then
@@ -1121,17 +1149,14 @@ function XPerl_Raid_HideShowRaid()
 		end
 	end
 
-	for i = 1,min(WoWclassCount, MAX_RAID_HEADERS) do
-		local groupHeader = raidHeaders[i]
-		if (groupHeader) then
-			if (rconf.group[i] == 1 and enable and (i < 9 or rconf.sortByClass) and not singleGroup) then
-				if (not groupHeader:IsShown()) then
-					groupHeader:Show()
-				end
-			else
-				if (groupHeader:IsShown()) then
-					groupHeader:Hide()
-				end
+	for i = 1,WoWclassCount do
+		if (rconf.group[i] == 1 and enable and (i < 11 or rconf.sortByClass) and not singleGroup) then
+			if (not raidHeaders[i]:IsShown()) then
+				raidHeaders[i]:Show()
+			end
+		else
+			if (raidHeaders[i]:IsShown()) then
+				raidHeaders[i]:Hide()
 			end
 		end
 	end
@@ -1142,7 +1167,11 @@ end
 -------------------
 
 -- XPerl_Raid_OnEvent
-function XPerl_Raid_OnEvent(self, event, unit, ...)
+function XPerl_Raid_OnEvent(self, event,unit, ...)
+--print(event);
+--print(dump({...}));
+
+
 	local func = XPerl_Raid_Events[event]
 	if (func) then
 		if (strfind(event, "^UNIT_")) then
@@ -1153,6 +1182,8 @@ function XPerl_Raid_OnEvent(self, event, unit, ...)
 		else
 			func(self, unit, ...)
 		end
+	else
+XPerl_ShowMessage("EXTRA EVENT")
 	end
 end
 
@@ -1160,7 +1191,7 @@ end
 function XPerl_Raid_Events:VARIABLES_LOADED()
 	self:UnregisterEvent("VARIABLES_LOADED")
 
-	if (GetNumRaidMembers() == 0) then
+	if (not IsInRaid()) then
 		ResArray = {}
 		XPerl_Roster = {}
 	else
@@ -1175,6 +1206,18 @@ function XPerl_Raid_Events:VARIABLES_LOADED()
 	XPerl_Raid_Events.VARIABLES_LOADED = nil
 end
 
+function XPerl_Raid_Events:PET_BATTLE_OPENING_START()
+	if(self) then
+		XPerl_Raid_HideShowRaid();
+	end
+end
+
+function XPerl_Raid_Events:PET_BATTLE_CLOSE()
+	if(self) then
+		XPerl_Raid_HideShowRaid();
+	end
+end
+
 -- XPerl_Raid_Events:PLAYER_ENTERING_WORLDsmall()
 function XPerl_Raid_Events:PLAYER_ENTERING_WORLDsmall()
 	-- Force a re-draw. Events not processed for anything that happens during
@@ -1186,21 +1229,34 @@ function XPerl_Raid_Events:PLAYER_ENTERING_WORLDsmall()
 	end
 end
 
+function XPerl_Raid_Events:PLAYER_REGEN_ENABLED()
+--Update all raid frame that would have tained
+		for frame,arg in pairs(taintFrames) do
+			taintable(frame)
+			taintFrames[frame] = nil
+		end
+end
+
+
+function XPerl_Raid_Events:UNIT_CONNECTION()
+--Update players health when their connection state changes.
+XPerl_Raid_UpdateHealth(self)
+
+end
+
+
 -- PLAYER_ENTERING_WORLD
 function XPerl_Raid_Events:PLAYER_ENTERING_WORLD()
 	--self:UnregisterEvent("PLAYER_ENTERING_WORLD")
-	
+
 	XPerl_Raid_ChangeAttributes()
 	XPerl_RaidTitles()
 
 	raidLoaded = true
 	rosterUpdated = nil
 
-	lastRaidSize = GetNumRaidMembers()
-	if (lastRaidSize > 0) then
+	if (IsInRaid()) then
 		XPerl_Raid_Frame:Show()
-		raidAttributesStale = true
-		rosterUpdated = true
 	end
 
 	if (IsInInstance()) then
@@ -1222,9 +1278,9 @@ do
 	end
 
 	local function BuildGuidMap()
-		if (GetNumRaidMembers() > 0) then
+		if (IsInRaid()) then
 			rosterGuids = new()
-			for i = 1,GetNumRaidMembers() do
+			for i = 1,GetNumGroupMembers() do
 				local guid = UnitGUID("raid"..i)
 				if (guid) then
 					rosterGuids[guid] = "raid"..i
@@ -1235,34 +1291,24 @@ do
 		end
 	end
 
-	local function NoteRaidRosterChange()
-		local num = GetNumRaidMembers()
-		-- SecureRaidGroupHeader does not always re-home units after mid-raid
-		-- joins/moves (common on Sirus forced invites). Force attribute refresh
-		-- so group columns match GetRaidRosterInfo once lockdown allows.
-		raidAttributesStale = true
-		lastRaidSize = num
-		rosterUpdated = true		-- Many roster updates can occur during 1 video frame, so we'll check everything at end of last one
+	-- GROUP_ROSTER_UPDATE
+	function XPerl_Raid_Events:GROUP_ROSTER_UPDATE()
+		rosterUpdated = true -- Many roster updates can occur during 1 video frame, so we'll check everything at end of last one
 		BuildGuidMap()
-		if (num > 0) then
+		if (IsInRaid()) then
 			XPerl_Raid_Frame:Show()
+			if (rconf.raid_role ) then
+				for i,frame in pairs(FrameArray) do
+					if (frame.partyid) then
+						XPerl_Raid_RoleUpdate(self, UnitGroupRolesAssigned(self.partyid))
+					end
+				end
+			end
 		end
 	end
 
-	-- RAID_ROSTER_UPDATE
-	function XPerl_Raid_Events:RAID_ROSTER_UPDATE()
-		NoteRaidRosterChange()
-	end
-	XPerl_Raid_Events.GROUP_ROSTER_UPDATE = XPerl_Raid_Events.RAID_ROSTER_UPDATE
-	
 	function XPerl_Raid_Events:PLAYER_LOGIN()
 		BuildGuidMap()
-		lastRaidSize = GetNumRaidMembers()
-		if (lastRaidSize > 0) then
-			raidAttributesStale = true
-			rosterUpdated = true
-			XPerl_Raid_Frame:Show()
-		end
 	end
 end
 
@@ -1270,8 +1316,6 @@ end
 function XPerl_Raid_Events:UNIT_FLAGS()
 	XPerl_Raid_UpdateCombat(self)
 end
-
-XPerl_Raid_Events.UNIT_DYNAMIC_FLAGS = XPerl_Raid_Events.UNIT_FLAGS
 
 function XPerl_Raid_Events:PLAYER_FLAGS_CHANGED(unit,...)
 	XPerl_Raid_UpdatePlayerFlags(self, unit,...)
@@ -1284,50 +1328,36 @@ function XPerl_Raid_Events:UNIT_FACTION()
 end
 
 -- UNIT_COMBAT
-function XPerl_Raid_Events:UNIT_COMBAT()
-	if (arg2 == "HEAL") then
+function XPerl_Raid_Events:UNIT_COMBAT(...)
+	local unitID, action, descriptor, damage, damageType = select(1, ...)
+
+	if (action == "HEAL") then
 		XPerl_Raid_CombatFlash(self, 0, true, true)
-	elseif (arg4 and arg4 > 0) then
+	elseif (damage and damage > 0) then
 		XPerl_Raid_CombatFlash(self, 0, true)
 	end
 end
 
 -- UNIT_HEALTH
-function XPerl_Raid_Events:UNIT_HEALTH()
+function XPerl_Raid_Events:UNIT_HEALTH_FREQUENT()
 	XPerl_Raid_UpdateHealth(self)
 	XPerl_Raid_UpdateCombat(self)
 end
-XPerl_Raid_Events.UNIT_MAXHEALTH = XPerl_Raid_Events.UNIT_HEALTH
+XPerl_Raid_Events.UNIT_MAXHEALTH = XPerl_Raid_Events.UNIT_HEALTH_FREQUENT
 
 function XPerl_Raid_Events:UNIT_DISPLAYPOWER()
 	XPerl_Raid_UpdateManaType(self)
 	XPerl_Raid_UpdateMana(self)
 end
 
--- WoW 4.0 UNIT_POWER shit (Added by PlayerLin)
-
+-- WoW 4.0 UNIT_POWER
 function XPerl_Raid_Events:UNIT_POWER()
 	if (rconf.mana) then
 		XPerl_Raid_UpdateMana(self)
 	end
 end
 
-XPerl_Raid_Events.UNIT_MAXPOWER   = XPerl_Raid_Events.UNIT_POWER
-
--- WoW 3.3.5 and older.
--- UNIT_MANA
-function XPerl_Raid_Events:UNIT_MANA()
-	if (rconf.mana) then
-		XPerl_Raid_UpdateMana(self)
-	end
-end
-XPerl_Raid_Events.UNIT_MAXMANA   = XPerl_Raid_Events.UNIT_MANA
-XPerl_Raid_Events.UNIT_RAGE      = XPerl_Raid_Events.UNIT_MANA
-XPerl_Raid_Events.UNIT_MAXRAGE   = XPerl_Raid_Events.UNIT_MANA
-XPerl_Raid_Events.UNIT_ENERGY    = XPerl_Raid_Events.UNIT_MANA
-XPerl_Raid_Events.UNIT_MAXENERGY = XPerl_Raid_Events.UNIT_MANA
-XPerl_Raid_Events.UNIT_RUNIC_POWER = XPerl_Raid_Events.UNIT_MANA
-XPerl_Raid_Events.UNIT_MAXRUNIC_POWER = XPerl_Raid_Events.UNIT_MANA
+XPerl_Raid_Events.UNIT_MAXPOWER = XPerl_Raid_Events.UNIT_POWER
 
 -- UNIT_NAME_UPDATE
 function XPerl_Raid_Events:UNIT_NAME_UPDATE()
@@ -1358,6 +1388,21 @@ function XPerl_Raid_Events:RAID_TARGET_UPDATE()
 	for i,frame in pairs(FrameArray) do
 		if (frame.partyid) then
 			XPerl_Raid_RaidTargetUpdate(frame)
+		end
+	end
+end
+
+-- ROLE_CHANGED_INFORM
+-- targetUnit is the player whose role is being changed
+-- sourceUnit is the player who initiated the change
+-- oldRole is a role currently assigned to the player - NONE, TANK, HEALER, DAMAGER
+-- newRole is a role being assigned to the player
+-- UnitGroupRolesAssigned function will return the oldRole if used in this event
+function XPerl_Raid_Events:ROLE_CHANGED_INFORM(targetUnit, sourceUnit, oldRole, newRole)
+	local id = RaidPositions[targetUnit]
+	if ( rconf.role_icons ) then
+		if (id) then
+			XPerl_Raid_RoleUpdate(FrameArray[id], newRole)
 		end
 	end
 end
@@ -1427,6 +1472,13 @@ end
 
 XPerl_Raid_Events.UNIT_SPELLCAST_INTERRUPTED = XPerl_Raid_Events.UNIT_SPELLCAST_FAILED
 
+
+function XPerl_Raid_Events:UNIT_HEAL_PREDICTION(unit)
+	if (unit == self.partyid) then
+		XPerl_SetExpectedHealth(self)
+	end
+end
+
 -- Direct string matches can be done via table lookup
 local QuickFuncs = {
 	--AFK	= function(m)	m.afk = GetTime(); m.dnd = nil; end,
@@ -1448,7 +1500,7 @@ local QuickFuncs = {
 }
 
 -- DurabilityCheck(msg, author)
--- Quick DUR check for those people who don't have oRA2 and CTRA installed
+-- Quick DUR check for those people who don't have CTRA installed
 -- No, I'm not going to replace either mod
 local XPerl_DurabilityCheck
 do
@@ -1460,7 +1512,7 @@ do
 			tip = CreateFrame("GameTooltip", "XPerlDurCheckTooltip")
 		end
 
-		tip:SetOwner(self, "ANCHOR_RIGHT")
+		tip:SetOwner(XPerl_Raid_Frame, "ANCHOR_RIGHT")
 		tip:ClearAllPoints()
 		tip:SetPoint("TOP", UIParent, "BOTTOM", -200, 0)
 		for i = 1, 18 do
@@ -1545,17 +1597,17 @@ local function ProcessCTRAMessage(unitName, msg)
 			update = nil
 
 		elseif (msg == "DURC") then
-			if (not CT_RA_VersionNumber and not oRA) then
+			if (not CT_RA_VersionNumber) then
 				XPerl_DurabilityCheck(unitName)
 			end
 
 		elseif (msg == "RSTC") then
-			if (not CT_RA_VersionNumber and not oRA) then
+			if (not CT_RA_VersionNumber) then
 				XPerl_ResistsCheck(unitName)
 			end
 
 		elseif (strsub(msg, 1, 4) == "ITMC") then
-			if (not CT_RA_VersionNumber and not oRA) then
+			if (not CT_RA_VersionNumber) then
 				local itemName = strmatch(msg, "^ITMC (.+)$")
 				if (itemName) then
 					XPerl_ItemCheckCount(itemName, unitName)
@@ -1568,19 +1620,6 @@ local function ProcessCTRAMessage(unitName, msg)
 
 	if (update) then
 		UpdateUnitByName(unitName, true)
-	end
-end
-
--- ProcessoRAMessage
-local function ProcessoRAMessage(unitName, msg)
-	local myRoster = XPerl_Roster[unitName]
-
-	if (not myRoster) then
-		return
-	end
-
-	if (strsub(msg, 1, 5) == "oRAV ") then
-		myRoster.oRAversion = strsub(msg, 6)
 	end
 end
 
@@ -1621,26 +1660,24 @@ function XPerl_Raid_Events:CHAT_MSG_ADDON(prefix, msg, channel, sender)
 	if (channel == "RAID") then
 		if (prefix == "CTRA") then
 			XPerl_ParseCTRA(sender, msg, ProcessCTRAMessage)
-		elseif (prefix == "oRA") then
-			XPerl_ParseCTRA(sender, msg, ProcessoRAMessage)
 		end
 	end
 end
 
 -- SetRaidRoster
-local function SetRaidRoster()
+function SetRaidRoster()
 	local NewRoster = new()
 
 	del(RaidPositions)
 	RaidPositions = new()
 
 	del(RaidGroupCounts)
-	RaidGroupCounts = new(0,0,0,0,0,0,0,0,0,0)
+	RaidGroupCounts = new(0,0,0,0,0,0,0,0,0,0,0)
 
-	for i = 1,GetNumRaidMembers() do
+	for i = 1,GetNumGroupMembers() do
 		local name, rank, group, level, class, fileName = GetRaidRosterInfo(i)
 
-		if (name) then
+		if (name and IsInRaid()) then
 			local unit = "raid"..i
 			RaidPositions[name] = unit
 
@@ -1671,7 +1708,7 @@ local function SetRaidRoster()
 		end
 	end
 
-	if (GetNumRaidMembers() > 0) then
+	if (IsInRaid()) then
 		XPerl_Raid_Frame:Show()
 	else
 		XPerl_Raid_Frame:Hide()
@@ -1690,8 +1727,9 @@ end
 function XPerl_Raid_Position(self)
 	SetRaidRoster()
 	XPerl_RaidTitles()
-
-	if (fullyInitiallized and not InCombatLockdown()) then
+	--Removed the useless InCombatLockdown() shit.
+	--if (conf.party.smallRaid and fullyInitiallized) and not InCombatLockdown()) then
+	if (conf.party.smallRaid and fullyInitiallized) then
 		XPerl_Raid_HideShowRaid()
 	end
 end
@@ -1848,7 +1886,7 @@ end
 ------- XPerl_ToggleRaidBuffs -------
 -- Raid Buff Key Binding function --
 function XPerl_ToggleRaidBuffs(castable)
-
+print("hi, got toggled");
 	if (castable) then
 		if (rconf.buffs.castable == 1) then
 			rconf.buffs.castable = 0
@@ -1908,7 +1946,7 @@ local function GetCombatRezzerList()
 
 	local anyCombat = 0
 	local anyAlive = 0
-	for i = 1,GetNumRaidMembers() do
+	for i = 1,GetNumGroupMembers() do
 		local unit = "raid"..i
 		if (normalRezzers[select(2, UnitClass(unit))]) then
 			if (UnitAffectingCombat(unit)) then
@@ -1925,7 +1963,7 @@ local function GetCombatRezzerList()
 		local ret = new()
 		local t = GetTime()
 
-		for i = 1,GetNumRaidMembers() do
+		for i = 1,GetNumGroupMembers() do
 			local raidid = "raid"..i
 			if (not UnitIsDeadOrGhost(raidid) and UnitIsVisible(raidid)) then
 				local name, rank, subgroup, level, _, fileName, zone, online, isDead = GetRaidRosterInfo(i)
@@ -1941,7 +1979,7 @@ local function GetCombatRezzerList()
 
 						if (myRoster) then
 							if (myRoster.Rebirth and myRoster.Rebirth - t <= 0) then
-								myRoster.Rebirth = nil		-- Check for expired cooldown
+								myRoster.Rebirth = nil   -- Check for expired cooldown
 							end
 							if (myRoster.Rebirth) then
 								if (myRoster.Rebirth - t < 120) then
@@ -1996,7 +2034,7 @@ function XPerl_RaidTipExtra(unitid)
 		local zone
 		local name, rank, subgroup, level, class, fileName, zone, online, isDead
 
-		for i = 1,GetNumRaidMembers() do
+		for i = 1,GetNumGroupMembers() do
 			name, rank, subgroup, level, class, fileName, zone, online, isDead = GetRaidRosterInfo(i)
 			if (name == unitName) then
 				break
@@ -2009,13 +2047,7 @@ function XPerl_RaidTipExtra(unitid)
 			local t = GetTime()
 
 			if (stats.version) then
-				if (stats.oRAversion) then
-					GameTooltip:AddLine("CTRA "..stats.version.." (oRA "..stats.oRAversion..")", 1, 1, 1)
-				else
-					GameTooltip:AddLine("CTRA "..stats.version, 1, 1, 1)
-				end
-			else
-				GameTooltip:AddLine(XPERL_RAID_TOOLTIP_NOCTRA, 0.7, 0.7, 0.7)
+				GameTooltip:AddLine("CTRA "..stats.version, 1, 1, 1)
 			end
 
 			if (stats.offline and UnitIsConnected(unitid)) then
@@ -2086,39 +2118,10 @@ function XPerl_RaidTipExtra(unitid)
 	end
 end
 
--- initialConfigFunction
-local function initialConfigFunction(self)
-	-- This is the only place we're allowed to set attributes whilst in combat
-	
-	self:SetScript("OnAttributeChanged", onAttrChanged)
-	XPerl_RegisterClickCastFrame(self)
-	XPerl_RegisterClickCastFrame(self.nameFrame)
-
-	Setup1RaidFrame(self)
-
-	self:SetAttribute("*type1", "target")
-	self:SetAttribute("type2", "menu")
-	self.menu = XPerl_Raid_ShowPopup
-
-	-- Does AllowAttributeChange work for children?
-	self.nameFrame:SetAttribute("useparent-unit", true)
-	self.nameFrame:SetAttribute("*type1", "target")
-	self.nameFrame:SetAttribute("type2", "menu")
-	self.nameFrame.menu = XPerl_Raid_ShowPopup
-
-	if (rconf.mana) then
-		self:SetAttribute("initial-height", 43)
-	else
-		self:SetAttribute("initial-height", 38)
-	end
-end
-
 -- SetMainHeaderAttributes
 local function SetMainHeaderAttributes(self)
 
 	self:Hide()
-
-	self.initialConfigFunction = initialConfigFunction
 
 	if (rconf.sortAlpha) then
 		self:SetAttribute("sortMethod", "NAME")
@@ -2151,22 +2154,17 @@ local function SetMainHeaderAttributes(self)
 end
 
 -- XPerl_Raid_SetAttributes
-function XPerl_Raid_ApplyStaleAttributes()
-	XPerl_Raid_ChangeAttributes()
-	XPerl_Raid_Position(XPerl_Raid_Frame)
-end
-
 function XPerl_Raid_ChangeAttributes()
-
 	if (InCombatLockdown()) then
-		XPerl_QueueOutOfCombat(XPerl_Raid_ChangeAttributes)
+		XPerl_OutOfCombatQueue[XPerl_Raid_ChangeAttributes] = false
 		return
 	end
 
 	rconf.anchor = (rconf and rconf.anchor) or "TOP"
 
 	local function DefaultRaidClasses()
-		return {
+
+				return {
 			{enable = true, name = "WARRIOR"},
 			{enable = true, name = "DEATHKNIGHT"},
 			{enable = true, name = "ROGUE"},
@@ -2177,7 +2175,9 @@ function XPerl_Raid_ChangeAttributes()
 			{enable = true, name = "DRUID"},
 			{enable = true, name = "SHAMAN"},
 			{enable = true, name = "PALADIN"},
+			{enable = true, name = "MONK"}
 		}
+	
 	end
 
 	local function GroupFilter(n)
@@ -2191,12 +2191,11 @@ function XPerl_Raid_ChangeAttributes()
 			return ""
 		else
 			local f
-			local invalid
 			if (rconf.group[n]) then
 				f = tostring(n)
 			end
 
-			for i = 1,min(WoWclassCount, MAX_RAID_HEADERS) do
+			for i = 1,WoWclassCount do
 				if (not rconf.class[i]) then
 					invalid = true
 				end
@@ -2205,7 +2204,8 @@ function XPerl_Raid_ChangeAttributes()
 				rconf.class = DefaultRaidClasses()
 			end
 
-			for i = 1,min(WoWclassCount, MAX_RAID_HEADERS) do
+			for i = 1,WoWclassCount do
+				
 				if (rconf.class[i].enable) then
 					if (not f) then
 						f = rconf.class[i].name
@@ -2214,33 +2214,45 @@ function XPerl_Raid_ChangeAttributes()
 					end
 				end
 			end
-			return f or ""
+			return f
 		end
 	end
 
-	local headerCount = rconf.sortByClass and min(WoWclassCount, MAX_RAID_HEADERS) or 8
-	for i = 1,headerCount do
+	for i = 1,rconf.sortByClass and WoWclassCount or 11 do
 		local groupHeader = raidHeaders[i]
-		if (not groupHeader) then
-			break
-		end
 
 		-- Hide this when we change attributes, so the whole re-calc is only done once, instead of for every attribute change
 		groupHeader:Hide()
-
-		groupHeader:SetAttribute("strictFiltering", not rconf.sortByClass)
-		groupHeader:SetAttribute("groupFilter", GroupFilter(i))
+		
+		if rconf.sortByRole then
+			groupHeader:SetAttribute("groupBy", "ASSIGNEDROLE")
+			groupHeader:SetAttribute("groupingOrder", "TANK,HEALER,DAMAGER,NONE")
+			groupHeader:SetAttribute("startingIndex", (i-1)*5+1)
+			groupHeader:SetAttribute("unitsPerColumn", 5)
+			groupHeader:SetAttribute("strictFiltering", nil)
+			groupHeader:SetAttribute("groupFilter", nil)
+		else
+			groupHeader:SetAttribute("strictFiltering", not rconf.sortByClass)
+			groupHeader:SetAttribute("groupFilter", GroupFilter(i))
+			groupHeader:SetAttribute("groupBy", nil)
+			groupHeader:SetAttribute("groupingOrder", nil)
+			groupHeader:SetAttribute("startingIndex", 1)
+			groupHeader:SetAttribute("unitsPerColumn", nil)
+		end
 		SetMainHeaderAttributes(groupHeader)
 	end
 
 	XPerl_Raid_HideShowRaid()
 end
 
+
+
 -- XPerl_Raid_Set_Bits
 function XPerl_Raid_Set_Bits(self)
 	if (raidLoaded) then
 		XPerl_ProtectedCall(XPerl_Raid_HideShowRaid)
 	end
+
 	SkipHighlightUpdate = nil
 
 	XPerl_ScaleRaid()
@@ -2253,7 +2265,7 @@ function XPerl_Raid_Set_Bits(self)
 		Setup1RaidFrame(frame)
 	end
 
-	local manaEvents = {"UNIT_DISPLAYPOWER", "UNIT_RAGE", "UNIT_MAXRAGE", "UNIT_ENERGY", "UNIT_MAXENERGY", "UNIT_MANA", "UNIT_MAXMANA", "UNIT_RUNIC_POWER", "UNIT_MAXRUNIC_POWER"}
+	local manaEvents = {"UNIT_DISPLAYPOWER", "UNIT_POWER", "UNIT_MAXPOWER"}
 	for i,event in pairs(manaEvents) do
 		if (rconf.mana) then
 			self:RegisterEvent(event)
@@ -2263,7 +2275,13 @@ function XPerl_Raid_Set_Bits(self)
 	end
 	SkipHighlightUpdate = nil
 
-	if (GetNumRaidMembers() > 0) then
+	if (conf.highlight.enable and conf.highlight.HEAL) then
+		self:RegisterEvent("UNIT_HEAL_PREDICTION")
+	else
+		self:UnregisterEvent("UNIT_HEAL_PREDICTION")
+	end
+
+	if (IsInRaid()) then
 		XPerl_Raid_Frame:Show()
 	end
 end

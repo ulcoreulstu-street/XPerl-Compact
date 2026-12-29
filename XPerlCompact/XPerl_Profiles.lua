@@ -13,7 +13,7 @@ local SCALE_KEYS = {
 }
 
 local POSITION_FRAMES = {
-	"XPerlCompact_Player", "XPerl_Player_Pet", "XPerlCompact_Target", "XPerlCompact_TargetTarget",
+	"XPerl_Player", "XPerl_Player_Pet", "XPerl_Target", "XPerl_TargetTarget",
 	"XPerl_TargetTargetTarget", "XPerl_Focus", "XPerl_FocusTarget",
 	"XPerl_Party_Anchor",
 	"XPerl_Raid_Title1", "XPerl_Raid_Title2", "XPerl_Raid_Title3", "XPerl_Raid_Title4",
@@ -59,7 +59,7 @@ local function GetRealmPlayer()
 end
 
 local function IsValidSnapshot(snap)
-	return type(snap) == "table" and type(snap.positions) == "table"
+	return type(snap) == "table" and type(snap.positions) == "table" and type(snap.config) == "table" and snap.interface == 50400
 end
 
 local function SanitizeProfileList(list)
@@ -202,7 +202,7 @@ function XPerl_Profiles_FlushPositions()
 	local saved = {}
 	for i = 1, #POSITION_FRAMES do
 		local frame = _G[POSITION_FRAMES[i]]
-		if (frame) then
+		if (frame and frame:GetTop() and frame:GetLeft()) then
 			XPerl_SavePosition(frame)
 			saved[POSITION_FRAMES[i]] = true
 		end
@@ -214,7 +214,7 @@ function XPerl_Profiles_FlushPositions()
 			for frameName in pairs(table) do
 				if (not saved[frameName]) then
 					local frame = _G[frameName]
-					if (frame) then
+					if (frame and frame:GetTop() and frame:GetLeft()) then
 						XPerl_SavePosition(frame)
 					end
 				end
@@ -223,308 +223,63 @@ function XPerl_Profiles_FlushPositions()
 	end
 end
 
-local function CopyRaidGroup(group)
-	local copy = {}
-	for i = 1, 10 do
-		if (group) then
-			copy[i] = group[i]
-		end
-	end
-	return copy
-end
-
-local function CopyRaidClass(class)
-	local copy = {}
-	if (not class) then
-		return copy
-	end
-	for i = 1, 10 do
-		if (class[i]) then
-			copy[i] = {
-				enable = class[i].enable,
-				name = class[i].name,
-			}
-		end
-	end
-	return copy
-end
-
+-- Reborn snapshots contain every setting (including disabled/nil flags), not
+-- just scale and raid positions. 3.3.5 snapshots are not silently imported.
 function XPerl_Profiles_Capture()
-	if (not XPerlDB) then
-		return
-	end
-
-	XPerl_Profiles_FlushPositions()
-
-	local snapshot = {
-		positions = CopyTable(XPerl_GetSavePositionTable(true) or {}),
-		scales = {},
-		raid = {},
-		party = {},
-	}
-
-	for i = 1, #SCALE_KEYS do
-		local key = SCALE_KEYS[i]
-		if (XPerlDB[key]) then
-			snapshot.scales[key] = XPerlDB[key].scale or 1
-		end
-	end
-
-	if (XPerlDB.raid) then
-		snapshot.raid.scale = XPerlDB.raid.scale
-		snapshot.raid.spacing = XPerlDB.raid.spacing
-		snapshot.raid.anchor = XPerlDB.raid.anchor
-		snapshot.raid.sortByClass = XPerlDB.raid.sortByClass or XPerlDB.sortByClass
-		snapshot.raid.sortAlpha = XPerlDB.raid.sortAlpha
-		snapshot.raid.group = CopyRaidGroup(XPerlDB.raid.group)
-		snapshot.raid.class = CopyRaidClass(XPerlDB.raid.class)
-	end
-
-	if (XPerlDB.party) then
-		snapshot.party.scale = XPerlDB.party.scale
-		snapshot.party.smallRaid = XPerlDB.party.smallRaid
-	end
-
-	if (XPerl_Absorb_EnsureConfig) then
-		XPerl_Absorb_EnsureConfig(XPerlDB)
-	end
-	if (XPerlDB.absorb) then
-		snapshot.absorb = CopyTable(XPerlDB.absorb)
-	end
-
-	snapshot.healPrediction = XPerlDB.healPrediction
-
-	if (XPerl_HiddenDebuffs_EnsureConfig) then
-		XPerl_HiddenDebuffs_EnsureConfig(XPerlDB)
-	end
-	if (XPerlDB.hiddenDebuffs) then
-		snapshot.hiddenDebuffs = CopyTable(XPerlDB.hiddenDebuffs)
-	end
-
-	return snapshot
+    if not XPerlDB or InCombatLockdown() then return end
+    XPerl_Profiles_FlushPositions()
+    return {
+        interface = 50400,
+        config = CopyTable(XPerlDB),
+        positions = CopyTable(XPerl_GetSavePositionTable(true) or {}),
+    }
 end
 
-local function ApplyRaidGroup(target, source)
-	if (not target) then
-		return
-	end
-	if (not target.group) then
-		target.group = {}
-	end
-	source = source or {}
-	for i = 1, 10 do
-		target.group[i] = source[i]
-	end
-end
-
-local function ApplyRaidClass(target, source)
-	if (not target or not source) then
-		return
-	end
-	if (not target.class) then
-		target.class = {}
-	end
-	for i = 1, 10 do
-		if (source[i]) then
-			if (not target.class[i]) then
-				target.class[i] = {}
-			end
-			target.class[i].enable = source[i].enable
-			if (source[i].name) then
-				target.class[i].name = source[i].name
-			end
-		end
-	end
-end
-
-local function ApplyRaidSettings(raidSnap)
-	if (not raidSnap or not XPerlDB.raid) then
-		return
-	end
-
-	local raid = XPerlDB.raid
-	if (raidSnap.scale) then
-		raid.scale = raidSnap.scale
-	end
-	if (raidSnap.spacing ~= nil) then
-		raid.spacing = raidSnap.spacing
-	end
-	if (raidSnap.anchor) then
-		raid.anchor = raidSnap.anchor
-	end
-	if (raidSnap.sortByClass ~= nil) then
-		raid.sortByClass = raidSnap.sortByClass
-		XPerlDB.sortByClass = raidSnap.sortByClass
-	end
-	if (raidSnap.sortAlpha ~= nil) then
-		raid.sortAlpha = raidSnap.sortAlpha
-	end
-	ApplyRaidGroup(raid, raidSnap.group)
-	ApplyRaidClass(raid, raidSnap.class)
-end
-
-local function RestoreProfilePositions(snapshot, realm, player)
-	if (not snapshot.positions) then
-		return
-	end
-	if (not XPerlConfigNew.savedPositions) then
-		XPerlConfigNew.savedPositions = {}
-	end
-	if (not XPerlConfigNew.savedPositions[realm]) then
-		XPerlConfigNew.savedPositions[realm] = {}
-	end
-	XPerlConfigNew.savedPositions[realm][player] = CopyTable(snapshot.positions)
-	if (XPerl_RestoreAllPositions) then
-		XPerl_RestoreAllPositions()
-	end
-end
-
-local function RefreshProfileFrames(snapshot)
-	if (InCombatLockdown()) then
-		XPerl_QueueOutOfCombat(RefreshProfileFrames, snapshot)
-		return
-	end
-
-	if (XPerl_Raid_ChangeAttributes) then
-		XPerl_Raid_ChangeAttributes()
-	end
-	if (XPerl_OptionActions) then
-		XPerl_OptionActions()
-	end
-	if (snapshot.positions and XPerl_RestoreAllPositions) then
-		XPerl_RestoreAllPositions()
-	end
-end
-
-local function SchedulePositionFixup()
-	if (not XPerl_RestoreAllPositions) then
-		return
-	end
-
-	local fixup = CreateFrame("Frame")
-	fixup.elapsed = 0
-	fixup:SetScript("OnUpdate", function(self, elapsed)
-		self.elapsed = self.elapsed + elapsed
-		if (self.elapsed < 0.1) then
-			return
-		end
-		self:SetScript("OnUpdate", nil)
-		if (InCombatLockdown()) then
-			return
-		end
-		XPerl_RestoreAllPositions()
-		if (XPerl_Raid_HideShowRaid) then
-			XPerl_Raid_HideShowRaid()
-		end
-		if (XPerl_ScaleRaid) then
-			XPerl_ScaleRaid()
-		end
-	end)
-end
-
-local function DoApplyProfile(snapshot)
-	if (not snapshot or not XPerlDB) then
-		return
-	end
-
-	local realm, player = GetRealmPlayer()
-
-	if (snapshot.scales) then
-		for key, scale in pairs(snapshot.scales) do
-			if (XPerlDB[key]) then
-				XPerlDB[key].scale = scale
-			end
-		end
-	end
-
-	ApplyRaidSettings(snapshot.raid)
-
-	if (snapshot.party and XPerlDB.party) then
-		if (snapshot.party.scale) then
-			XPerlDB.party.scale = snapshot.party.scale
-		end
-		if (snapshot.party.smallRaid ~= nil) then
-			XPerlDB.party.smallRaid = snapshot.party.smallRaid
-		end
-	end
-
-	if (snapshot.absorb) then
-		XPerlDB.absorb = CopyTable(snapshot.absorb)
-		if (XPerl_Absorb_EnsureConfig) then
-			XPerl_Absorb_EnsureConfig(XPerlDB)
-		end
-		if (XPerl_Absorb_RefreshAll) then
-			XPerl_Absorb_RefreshAll()
-		end
-	end
-
-	if (snapshot.healPrediction ~= nil) then
-		XPerlDB.healPrediction = snapshot.healPrediction
-	elseif (XPerlDB.healPrediction == nil) then
-		XPerlDB.healPrediction = 1
-	end
-	if (XPerl_HealPrediction_RefreshAll) then
-		XPerl_HealPrediction_RefreshAll()
-	end
-
-	if (snapshot.hiddenDebuffs) then
-		XPerlDB.hiddenDebuffs = CopyTable(snapshot.hiddenDebuffs)
-		if (XPerl_HiddenDebuffs_EnsureConfig) then
-			XPerl_HiddenDebuffs_EnsureConfig(XPerlDB)
-		end
-		if (XPerl_HiddenDebuffs_RefreshAll) then
-			XPerl_HiddenDebuffs_RefreshAll()
-		end
-		if (XPerl_Options_HiddenDebuffs_FillList) then
-			XPerl_Options_HiddenDebuffs_FillList()
-		end
-	end
-
-	if (XPerl_GiveConfig) then
-		XPerl_GiveConfig()
-	end
-
-	if (XPerl_ScaleRaid) then
-		XPerl_ScaleRaid()
-	end
-
-	RestoreProfilePositions(snapshot, realm, player)
-	RefreshProfileFrames(snapshot)
-
-	if (snapshot.positions) then
-		SchedulePositionFixup()
-	end
+local function DoApplyProfile(name)
+    local store = XPerl_Profiles_GetStore()
+    local snapshot = store and store.list[name]
+    if not IsValidSnapshot(snapshot) or not XPerlDB then return false end
+    if InCombatLockdown() then
+        XPerl_OutOfCombatQueue[DoApplyProfile] = name
+        return false
+    end
+    local realm, player = GetRealmPlayer()
+    local config = CopyTable(snapshot.config)
+    -- Replace, rather than merge: nil flags must also propagate.
+    if XPerlConfigSavePerCharacter then
+        XPerlConfigNew[realm] = XPerlConfigNew[realm] or {}
+        XPerlConfigNew[realm][player] = config
+    else
+        XPerlConfigNew.global = config
+    end
+    XPerlConfigNew.savedPositions = XPerlConfigNew.savedPositions or {}
+    XPerlConfigNew.savedPositions[realm] = XPerlConfigNew.savedPositions[realm] or {}
+    XPerlConfigNew.savedPositions[realm][player] = CopyTable(snapshot.positions)
+    XPerl_GiveConfig()
+    if XPerl_HiddenDebuffs_EnsureConfig then XPerl_HiddenDebuffs_EnsureConfig(XPerlDB) end
+    XPerl_OptionActions()
+    if XPerl_Raid_ChangeAttributes then XPerl_Raid_ChangeAttributes() end
+    if XPerl_RestoreAllPositions then XPerl_RestoreAllPositions() end
+    if XPerl_Options_RefreshScalingSliders then XPerl_Options_RefreshScalingSliders() end
+    if XPerl_Options and XPerl_Options:IsShown() then
+        XPerl_Options:Hide()
+        XPerl_Options:Show()
+    end
+    if XPerl_HiddenDebuffs_RefreshAll then XPerl_HiddenDebuffs_RefreshAll() end
+    XPerl_Profiles_SetActive(name)
+    if XPerl_Notice then
+        XPerl_Notice(format(ProfileMsg("XPERL_CONF_PROFILES_APPLIED", "Profile applied: %s"), name))
+    end
+    return true
 end
 
 function XPerl_Profiles_Apply(name)
-	local store = XPerl_Profiles_GetStore()
-	if (not store or not name or name == "") then
-		return
-	end
-
-	local snapshot = store.list[name]
-	if (not snapshot) then
-		if (XPerl_Notice) then
-			XPerl_Notice(format(ProfileMsg("XPERL_CONF_PROFILES_NOT_FOUND", "Profile not found: %s"), name))
-		end
-		return
-	end
-
-	if (InCombatLockdown()) then
-		XPerl_QueueOutOfCombat(DoApplyProfile, snapshot)
-	else
-		DoApplyProfile(snapshot)
-	end
-
-	XPerl_Profiles_SetActive(name)
-	if (XPerl_Notice) then
-		XPerl_Notice(format(ProfileMsg("XPERL_CONF_PROFILES_APPLIED", "Profile applied: %s"), name))
-	end
+    return DoApplyProfile(name)
 end
 
 function XPerl_Profiles_Save(name)
 	name = (name or ""):match("^%s*(.-)%s*$")
-	if (not name or name == "" or name == "Line") then
+	if (not name or name == "" or name == "Line" or name:match("^.+%(.+%)$")) then
 		return
 	end
 
@@ -544,6 +299,7 @@ function XPerl_Profiles_Save(name)
 	if (XPerl_Notice) then
 		XPerl_Notice(format(ProfileMsg("XPERL_CONF_PROFILES_SAVED", "Profile saved: %s"), name))
 	end
+	return true
 end
 
 function XPerl_Profiles_Delete(name)
@@ -557,9 +313,11 @@ function XPerl_Profiles_Delete(name)
 	end
 
 	store.list[name] = nil
-	if (XPerl_Profiles_GetActive() == name) then
-		XPerl_Profiles_SetActive(nil)
-	end
+	for _, realm in pairs(store.chars) do
+        for _, meta in pairs(realm) do
+            if meta.active == name then meta.active = nil end
+        end
+    end
 	return true
 end
 
@@ -887,6 +645,6 @@ profileBootstrap:SetScript("OnEvent", function(self, event)
 	local store = XPerl_Profiles_GetStore()
 	local active = XPerl_Profiles_GetActive()
 	if (store and XPerl_Profiles_GetAutoApply() and active and store.list and store.list[active]) then
-		DoApplyProfile(store.list[active])
+		DoApplyProfile(active)
 	end
 end)

@@ -2,7 +2,12 @@
 -- Author: Zek <Boodhoof-EU>
 -- License: GNU GPL v3, 29 June 2007 (see LICENSE.txt)
 
-XPerl_SetModuleRevision("$Revision: 386 $")
+XPerl_SetModuleRevision("$Revision: 859 $")
+
+local localGroups = LOCALIZED_CLASS_NAMES_MALE
+local WoWclassCount = 0
+for k,v in pairs(localGroups) do WoWclassCount = WoWclassCount + 1 end
+
 
 function XPerl_OptionsFrame_DisableSlider(slider)
 	local name = slider:GetName();
@@ -115,9 +120,9 @@ end
 -- XPerl_GetCheck
 function XPerl_GetCheck(f)
 	if (f:GetChecked()) then
-	        return 1
+		return 1
 	else
-	        return 0
+		return 0
 	end
 end
 
@@ -217,7 +222,7 @@ function XPerl_Options_IncrementSibling(self,sibling)
 	local siblingFrame = _G[siblingName]
 
 	if (siblingFrame and (siblingFrame.GetFrameType or siblingFrame.GetObjectType)(siblingFrame) == "EditBox") then
-        	local n = tonumber(siblingFrame:GetText())
+		local n = tonumber(siblingFrame:GetText())
 		n = n + 1
 		siblingFrame:SetText(n)
 		return n
@@ -230,7 +235,7 @@ function XPerl_Options_DecrementSibling(self,sibling)
 	local siblingFrame = _G[siblingName]
 
 	if (siblingFrame and (siblingFrame.GetFrameType or siblingFrame.GetObjectType)(siblingFrame) == "EditBox") then
-        	local n = tonumber(siblingFrame:GetText())
+		local n = tonumber(siblingFrame:GetText())
 		n = n - 1
 		siblingFrame:SetText(n)
 		return n
@@ -240,7 +245,7 @@ end
 -- XPerl_Options_CheckRadio
 function XPerl_Options_CheckRadio(self,buttons)
 	local prefix = self:GetParent():GetName().."_"
-	
+
 	for i,name in pairs(buttons) do
 		if (prefix..name == self:GetName()) then
 			_G[prefix..name]:SetChecked(true)
@@ -259,7 +264,7 @@ end
 -- XPerl_Raid_OptionActions
 function XPerl_Raid_OptionActions()
 	if (XPerl_Raid_Position) then
-        	XPerl_Raid_Position()
+		XPerl_Raid_Position()
 		XPerl_Raid_Set_Bits(XPerl_Raid_Frame)
 		XPerl_Raid_UpdateDisplayAll()
 		if (XPerl_RaidPets_OptionActions) then
@@ -270,33 +275,33 @@ end
 
 -- XPerl_Options_OnUpdate
 function XPerl_Options_OnUpdate(self,arg1)
-	
+
 	if (self.Fading) then
-	        local alpha = self:GetAlpha()
-	        if (self.Fading == "in") then
-	                alpha = alpha + (arg1 * 2)		-- elapsed * 2 == fade in/out in 1/2 second
-	                if (alpha > 1) then
-	                        alpha = 1
-	                end
-	        elseif (self.Fading == "out") then
-	                alpha = alpha - (arg1 * 2)
-	                if (alpha < 0) then
-	                        alpha = 0
-	                end
-	        end
-	        self:SetAlpha(alpha)
-	        if (alpha == 0) then
+		local alpha = self:GetAlpha()
+		if (self.Fading == "in") then
+			alpha = alpha + (arg1 * 2)		-- elapsed * 2 == fade in/out in 1/2 second
+			if (alpha > 1) then
+				alpha = 1
+			end
+		elseif (self.Fading == "out") then
+			alpha = alpha - (arg1 * 2)
+			if (alpha < 0) then
+				alpha = 0
+			end
+		end
+		self:SetAlpha(alpha)
+		if (alpha == 0) then
+			self.Fading = nil
+			self:Hide()
+		elseif (alpha == 1) then
 	                self.Fading = nil
-	                self:Hide()
-	        elseif (alpha == 1) then
-	                self.Fading = nil
-	        end
+		end
 	else
 		local f = GetMouseFocus()
 		if (f) then
 			local n = f:GetName()
 			if (n) then
-				if (strfind(n, "XPerlCompact_Player") or strfind(n, "XPerlCompact_Target") or strfind(n, "XPerl_Focus")) then
+				if (strfind(n, "XPerl_Player") or strfind(n, "XPerl_Target") or strfind(n, "XPerl_Focus")) then
 					XPerl_OptionsFrame_SelectFrame("player")
 				elseif (strfind(strlower(n), "xperl_party")) then
 					XPerl_OptionsFrame_SelectFrame("party")
@@ -310,43 +315,45 @@ end
 
 -- XPerl_Options_MaxScaleSet
 local Sliders = {}
+function XPerl_Options_RefreshScalingSliders()
+    if not XPerlDB then return end
+    for _, slider in pairs(Sliders) do
+        local min = slider.min or 50
+        local max = slider.max or floor((XPerlDB.maximumScale or 1.5) * 100 + 0.5)
+        local value = XPerl_Options_GetIndex(slider)
+        slider.xperlSyncScale = true
+        slider:SetMinMaxValues(min, max)
+        _G[slider:GetName().."Low"]:SetFormattedText("%d"..PERCENT_SYMBOL, min)
+        _G[slider:GetName().."High"]:SetFormattedText("%d"..PERCENT_SYMBOL, max)
+        if type(value) == "number" then
+            slider:SetValue(floor(value * 100 + 0.5))
+            _G[slider:GetName().."Current"]:SetText(floor(value * 100 + 0.5).."%")
+        end
+        slider.xperlSyncScale = nil
+    end
+end
 function XPerl_Options_MaxScaleSet()
-
-	for i,slider in pairs(Sliders) do
-        	local old = slider:GetValue()
-		local min = slider.min or 50
-		local max = slider.max or floor(XPerlDB.maximumScale * 100 + 0.5)
-
-        	slider:SetMinMaxValues(min, max)
-
-        	_G[slider:GetName().."Low"]:SetFormattedText("%d"..PERCENT_SYMBOL, min)
-        	_G[slider:GetName().."High"]:SetFormattedText("%d"..PERCENT_SYMBOL, max)
-
-		if (old > max) then
-			slider:SetValue(max)
-		elseif (old < min) then
-			slider:SetValue(min)
-		end
-	end
+    XPerl_Options_RefreshScalingSliders()
 end
 
 -- XPerl_SliderSetup(self)
 function XPerl_SliderSetup(self, percent)
 	self.xperlSliderEnabled = true
+
 	self.IsEnabled = function(self)
-	        return self.xperlSliderEnabled
+		return self.xperlSliderEnabled
 	end
 	self.DisableSlider = function(self)
-	        self.xperlSliderEnabled = false
-	        XPerl_OptionsFrame_DisableSlider(self)
-	        _G[self:GetName().."Current"]:SetVertexColor(GRAY_FONT_COLOR.r, GRAY_FONT_COLOR.g, GRAY_FONT_COLOR.b)
+		self.xperlSliderEnabled = false
+		XPerl_OptionsFrame_DisableSlider(self)
+		_G[self:GetName().."Current"]:SetVertexColor(GRAY_FONT_COLOR.r, GRAY_FONT_COLOR.g, GRAY_FONT_COLOR.b)
 		self:EnableMouse(false)
 		self:EnableMouseWheel(false)
 	end
 	self.EnableSlider = function(self)
-	        self.xperlSliderEnabled = true
-	        XPerl_OptionsFrame_EnableSlider(self)
-	        _G[self:GetName().."Current"]:SetVertexColor(0.4, 0.4, 0.80)
+		self.xperlSliderEnabled = true
+		XPerl_OptionsFrame_EnableSlider(self)
+		_G[self:GetName().."Current"]:SetVertexColor(0.4, 0.4, 0.80)
 		self:EnableMouse(true)
 		self:EnableMouseWheel(true)
 	end
@@ -421,8 +428,9 @@ end
 function XPerl_Options_SetIndex(self, new)
 	if (type(self.configBase) == "string") then
 		local val = GetTable(self)
-		val[self.configIndex] = new
-
+		if val then
+			val[self.configIndex] = new
+		end
 	elseif (type(self.configBase) == "table") then
 		if (self.configIndex == nil) then
 			error("No index for configBase in "..self:GetName())
@@ -435,12 +443,16 @@ end
 local function scalingOnShow(self)
 	local i = XPerl_Options_GetIndex(self)
 	if (i) then
+		self.xperlSyncScale = true
 		self:SetValue(floor(100 * i + 0.5))
+		_G[self:GetName().."Current"]:SetText(floor(100 * i + 0.5).."%")
+		self.xperlSyncScale = nil
 	end
 end
 
 -- scalingOnValueChanged
 local function scalingOnValueChanged(self, value)
+	if self.xperlSyncScale then return end
 	local i = XPerl_Options_GetIndex(self)
 
 	if (i) then
@@ -472,11 +484,11 @@ function XPerl_Options_RegisterScalingSlider(self, min, max)
 		max = floor(((XPerlDB and XPerlDB.maximumScale) or 1.5) * 100 + 0.5)
 	end
 
-        _G[self:GetName().."Low"]:SetFormattedText("%d"..PERCENT_SYMBOL, min)
-        _G[self:GetName().."High"]:SetFormattedText("%d"..PERCENT_SYMBOL, max)
+	_G[self:GetName().."Low"]:SetFormattedText("%d"..PERCENT_SYMBOL, min)
+	_G[self:GetName().."High"]:SetFormattedText("%d"..PERCENT_SYMBOL, max)
 
-        self:SetMinMaxValues(min, max)
-        self:SetValueStep(1)
+	self:SetMinMaxValues(min, max)
+	self:SetValueStep(1)
 
 	if (self.configBase) then
 		self:SetScript("OnShow", scalingOnShow)
@@ -518,7 +530,7 @@ local function GetPlayerList()
 	if (XPerlConfigNew) then
 		local me = GetRealmName().." / "..UnitName("player")
 		for realmName, realmConfig in pairs(XPerlConfigNew) do
-			if (type(realmConfig) == "table" and realmName ~= "global" and realmName ~= "savedPositions") then
+			if (type(realmConfig) == "table" and realmName ~= "global" and realmName ~= "savedPositions" and realmName ~= "profiles") then
 				for playerName, settings in pairs(realmConfig) do
 					local entry = realmName.." / "..playerName
 
@@ -612,13 +624,11 @@ local function CopySelectedSettings()
 	XPerlDB = XPerl_CopyTable(CopyFrom.config)
 
 	if (XPerlConfigSavePerCharacter) then
-		local realm = GetRealmName()
-
-		if (not XPerlConfigNew[realm]) then
-			XPerlConfigNew[realm] = {}
+		if (not XPerlConfigNew[GetRealmName()]) then
+			XPerlConfigNew[GetRealmName()] = {}
 		end
 
-		XPerlConfigNew[realm][UnitName("player")] = XPerlDB
+		XPerlConfigNew[GetRealmName()][UnitName("player")] = XPerlDB
 	else
 		XPerlConfigNew.global = XPerlDB
 	end
@@ -908,18 +918,20 @@ end
 
 -- DefaultRaidClasses
 local function DefaultRaidClasses()
-	return {
-		{enable = true, name = "WARRIOR"},
-		{enable = true, name = "DEATHKNIGHT"},
-		{enable = true, name = "ROGUE"},
-		{enable = true, name = "HUNTER"},
-		{enable = true, name = "MAGE"},
-		{enable = true, name = "WARLOCK"},
-		{enable = true, name = "PRIEST"},
-		{enable = true, name = "DRUID"},
-		{enable = true, name = "SHAMAN"},
-		{enable = true, name = "PALADIN"},
-	}
+	
+		return {
+			{enable = true, name = "WARRIOR"},
+			{enable = true, name = "DEATHKNIGHT"},
+			{enable = true, name = "ROGUE"},
+			{enable = true, name = "HUNTER"},
+			{enable = true, name = "MAGE"},
+			{enable = true, name = "WARLOCK"},
+			{enable = true, name = "PRIEST"},
+			{enable = true, name = "DRUID"},
+			{enable = true, name = "SHAMAN"},
+			{enable = true, name = "PALADIN"},
+			{enable = true, name = "MONK"},
+		}
 end
 
 -- ValidateClassNames
@@ -927,8 +939,7 @@ local function ValidateClassNames(part)
 	-- This should never happen, but I'm sure someone will find a way to break it
 
 	local list = {WARRIOR = false, MAGE = false, ROGUE = false, DRUID = false,
-			HUNTER = false, SHAMAN = false, PRIEST = false,	WARLOCK = false, PALADIN = false, DEATHKNIGHT = false}
-
+				HUNTER = false, SHAMAN = false, PRIEST = false,	WARLOCK = false, PALADIN = false, DEATHKNIGHT = false, MONK = false}
 	local valid
 	if (part.class) then
 		local classCount = 0
@@ -937,12 +948,12 @@ local function ValidateClassNames(part)
 				classCount = classCount + 1
 			end
 		end
-		if (classCount == 10) then
+		if (classCount == WoWclassCount) then
 			valid = true
 		end
 
 		if (valid) then
-			for i = 1,10 do
+			for i = 1,WoWclassCount do
 				if (part.class[i]) then
 					list[part.class[i].name] = true
 				end
@@ -968,7 +979,7 @@ local function SetClassNames(self)
 	ValidateClassNames(XPerlDB.raid)
 
 	local prefix = self:GetParent():GetParent():GetName().."_"
-	for i = 1,10 do
+	for i = 1,WoWclassCount do
 		local f = _G[prefix.."ClassSel"..i.."_EnableText"]
 		if (f) then
 			local class = XPerlDB.raid.class[i].name
@@ -1010,7 +1021,7 @@ function XPerl_Options_RaidSelectAll(self, enable)
 	local val
 	local prefix = self:GetParent():GetName().."_"
 
-	for i = 1,10 do
+	for i = 1,WoWclassCount do
 		local f = _G[prefix.."Grp"..i]
 		if (f) then
 			f:SetChecked(enable)
@@ -1035,7 +1046,7 @@ function XPerl_Options_SetupStatsFrames()
 		XPerl_StatsFrameSetup(XPerl_Player, {XPerl_Player.statsFrame.druidBar, XPerl_Player.statsFrame.xpBar, XPerl_Player.statsFrame.repBar})
 	end
 	if (XPerl_Player_Pet) then
-		XPerl_StatsFrameSetup(XPerl_Player_Pet, {XPerl_Player_Pet.statsFrame.xpBar}, 2)
+		XPerl_StatsFrameSetup(XPerl_Player_Pet, nil, 2)
 	end
 	XPerl_StatsFrameSetup(XPerl_Target)
 	XPerl_StatsFrameSetup(XPerl_Focus)
@@ -1207,6 +1218,7 @@ function XPerl_Player_AlignTop()
 			local newTop = top / other:GetEffectiveScale()
 			other:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", otherLeft, newTop)
 			other:SetUserPlaced(true)
+			XPerl_SavePosition(other)
 		end
 	end
 
@@ -1235,15 +1247,15 @@ local function InterestingFrames()
 	local ret = {}
 
 	if (interest == "all") then
-		for i = 1,10 do
+		for i = 1,WoWclassCount do
 			tinsert(ret, _G["XPerl_Raid_Title"..i])
 		end
 	elseif (interest == "odd") then
-		for i = 1,10,2 do
+		for i = 1,WoWclassCount,2 do
 			tinsert(ret, _G["XPerl_Raid_Title"..i])
 		end
 	elseif (interest == "even") then
-		for i = 2,10,2 do
+		for i = 2,WoWclassCount,2 do
 			tinsert(ret, _G["XPerl_Raid_Title"..i])
 		end
 	elseif (interest == "first4") then
@@ -1251,7 +1263,7 @@ local function InterestingFrames()
 			tinsert(ret, _G["XPerl_Raid_Title"..i])
 		end
 	elseif (interest == "last4") then
-		for i = 5,9 do
+		for i = 5,WoWclassCount do
 			tinsert(ret, _G["XPerl_Raid_Title"..i])
 		end
 	end
@@ -1358,14 +1370,20 @@ function XPerl_Options_LayoutGetList(self)
 			end
 		end
 
-		sort(list)
 	end
-
+	local seen = {}
+	for _, name in ipairs(list) do seen[name] = true end
+	for _, name in ipairs(XPerl_Profiles_GetNameList()) do
+		if not seen[name] then tinsert(list, name) end
+	end
+	sort(list)
 	return list
 end
 
 -- XPerl_Options_GetLayout
 function XPerl_Options_GetLayout(self, name)
+	local store = XPerl_Profiles_GetStore()
+	if store and store.list[name] then return store.list[name].positions end
 	if (XPerlConfigNew.savedPositions) then
 		for realmName,realmList in pairs(XPerlConfigNew.savedPositions) do
 			for playerName,frames in pairs(realmList) do
@@ -1387,53 +1405,32 @@ end
 
 -- XPerl_Options_SaveFrameLayout
 function XPerl_Options_SaveFrameLayout(name)
-	if (not XPerlConfigNew.savedPositions) then
-		XPerlConfigNew.savedPositions = {}
-	end
-	if (not XPerlConfigNew.savedPositions.saved) then
-		XPerlConfigNew.savedPositions.saved = {}
-	end
-	XPerlConfigNew.savedPositions.saved[name] = XPerl_CopyTable(XPerl_GetSavePositionTable())
+    XPerl_Profiles_Save(name)
 end
 
 -- XPerl_Options_LoadFrameLayout
 function XPerl_Options_LoadFrameLayout(name)
-	local layout = XPerl_Options_GetLayout(self, name)
-
-	if (layout) then
-		local name = UnitName("player")
-		local realm = GetRealmName()
-
-		if (not XPerlConfigNew.savedPositions) then
-			if (not create) then
-				return
-			end
-			XPerlConfigNew.savedPositions = {}
-		end
-		local c = XPerlConfigNew.savedPositions
-		if (not c[realm]) then
-			if (not create) then
-				return
-			end
-			c[realm] = {}
-		end
-		if (not c[realm][name]) then
-			if (not create) then
-				return
-			end
-			c[realm][name] = {}
-		end
-
-		c[realm][name] = XPerl_CopyTable(layout)
-
-		--XPerlConfigNew.savedPositions.current = XPerl_CopyTable(layout)
-
-		XPerl_RestoreAllPositions()
-	end
+    if InCombatLockdown() then return end
+    local store = XPerl_Profiles_GetStore()
+    if store and store.list[name] then
+        return XPerl_Profiles_Apply(name)
+    end
+    local layout = XPerl_Options_GetLayout(nil, name)
+    if layout then
+        local realm, player = GetRealmName(), UnitName("player")
+        XPerlConfigNew.savedPositions = XPerlConfigNew.savedPositions or {}
+        XPerlConfigNew.savedPositions[realm] = XPerlConfigNew.savedPositions[realm] or {}
+        XPerlConfigNew.savedPositions[realm][player] = XPerl_CopyTable(layout)
+        XPerl_RestoreAllPositions()
+    end
 end
 
 -- XPerl_Options_DeleteFrameLayout
 function XPerl_Options_DeleteFrameLayout(name)
+	if XPerl_Profiles_Delete(name) then
+		if XPerlConfigNew.savedPositions and XPerlConfigNew.savedPositions.saved then XPerlConfigNew.savedPositions.saved[name] = nil end
+		return true
+	end
 	local me = format("%s(%s)", GetRealmName(), UnitName("player"))
 
 	if (XPerlConfigNew.savedPositions) then
@@ -1512,7 +1509,7 @@ function XPerl_Options_LayoutFill(self, setName)
 	end
 
 	local offset = self.scrollBar.bar:GetValue()
-	
+
 	--frame, numItems, numToDisplay, valueStep, button, smallWidth, bigWidth, highlightFrame, smallHighlightWidth, bigHighlightWidth, alwaysShowScrollBar )
 
 	if (FauxScrollFrame_Update(self.scrollBar, #list, 16, 1)) then
@@ -1543,8 +1540,6 @@ function XPerl_Options_ImportOldConfig(old)
 	end
 
 	local new = {
-		showTutorials		= old.ShowTutorials,
-		tutorialFlags		= old.TutorialFlags,
 		bar = {
 			texture		= old.BarTexture,
 			background	= Convert(old.BackgroundTextures),
@@ -1618,6 +1613,7 @@ function XPerl_Options_ImportOldConfig(old)
 		highlight = {
 			enable			= Convert(old.RaidHighlights),
 			HOT			= Convert(old.RaidHighlightHoTs),
+			SHIELD			= Convert(old.RaidHighlightShields),
 			AGGRO			= Convert(old.RaidHighlightAggro),
 			MISSING			= Convert(old.RaidHighlightMissing),
 			all			= Convert(old.RaidHighlightMissingAll),
@@ -1642,7 +1638,6 @@ function XPerl_Options_ImportOldConfig(old)
 			scale			= old.Scale_PlayerFrame		or 0.8,
 			partyNumber		= Convert(old.ShowPartyNumber),
 			withName		= Convert(old.ShowPartyNumberWithName),
-			energyTicker	= Convert(old.EnergyTicker),
 			showRunes		= 1,
 			dockRunes		= 1,
 
@@ -1685,14 +1680,8 @@ function XPerl_Options_ImportOldConfig(old)
 			portrait		= Convert(old.ShowPlayerPetPortrait),
 			portrait3D		= Convert(old.ShowPlayerPetPortrait3D),
 			hitIndicator		= Convert(old.PetCombatHitIndicator),
-			happiness = {
-				enabled		= Convert(old.PetHappiness),
-				onlyWhenSad	= Convert(old.PetHappinessSad),
-				flashWhenSad	= Convert(old.PetFlashWhenSad),
-			},
 			level			= Convert(old.ShowPetLevel),
 			scale			= old.Scale_PetFrame		or 0.8,
-			xpBar			= Convert(old.ShowPetXP),
 			name			= Convert(old.ShowPlayerPetName),
 			buffs = {
 				enable		= 1,
@@ -1979,6 +1968,7 @@ function XPerl_Options_ImportOldConfig(old)
 		raid = {
 			enable			= Convert(old.ShowRaid),
 			sortByClass		= Convert(old.SortRaidByClass),
+			sortByRole		= Convert(old.sortByRole),
 			sortAlpha		= Convert(old.SortRaidAlpha),
 			group = {
 				Convert(old.ShowGroup1),
@@ -2002,6 +1992,7 @@ function XPerl_Options_ImportOldConfig(old)
 				{enable = Convert(old.RaidClass8Enable), name = old.RaidClass8 or "SHAMAN"},
 				{enable = Convert(old.RaidClass9Enable), name = old.RaidClass9 or "PALADIN"},
 				{enable = true, name = "DEATHKNIGHT"},
+				{enable = true, name = "MONK"},
 			},
 			titles			= Convert(old.ShowRaidTitles),
 			percent			= Convert(old.ShowRaidPercents),
@@ -2063,145 +2054,6 @@ function XPerl_Options_Defaults(new)
 	XPerl_MakeDefaultConfig(new)
 end
 
-if (not XPerl_Absorb_Defaults) then
-	function XPerl_Absorb_Defaults()
-		return {
-			enable		= 1,
-			party		= 1,
-			raid		= 1,
-			texture		= {"Default", "Interface\\TargetingFrame\\UI-StatusBar"},
-			color		= {r = 0.4, g = 0.7, b = 1.0},
-			separateBar	= 1,
-			overlay		= nil,
-			healAbsorb	= {
-				enable		= nil,
-				texture		= {"Default", "Interface\\TargetingFrame\\UI-StatusBar"},
-				color		= {r = 0.9, g = 0.2, b = 0.4},
-				separateBar	= nil,
-				overlay		= 1,
-			},
-		}
-	end
-end
-
-if (not XPerl_Absorb_EnsureConfig) then
-	function XPerl_Absorb_EnsureConfig(db)
-		if (not db) then
-			return XPerl_Absorb_Defaults()
-		end
-		if (not db.absorb) then
-			db.absorb = XPerl_Absorb_Defaults()
-		elseif (not db.absorb.healAbsorb) then
-			db.absorb.healAbsorb = XPerl_Absorb_Defaults().healAbsorb
-		end
-		if (db.absorb and not db.absorb.color) then
-			db.absorb.color = XPerl_Absorb_Defaults().color
-		end
-		if (db.absorb and db.absorb.healAbsorb and not db.absorb.healAbsorb.color) then
-			db.absorb.healAbsorb.color = XPerl_Absorb_Defaults().healAbsorb.color
-		end
-		return db.absorb
-	end
-end
-
-function XPerl_Options_Absorb_OnChanged()
-	if (XPerl_Absorb_RefreshAll) then
-		XPerl_Absorb_RefreshAll()
-	end
-end
-
-function XPerl_Options_HealPrediction_OnChanged()
-	if (XPerl_HealPrediction_RefreshAll) then
-		XPerl_HealPrediction_RefreshAll()
-	end
-end
-
-function XPerl_Options_Absorb_ModeClick(self)
-	local base = self.configBase
-	local idx = self.configIndex
-	if (not base or not idx) then
-		return
-	end
-	local t
-	if (base == "XPerlDB.absorb") then
-		t = XPerlDB.absorb
-	elseif (base == "XPerlDB.absorb.healAbsorb") then
-		t = XPerlDB.absorb and XPerlDB.absorb.healAbsorb
-	end
-	if (not t) then
-		return
-	end
-
-	if (idx == "separateBar") then
-		t.separateBar = 1
-		t.overlay = nil
-	else
-		t.overlay = 1
-		t.separateBar = nil
-	end
-
-	local sep, ovl
-	if (base == "XPerlDB.absorb") then
-		sep = XPerl_Options_Profiles_Absorb_ModeSeparate
-		ovl = XPerl_Options_Profiles_Absorb_ModeOverlay
-	else
-		sep = XPerl_Options_Profiles_Absorb_HealModeSeparate
-		ovl = XPerl_Options_Profiles_Absorb_HealModeOverlay
-	end
-	if (sep) then
-		sep:SetChecked(t.separateBar and true or nil)
-	end
-	if (ovl) then
-		ovl:SetChecked(t.overlay and true or nil)
-	end
-
-	XPerl_Options_Absorb_OnChanged()
-end
-
-function XPerl_Options_Absorb_OpenTexture(kind)
-	local sel = XPerl_Options_TextureSelect
-	if (not sel or not XPerlDB or not XPerlDB.absorb) then
-		return
-	end
-	XPerl_Absorb_EnsureConfig(XPerlDB)
-	sel.list = XPerl_AllBarTextures()
-	local cfg = (kind == "heal") and XPerlDB.absorb.healAbsorb or XPerlDB.absorb
-	local current = cfg and cfg.texture
-	sel.Selection = 1
-	if (current and sel.list) then
-		for k, v in pairs(sel.list) do
-			if (v[1] == current[1] and v[2] == current[2]) then
-				sel.Selection = k
-				break
-			end
-		end
-	end
-	sel.applyFunc = function(entry)
-		if (kind == "heal") then
-			XPerlDB.absorb.healAbsorb.texture = entry
-			local btn = XPerl_Options_Profiles_Absorb_HealTexture
-			if (btn) then
-				local label = _G[btn:GetName().."Name"]
-				if (label) then
-					label:SetText(entry[1])
-				end
-				btn:SetNormalTexture(entry[2])
-			end
-		else
-			XPerlDB.absorb.texture = entry
-			local btn = XPerl_Options_Profiles_Absorb_Texture
-			if (btn) then
-				local label = _G[btn:GetName().."Name"]
-				if (label) then
-					label:SetText(entry[1])
-				end
-				btn:SetNormalTexture(entry[2])
-			end
-		end
-		XPerl_Options_Absorb_OnChanged()
-	end
-	sel:Show()
-end
 
 -- XPerl_Global_ConfigDefault
 local function XPerl_Global_ConfigDefault(default)
@@ -2220,8 +2072,10 @@ local function XPerl_Global_ConfigDefault(default)
 	default.highlightSelection	= 1
 	default.combatFlash	= 1
 	default.maximumScale	= 1.5
+	default.hiddenDebuffs = XPerl_HiddenDebuffs_Defaults()
 	default.optionsColour	= {r = 0.7, g = 0.2, b = 0.2}	-- 1.8.3
 	default.showAFK		= 1				-- 2.2.4
+	default.xperlOldroleicons = 1
 
 	default.minimap = {
 		pos		= 186,
@@ -2246,14 +2100,6 @@ local function XPerl_Global_ConfigDefault(default)
 		countdown	= 1,			-- 2.2.2
 		countdownStart	= 20,			-- 2.2.2
 	}
-
-	if (XPerl_HiddenDebuffs_Defaults) then
-		default.hiddenDebuffs = XPerl_HiddenDebuffs_Defaults()
-	end
-
-	default.absorb = XPerl_Absorb_Defaults()
-
-	default.healPrediction = 1
 
 	default.rangeFinder = XPerl_DefaultRangeFinder()
 
@@ -2288,6 +2134,7 @@ local function XPerl_Global_ConfigDefault(default)
 	default.highlight = {
 		enable			= 1,
 		HOT			= 1,
+		SHIELD			= 1,
 		AGGRO			= 1,
 --		MISSING			= nil,
 --		all			= nil,
@@ -2462,7 +2309,6 @@ local function XPerl_Player_ConfigDefault(default)
 		scale			= 0.9,
 		partyNumber		= 1,
 --		withName		= nil,
-		energyTicker	= 1,
 		showRunes		= 1,
 		dockRunes		= 1,
 
@@ -2509,11 +2355,6 @@ local function XPerl_Pet_ConfigDefault(default)
 		hitIndicator	= 1,
 		threat			= 1,
 		threatMode		= "portraitFrame",
-		happiness = {
-			enabled		= 1,
-			onlyWhenSad	= 1,
-			flashWhenSad	= 1,
-		},
 		level			= 1,
 		scale			= 0.7,
 --		xpBar			= nil,
@@ -2578,8 +2419,9 @@ local function XPerl_Raid_ConfigDefault(default)
 	default.raid = {
 		enable			= 1,
 --		sortByClass		= nil,
+		sortByRole 		= 0,
 --		sortAlpha		= nil,
-		group = {1, 1, 1, 1, 1, 1, 1, 1, 1},
+		group = {1, 1, 1, 1, 1, 1, 1, 1, 1,1},
 		class = {
 			{enable = 1, name = "WARRIOR"},
 			{enable = 1, name = "ROGUE"},
@@ -2591,9 +2433,12 @@ local function XPerl_Raid_ConfigDefault(default)
 			{enable = 1, name = "SHAMAN"},
 			{enable = 1, name = "PALADIN"},
 			{enable = 1, name = "DEATHKNIGHT"},
+			{enable = 1, name = "MONK"},
 		},
 		titles			= 1,
 		percent			= 1,
+		precisionPercent = 1,
+		precisionManaPercent = 1,
 		scale			= 0.8,
 		spacing			= 0,
 		buffs = {
@@ -2686,7 +2531,6 @@ end
 function XPerl_DefaultRangeFinder()
 	return {						-- 2.1.7
 --		enabled		= e,	-- 2.3.4a Defaulting to OFF now, because of so many confused users complaining about faded frames. RTFM... (TODO: Write a manual)
-		updateInterval	= 0.5,			-- raid OnUpdate range/offline poll (was hard-coded 0.2)
 		Main		= {enabled = true, FadeAmount = 0.5, HealthLowPoint = 0.85},		-- PlusHealth = false,
 		NameFrame	= {FadeAmount = 0.5, HealthLowPoint = 0.85},
 		StatsFrame	= {FadeAmount = 0.5, HealthLowPoint = 0.85},
@@ -2757,7 +2601,7 @@ function XPerl_Options_Custom_FillList(self)
 			end
 		end
 	end
-	
+
 	if (not self.selection or not list) then
 		self.selection = 1
 	else
@@ -2867,7 +2711,7 @@ function XPerl_Options_Custom_InitList(self, type)
 	self.FillList = XPerl_Options_Custom_FillList
 	self.OnClick = XPerl_Options_Custom_OnClick
 	self:FillList()
-	
+
 	if (type == "debuff") then
 		self.debuff = nil
 		if (self.line[1]:IsShown()) then
@@ -2879,37 +2723,48 @@ end
 
 -- customOnUpdate
 local ICON_STEP_SIZE	= 500
-local ICON_STOP_SCAN	= 80000
+local ICON_STOP_SCAN	= 120000
 local function customOnUpdate(self, elspsed)
 	local db = self.iconDB
 	local ind = self.iconIndex
+	local stop
 	for i = ind,ind + ICON_STEP_SIZE - 1 do
-		if (GetSpellLink(i)) then									-- Filter out talents
+		if GetSpellLink(i) then										-- Filter out talents
 			local name, rank, icon = GetSpellInfo(i)
-			if (name and icon ~= "Interface\\Icons\\Temp") then		-- Filter out silly test ones
-				name = strlower(name)
-				local old = db[name]
-				if (old) then										-- Only keep highest of ranked spells
-					local name2, rank2, icon2 = GetSpellInfo(old)
-					local num1 = strmatch("(%d+)", rank) or 0
-					local num2 = strmatch("(%d+)", rank2) or 0
-					num1 = num1 == "" and 0 or num1+0
-					num2 = num2 == "" and 0 or num2+0
-					if (num2 > num1) then
+			if name then
+				if icon ~= "Interface\\Icons\\Temp" then			-- Filter out silly test ones
+					name = strlower(name)
+					local old = db[name]
+					if old then										-- Only keep highest of ranked spells
+						local name2, rank2, icon2 = GetSpellInfo(old)
+						local num1 = strmatch("(%d+)", rank) or 0
+						local num2 = strmatch("(%d+)", rank2) or 0
+						num1 = num1 == "" and 0 or num1+0
+						num2 = num2 == "" and 0 or num2+0
+						if num2 > num1 then
+							db[name] = i
+						end
+					else
 						db[name] = i
 					end
-				else
-					db[name] = i
 				end
+			end
+			self.missing = 0
+		else
+			self.missing = (self.missing or 0) + 1
+			if self.missing > 1000 then
+				stop = true
+				break
 			end
 		end
 	end
 
 	self.iconIndex = self.iconIndex + ICON_STEP_SIZE
 	self.progress:SetValue(self.iconIndex)
-	if (self.iconIndex > ICON_STOP_SCAN) then
+	if stop then
 		self:SetScript("OnUpdate", nil)
 		self.progress:SetValue(0)
+		self.missing = nil
 		XPerl_Options_Custom_FillList(XPerl_Custom_Configdebuffs)
 	end
 
@@ -3147,12 +3002,6 @@ if (XPerl_UpgradeSettings) then
 				end
 			end
 
-			if (not old.colour) then
-				old.colour = {}
-			end
-			if (not old.colour.bar) then
-				old.colour.bar = XPerl_DefaultBarColours()
-			end
 			if (not old.colour.bar.runic_power or old.colour.bar.runic_power[1]) then
 				if (PowerBarColor) then
 					old.colour.bar.runic_power	= {r = PowerBarColor["RUNIC_POWER"].r, g = PowerBarColor["RUNIC_POWER"].g, b = PowerBarColor["RUNIC_POWER"].b}
@@ -3275,9 +3124,31 @@ if (XPerl_UpgradeSettings) then
 			if (oldVersion < "2.3.4a") then
 				old.tooltip.enableBuffs = 1
 			end
-		end
 
-		XPerl_Absorb_EnsureConfig(old)
+			if (oldVersion < "3.1.0") then
+				old.ShowTutorials = nil
+				old.TutorialFlags = nil
+			end
+
+			if (oldVersion < "3.1.2") then
+				old.xperlOldroleicons = 1
+			end
+			
+			if (oldVersion < "3.7.1") then
+				old.raid.sortByRole = 0
+			end
+			
+			if (oldVersion < "3.7.3") then
+				old.raid.precisionPercent = 1
+				old.raid.precisionManaPercent = 1
+			end
+			
+			if (oldVersion < "3.7.5") then
+				old.targettargettarget.debuffs.enable = old.targettargettarget.buffs.enable;
+				old.pettarget.debuffs.enable = old.pettarget.buffs.enable;
+				old.focustarget.debuffs.enable = old.focustarget.buffs.enable;
+			end
+		end
 	end
 
 	-- XPerl_Options_UpgradeSettings()
@@ -3451,6 +3322,8 @@ function XPerl_Options_HiddenDebuffs_OnShow()
 	if (XPerl_HiddenDebuffs_EnsureConfig) then
 		XPerl_HiddenDebuffs_EnsureConfig(XPerlDB)
 	end
+	local playerFilter = XPerl_Options_Profiles_HiddenDebuffs_Player
+    if playerFilter then playerFilter:SetChecked(false); playerFilter:Disable() end
 	local buffScroll = _G[HIDENDEBUFF_BUFFS_SCROLL]
 	if (buffScroll) then
 		FauxScrollFrame_SetOffset(buffScroll, 0)
@@ -3508,6 +3381,3 @@ function XPerl_Options_HiddenDebuffs_RemoveRow(row)
 	end
 end
 
-if (XPerlDB) then
-	XPerl_Absorb_EnsureConfig(XPerlDB)
-end

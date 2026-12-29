@@ -1,17 +1,14 @@
-## Interface: 30300
-## Version: 1.0.0
-## Title: XPerl Compact — Питомец группы
-## Title-ruRU: XPerl Compact — Питомец группы
-## Title-zhCN: X-Perl |cffeda55f队友宠物窗|r
-## Title-zhTW: X-Perl |cffeda55f隊友寵物|r 由 |cFFFF8080Ulcore@|r 開發
+﻿## Interface: 50400
+## Version: 2.0.0-alpha01
+## Title: XPerl Compact Reborn — Питомец группы
+## Title-ruRU: XPerl Compact Reborn — Питомец группы
 ## Notes: Replaces the default party's pet frames.
+## Notes-itIT: Rimpiazza le finestre dei famigli del gruppo.
 ## Notes-ruRU: Заменяет стандартные фреймы питомцев группы.
-## Notes-deDE: Ersetzt die Gruppenbegleiterframes.
+## Notes-deDE: Ersetzt die Begleiterfenster der Gruppe.
 ## Notes-zhTW: 整合顯示原有隊員寵物框架.
-## Author: Ulcore@
+## Author: Ulcore@ (original: Zek)
 ## X-License: GNU GPL v3, 29 June 2007
-## X-Sirus-Category: 16
-## X-Sirus-Update: https://github.com/ulcoreulstu-street/XPerl-Compact/tree/main/XPerlCompact_PartyPet
 ## RequiredDeps: XPerlCompact, XPerlCompact_Party
 ## OptionalDeps: XPerlCompact_ArcaneBar
 XPerl_Party_Pet.xml

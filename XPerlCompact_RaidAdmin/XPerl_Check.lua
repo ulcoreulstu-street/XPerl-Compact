@@ -2,7 +2,11 @@
 -- Author: Zek <Boodhoof-EU>
 -- License: GNU GPL v3, 29 June 2007 (see LICENSE.txt)
 
-XPerl_SetModuleRevision("$Revision: 399 $")
+XPerl_SetModuleRevision("$Revision: 819 $")
+
+if type(RegisterAddonMessagePrefix) == "function" then
+	RegisterAddonMessagePrefix("CTRA")
+end
 
 XPerl_CheckItems = {}
 local XPerl_ItemResults = {["type"] = "item"}
@@ -20,6 +24,10 @@ local outputChannel = "RAID"
 local outputChannelIndex = nil
 local outputChannelSelection
 local outputChannelColour
+
+local GetNumGroupMembers = GetNumGroupMembers
+
+local UnitIsGroupAssistant = UnitIsGroupAssistant;
 
 local ITEMLISTSIZE		= 12
 local PLAYERLISTSIZE		= 10
@@ -74,17 +82,13 @@ if (not XPerlColourTable) then
 end
 
 if (not XPerl_ClassPos) then
-	XPerl_ClassPos = function(class)
-		if(class=="WARRIOR") then return 0,    0.25,    0,	0.25;	end
-		if(class=="MAGE")    then return 0.25, 0.5,     0,	0.25;	end
-		if(class=="ROGUE")   then return 0.5,  0.75,    0,	0.25;	end
-		if(class=="DRUID")   then return 0.75, 1,       0,	0.25;	end
-		if(class=="HUNTER")  then return 0,    0.25,    0.25,	0.5;	end
-		if(class=="SHAMAN")  then return 0.25, 0.5,     0.25,	0.5;	end
-		if(class=="PRIEST")  then return 0.5,  0.75,    0.25,	0.5;	end
-		if(class=="WARLOCK") then return 0.75, 1,       0.25,	0.5;	end
-		if(class=="PALADIN") then return 0,    0.25,    0.5,	0.75;	end
-		return 0.25, 0.5, 0.5, 0.75	-- Returns empty next one, so blank
+	local ClassPos = CLASS_BUTTONS
+	function XPerl_ClassPos(class)
+		local b = ClassPos[class]		-- Now using the Blizzard supplied from FrameXML/WorldStateFrame.lua
+		if (b) then
+			return unpack(b)
+		end
+		return 0.25, 0.5, 0.5, 0.75
 	end
 end
 
@@ -168,24 +172,6 @@ function XPerl_Check_Setup()
 	SlashCmdList["RAREG"] = nil
 	SLASH_RAREG1 = nil
 
-	local ora = oRA
-	if (not ora) then
-		ora = oRA_Core
-	end
-	if (ora) then
-		if (ora.UnRegisterShorthand) then
-			ora:UnRegisterShorthand("raitem")
-			ora:UnRegisterShorthand("rareg")
-			ora:UnRegisterShorthand("radur")
-			ora:UnRegisterShorthand("raresist")
-		elseif (ora.UnregisterShorthand) then
-			ora:UnregisterShorthand("raitem")
-			ora:UnregisterShorthand("rareg")
-			ora:UnregisterShorthand("radur")
-			ora:UnregisterShorthand("raresist")
-		end
-	end
-
 	if (not XPerl_Admin.ResistSort) then
 		XPerl_Admin.ResistSort = "fr"
 	end
@@ -207,18 +193,18 @@ end
 
 -- XPerl_CheckOnShow
 function XPerl_CheckOnShow(self)
-	self:RegisterEvent("RAID_ROSTER_UPDATE")
+	self:RegisterEvent("GROUP_ROSTER_UPDATE")
 end
 
 -- XPerl_CheckOnHide
 function XPerl_CheckOnHide(self)
-	self:UnregisterEvent("RAID_ROSTER_UPDATE")
+	self:UnregisterEvent("GROUP_ROSTER_UPDATE")
 end
 
 -- XPerl_CheckOnEvent
 function XPerl_CheckOnEvent(self, event, a1, a2, a3, a4)
-	if (event == "RAID_ROSTER_UPDATE") then
-		if (GetNumRaidMembers() == 0) then
+	if (event == "GROUP_ROSTER_UPDATE") then
+		if (not IsInRaid()) then
 			XPerl_ItemResults = {["type"] = "item"}
 			XPerl_ResistResults = {["type"] = "res", count = 0}
 			XPerl_DurResults = {["type"] = "dur", count = 0}
@@ -271,7 +257,7 @@ local function XPerl_CheckOnUpdate(self, elapsed)
 			while (#XPerl_MsgQueue > 0 and count < 4) do
 				local sub = XPerl_MsgQueue[1]
 
-				if (strlen(msg..sub) > 220) then
+				if (strlen(msg..sub) > 220) and UnitInRaid("player") then
 					SendAddonMessage("CTRA", msg, "RAID")
 					break
 				else
@@ -285,7 +271,7 @@ local function XPerl_CheckOnUpdate(self, elapsed)
 				end
 			end
 
-			if (msg ~= "") then
+			if (msg ~= "") and UnitInRaid("player") then
 				SendAddonMessage("CTRA", msg, "RAID")
 			end
 		end
@@ -646,7 +632,7 @@ local reagentClasses = {
 local function GetOnlineMembers()
 	local count = 0
 	local reagentCount = 0
-	for i = 1,GetNumRaidMembers() do
+	for i = 1,GetNumGroupMembers() do
 		if (UnitIsConnected("raid"..i)) then
 			if (reagentClasses[select(2, UnitClass("raid"..i))]) then
 				reagentCount = reagentCount + 1
@@ -721,7 +707,11 @@ function XPerl_Check_UpdateItemList()
 				if (v.link == "res") then
 					nameFrame:SetText(RESISTANCE_LABEL)
 					countFrame:SetText(XPerl_ResistResults.count)
-					div = XPerl_ResistResults.count / onlineCount
+					if onlineCount == 0 then
+						div = 1
+					else
+						div = XPerl_ResistResults.count / onlineCount
+					end
 
 				elseif (v.link == "dur") then
 					local dur,c = string.gsub(DURABILITY_TEMPLATE, " %%d / %%d", "")
@@ -730,12 +720,20 @@ function XPerl_Check_UpdateItemList()
 					end
 					nameFrame:SetText(dur)
 					countFrame:SetText(XPerl_DurResults.count)
-					div = XPerl_DurResults.count / onlineCount
+					if onlineCount == 0 then
+						div = 1
+					else
+						div = XPerl_DurResults.count / onlineCount
+					end
 
 				elseif (v.link == "reg") then
 					nameFrame:SetText(XPERL_CHECK_REAGENTS)
 					countFrame:SetText(XPerl_RegResults.count)
-					div = XPerl_RegResults.count / reagentCount
+					if reagentCount == 0 then
+						div = 1
+					else
+						div = XPerl_RegResults.count / reagentCount
+					end
 				end
 				nameFrame:SetTextColor(1, 1, 0.7)
 
@@ -957,7 +955,7 @@ function XPerl_Check_MakePlayerList()
 			ShowResists(true)
 		end
 
-		for i = 1,GetNumRaidMembers() do
+		for i = 1,GetNumGroupMembers() do
 			local name = UnitName("raid"..i)
 			local class = select(2, UnitClass("raid"..i))
 			local count = 0
@@ -1149,8 +1147,6 @@ function XPerl_Check_UpdatePlayerList()
 			if (not v.connected or v.noCTRA) then
 				if (not v.connected) then
 					countFrame:SetText(XPERL_LOC_OFFLINE)
-				else
-					countFrame:SetText(XPERL_RAID_TOOLTIP_NOCTRA)
 				end
 				countFrame:SetTextColor(0.5, 0.5, 0.5)
 				countFrame:Show()
@@ -1372,39 +1368,6 @@ function XPerl_Check_DeleteSelectedItems()
 	XPerl_Check_ItemsChanged()
 end
 
--- FixORA2
-local function FixORA2()
-	-- A small hack to stop the error that oRA2 throws when it receives un-expected query results
-
-	-- oRA.modules.LeaderResist.AddPlayer
-	-- oRA.modules.LeaderDurability.AddPlayer
-	-- oRA.modules.LeaderItem.AddPlayer
-
-	if (oRA and oRA.version and oRA.modules) then
-		local s1, s2, dummy
-
-		dummy = function() end
-
-		s1 = oRA.SendMessage
-		oRA.SendMessage = dummy
-
-		-- Perform dummy calls to these to initialize their catcher variable, then close their window
-		if (oRA.modules.LeaderItem) then
-			oRA.modules.LeaderItem:PerformItemCheck("")
-		end
-		if (oRA.modules.LeaderResist) then
-			oRA.modules.LeaderResist:PerformResistanceCheck()
-		end
-		if (oRA.modules.LeaderDurability) then
-			oRA.modules.LeaderDurability:PerformDurabilityCheck()
-		end
-
-		oRA.SendMessage = s1
-
-		oRA:CloseWindow()
-	end
-end
-
 -- XPerl_Check_Query
 function XPerl_Check_Query()
 
@@ -1412,8 +1375,6 @@ function XPerl_Check_Query()
 	XPerl_ItemResults = {["type"] = "item"}
 
 	XPerl_CheckListItemsScrollBarScrollBar:SetValue(0)
-
-	FixORA2()
 
 	tinsert(XPerl_MsgQueue, "DURC")
 	tinsert(XPerl_MsgQueue, "RSTC")
@@ -1550,19 +1511,19 @@ function XPerl_Check_ValidateButtons()
 		XPerl_CheckButtonDelete:Disable()
 	end
 
-	if (not XPerl_Check.queryStart and IsRaidOfficer()) then
+	if (not XPerl_Check.queryStart and UnitIsGroupAssistant("player")) then
 		XPerl_CheckButtonQuery:Enable()
 	else
 		XPerl_CheckButtonQuery:Disable()
 	end
 
-	if (((results and results.last) or XPerl_ActiveScan) and GetNumRaidMembers() > 0) then
+	if (((results and results.last) or XPerl_ActiveScan) and IsInRaid()) then
 		XPerl_CheckButtonReport:Enable()
 	else
 		XPerl_CheckButtonReport:Disable()
 	end
 
-	if (results and results.last and not (fixedSelected and not regSelected) and GetNumRaidMembers() > 0) then
+	if (results and results.last and not (fixedSelected and not regSelected) and IsInRaid()) then
 		XPerl_CheckButtonReportWith:Enable()
 		XPerl_CheckButtonReportWithout:Enable()
 	else
@@ -1903,7 +1864,7 @@ function XPerl_Check_StartActiveScan()
 		if (itemId) then
 			XPerl_ActiveScan = {}
 
-			ActiveScanItem = {id = itemId, slot = itemSlot, missing = GetNumRaidMembers()}
+			ActiveScanItem = {id = itemId, slot = itemSlot, missing = GetNumGroupMembers()}
 			ActiveScanTotals = {missing = 0, equipped = 0, notequipped = 0, offline = 0, wrongZone = 0}
 
 			XPerl_Check:SetScript("OnUpdate", XPerl_CheckOnUpdate)
@@ -1955,7 +1916,7 @@ function XPerl_Check_ActiveScan()
 	local any
 	local update
 	ActiveScanTotals = {missing = 0, equipped = 0, notequipped = 0, offline = 0, wrongZone = 0}
-	for i = 1,GetNumRaidMembers() do
+	for i = 1,GetNumGroupMembers() do
 		local name, rank, subgroup, level, _, class, zone, online, isDead = GetRaidRosterInfo(i)
 		local unit = "raid"..i
 		local new

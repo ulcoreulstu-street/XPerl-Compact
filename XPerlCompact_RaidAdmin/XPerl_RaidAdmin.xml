@@ -8,6 +8,7 @@
 	<Script file="Localization.zhTW.lua"/>
 	<Script file="Localization.koKR.lua"/>
 	<Script file="Localization.ruRU.lua"/>
+	<Script file="localization.itIT.lua"/>
 	<Script file="XPerl_RaidAdmin.lua"/>
 	<Script file="..\XPerl\XPerl_Usage.lua"/>
 
@@ -306,7 +307,7 @@
 							end
 						end
 
-						if (IsRaidLeader() and XPerl_AdminFrame.Valid and not InCombatLockdown()) then
+						if (UnitIsGroupLeader("player") and XPerl_AdminFrame.Valid and not InCombatLockdown()) then
 							XPerl_AdminFrame_Controls_LoadRoster:Enable()
 						else
 							XPerl_AdminFrame_Controls_LoadRoster:Disable()
@@ -511,7 +512,7 @@
 											</OnVerticalScroll>
 											<OnMouseWheel>
 												local f = _G[self:GetName().."ScrollBar"]
-												if (arg1 > 0) then
+												if (delta > 0) then
 													f:SetValue(f:GetValue() + 3)
 												else
 													f:SetValue(f:GetValue() - 3)

@@ -1,12 +1,10 @@
-# Changelog — XPerl Compact
+# Changelog
 
-## 1.0.0 — first standalone release
-
-- Established XPerl Compact as a separate addon distribution based on the Sirus-adapted X-Perl UnitFrames codebase.
-- Renamed addon folders and TOC manifests to the `XPerlCompact*` namespace to avoid addon-ID collisions with the original XPerl package.
-- Updated module dependencies, addon-loader references and resource paths to the renamed folders.
-- Set the compact edition maintainer to **Ulcore@** in addon metadata and the in-game description.
-- Added per-module `X-Sirus-Update` metadata pointing to this GitHub repository.
-- Removed obsolete CurseForge project metadata.
-- Retained GNU GPL v3, original copyright notices and attribution to the upstream authors and Sirus adaptation lineage.
-- Preserved existing saved-variable names and internal XPerl Lua APIs for continuity with prior settings.
+## 2.0.0-alpha01 — Reborn testing
+- Separate branch, 5.4.8 upstream r860 plus tested Reborn startup compatibility.
+- Compact portrait level and target display layout.
+- Full-settings named profile snapshots and frame positions; isolated copies and per-character active profile state.
+- Synchronize scale limits when applying profiles.
+- Aura blacklist on supported non-secure unit frames; player aura filter disabled.
+- 16 modules, Interface 50400. No launcher auto-update or automatic WotLK profile migration.
+- In-client verification pending for Compact itself. Stable 3.3.5a edition stays on main.

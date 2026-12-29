@@ -100,7 +100,7 @@ XPERL_DRAGHINT1		= "|c00FFFFFF點擊|r 調整視窗比例"
 XPERL_DRAGHINT2		= "|c00FFFFFFShift+點擊|r 重置視窗尺寸"
 
 -- Usage
-XPerlUsageNameList	= {XPerl = "核心", XPerl_Player = "玩家", XPerl_PlayerPet = "寵物", XPerl_Target = "目標", XPerl_TargetTarget = "目標的目標", XPerl_Party = "隊友", XPerl_PartyPet = "隊友寵物", XPerl_RaidFrames = "團隊框架", XPerl_RaidHelper = "團隊助手", XPerl_RaidAdmin = "團隊紀錄", XPerl_TeamSpeak = "TS 監視", XPerl_RaidMonitor = "團隊監視", XPerl_RaidPets = "團隊寵物", XPerl_ArcaneBar = "施法條", XPerl_PlayerBuffs = "玩家 Buffs"}
+XPerlUsageNameList	= {XPerlCompact = "核心", XPerlCompact_Player = "玩家", XPerlCompact_PlayerPet = "寵物", XPerlCompact_Target = "目標", XPerlCompact_TargetTarget = "目標的目標", XPerlCompact_Party = "隊友", XPerlCompact_PartyPet = "隊友寵物", XPerlCompact_RaidFrames = "團隊框架", XPerlCompact_RaidHelper = "團隊助手", XPerlCompact_RaidAdmin = "團隊紀錄", XPerl_TeamSpeak = "TS 監視", XPerlCompact_RaidMonitor = "團隊監視", XPerlCompact_RaidPets = "團隊寵物", XPerlCompact_ArcaneBar = "施法條", XPerlCompact_PlayerBuffs = "玩家 Buffs"}
 XPERL_USAGE_MEMMAX	= "UI 記憶體用量: %d"
 XPERL_USAGE_MODULES	= "模組: "
 XPERL_USAGE_NEWVERSION	= "*新版本"
@@ -117,7 +117,5 @@ XPERL_CONFIG_CURRENT		= " (目前)"
 XPERL_RAID_TOOLTIP_WITHBUFF	= "有此 buff 的：(%s)"
 XPERL_RAID_TOOLTIP_WITHOUTBUFF	= "沒有此 buff 的：(%s)"
 XPERL_RAID_TOOLTIP_BUFFEXPIRING	= "%s 的 %s 將要在 %s 後消失。"	-- Name, buff name, time to expire
-
-XPerl_DefaultRangeSpells.ANY = {item = "厚霜紋繃帶"}
 
 end

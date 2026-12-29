@@ -2,7 +2,7 @@
 -- Author: Zek <Boodhoof-EU>
 -- License: GNU GPL v3, 29 June 2007 (see LICENSE.txt)
 
-XPerl_SetModuleRevision("$Revision: 374 $")
+XPerl_SetModuleRevision("$Revision: 852 $")
 
 XPerl_MainTanks = {}
 local MainTankCount, blizzMTanks, ctraTanks = 0, 0, 0
@@ -15,6 +15,13 @@ local XGaps = 0
 local XTitle
 local pendingTankListChange		-- If in combat when tank list changes, then we'll defer it till next time we're out of combat
 local conf
+
+local GetNumGroupMembers = GetNumGroupMembers
+
+
+if type(RegisterAddonMessagePrefix) == "function" then
+	RegisterAddonMessagePrefix("CTRA")
+end
 
 local new, del = XPerl_GetReusableTable, XPerl_FreeTable
 
@@ -114,7 +121,16 @@ local function UpdateUnit(self,forcedUpdate)
 		-- Health
 		local healthMax = UnitHealthMax(xunit)
 		local health = UnitHealth(xunit)
-		percBar = health / healthMax
+		--Begin 4.3 division by 0 work around to ensure we don't divide if max is 0
+		if UnitIsDeadOrGhost(xunit) or (health == 0 and healthMax == 0) then--Probably dead target
+			percBar = 0--So just automatically set percent to 0 and avoid division of 0/0 all together in this situation.
+		elseif health > 0 and healthMax == 0 then--We have current ho but max hp failed.
+			healthMax = health--Make max hp at least equal to current health
+			percBar = 100--And percent 100% cause a number divided by itself is 1, duh.
+		else
+			percBar = health / healthMax--Everything is dandy, so just do it right way.
+		end
+		--end division by 0 check
 		local perc = percBar * 100
 
 		if (healthMax == 0) then
@@ -312,7 +328,7 @@ end
 
 -- GetRaidIDByName
 local function GetRaidIDByName(name)
-	for i = 1, GetNumRaidMembers() do
+	for i = 1, GetNumGroupMembers() do
 		if (strlower(UnitName("raid"..i)) == strlower(name)) then
 			return i
 		end
@@ -333,7 +349,7 @@ end
 local function ValidateTankList()
 	for index,entry in pairs(XPerl_MainTanks) do
 		local found
-		for i = 1,GetNumRaidMembers() do
+		for i = 1,GetNumGroupMembers() do
 			if (strlower(UnitName("raid"..i)) == strlower(entry[2])) then
 				found = true
 				break
@@ -366,8 +382,6 @@ function XPerl_MTRosterChanged()
 	del(MainTanks, true)
 	MainTanks = new()
 
-	-- TODO: oRA:GetSortedTanks()
-
 	blizzMTanks, ctraTanks = 0, 0
 	
 	-- if conf is nothing, just return.
@@ -396,10 +410,14 @@ function XPerl_MTRosterChanged()
 		end
 
 		-- Scan roster, adding any new ones, and removing found ones from old tanks list
-		for i = 1,GetNumRaidMembers() do
+		for i = 1,GetNumGroupMembers() do
 			local unitid = "raid"..i
-			if (GetPartyAssignment("maintank", unitid)) then
-				local name = UnitName(unitid)
+			if (UnitGroupRolesAssigned(unitid) == "TANK" or GetPartyAssignment("maintank", unitid)) then
+				local name = GetUnitName(unitid)
+				local name2, realm = UnitName(unitid)
+				if (name ~= name2) then
+					name = name2.."-"..realm
+				end
 				if (name ~= UNKNOWN) then
 					if (oldBlizzardNames[name]) then
 						-- We already had this tank, so leave it where it is
@@ -441,7 +459,7 @@ function XPerl_MTRosterChanged()
 		-- If no defined tanks, then make a list from the warriors in raid
 
 		if (blizzMTanks == 0 and conf.NoAutoList == 0 and not inBattlegrounds()) then
-			for i = 1,GetNumRaidMembers() do
+			for i = 1,GetNumGroupMembers() do
 				local id = "raid"..i
 				if (select(2, UnitClass(id)) == "WARRIOR") then
 					tinsert(MainTanks, new(i, UnitName(id)))
@@ -470,7 +488,7 @@ local function ProcessCTRAMessage(unitName, msg)
 		if (num and name) then
 			num = tonumber(num)
 			local mtID = 0
-			for i = 1, GetNumRaidMembers() do
+			for i = 1, GetNumGroupMembers() do
 				if (strlower(UnitName("raid"..i)) == strlower(name)) then
 					mtID = i
 					break
@@ -607,6 +625,14 @@ local function ScanForMTDups()
 	del(dups)
 end
 
+ -- updates when roles are assigned
+	--added aug 30, 2012
+function Events:PLAYER_ROLES_ASSIGNED()
+	--check for tanks for efficiency if possible
+	XPerl_MTRosterChanged()
+	XPerl_EnableDisable()
+end
+
 -- MoveArrow
 local function MoveArrow(unit)
 	XPerl_MyTarget:SetParent(unit)
@@ -636,7 +662,6 @@ local old_CT_RA_IsSendingWithVersion
 function Events:VARIABLES_LOADED()
 	self:UnregisterEvent("VARIABLES_LOADED")
 
-	conf = XPerlConfigHelper
 
 	if (CT_RA_IsSendingWithVersion) then
 		old_CT_RA_IsSendingWithVersion = CT_RA_IsSendingWithVersion
@@ -656,6 +681,7 @@ function Events:VARIABLES_LOADED()
 	XPerl_MTTargets:SetAttribute("template", "XPerl_MTList_UnitTemplate")
 
 	XPerl_Startup()
+	conf = XPerlConfigHelper
 	XPerl_RaidHelperCheck:Show()		-- XPerl_EnableDisable()
 
 	XPerl_RegisterOptionChanger(XPerl_SetFrameSizes)
@@ -674,11 +700,12 @@ local function Registration()
 			"PLAYER_REGEN_DISABLED",
 			"PLAYER_ENTERING_WORLD",
 			"CHAT_MSG_ADDON",
-			"UNIT_DYNAMIC_FLAGS",
-			"UNIT_FACTION"}
+			"UNIT_FACTION",
+			"PLAYER_ROLES_ASSIGNED"}
 
 	for i,a in pairs(list) do
-		if (GetNumRaidMembers() > 0 and conf.RaidHelper == 1) then
+		if not conf then return end
+		if (conf.RaidHelper == 1) then
 			XPerl_Frame:RegisterEvent(a)
 		else
 			XPerl_Frame:UnregisterEvent(a)
@@ -699,7 +726,7 @@ function XPerl_EnableDisable()
 		return
 	end
 
-	if (XPerlConfigHelper and conf and conf.RaidHelper == 1 and GetNumRaidMembers() > 0) then
+	if (XPerlConfigHelper and conf and conf.RaidHelper == 1 and IsInRaid()) then
 		if (not XPerl_Frame:IsShown()) then
 			XPerl_Frame:Show()
 			XPerl_Frame:SetScript("OnUpdate", OnUpdate)
@@ -729,16 +756,15 @@ function XPerl_EnableDisable()
 	XPerl_MTRosterChanged()
 end
 
--- RAID_ROSTER_UPDATE
-function Events:RAID_ROSTER_UPDATE()
-	if (GetNumRaidMembers() == 0) then
+-- GROUP_ROSTER_UPDATE
+function Events:GROUP_ROSTER_UPDATE()
+	if (not IsInRaid()) then
 		del(MainTanks, 1)
 		MainTanks = new()
 		del(BlizzardMainTanks)
 		BlizzardMainTanks = new()
 	end
-
-	XPerl_RaidHelperCheck:Show()		-- XPerl_EnableDisable()
+	--XPerlRaidHelperCheck:show()
 end
 
 -- UNIT_HEALTH
@@ -755,8 +781,8 @@ end
 
 Events.UNIT_MAXHEALTH = Events.UNIT_HEALTH
 
--- UNIT_DYNAMIC_FLAGS
-function Events:UNIT_DYNAMIC_FLAGS(u)
+-- UNIT_FACTION
+function Events:UNIT_FACTION(u)
 	if (strfind(u, "^raid%d")) then
 		for k,unit in pairs(XUnits) do
 			if (unit.type == "MT") then
@@ -778,8 +804,6 @@ function Events:UNIT_DYNAMIC_FLAGS(u)
 		end
 	end
 end
-
-Events.UNIT_FACTION = Events.UNIT_DYNAMIC_FLAGS
 
 -- CheckArrowPosition
 local function CheckArrowPosition()
@@ -903,8 +927,10 @@ end
 function Events:PLAYER_REGEN_ENABLED()
 	if (pendingTankListChange) then
 		XPerl_MakeTankList()
+		XPerl_MTRosterChanged()
 	end
 	DoButtons()
+	XPerl_RaidHelperCheck:Show()		-- XPerl_EnableDisable()
 end
 Events.PLAYER_ENTERING_WORLD = Events.PLAYER_REGEN_ENABLED
 
@@ -936,12 +962,12 @@ function XPerl_SetTitle()
 	end
 end
 
-local bEdge = {	bgFile = "Interface\\AddOns\\XPerlCompact_RaidHelper\\images\\XPerl_FrameBack",
+local bEdge = {	bgFile = "Interface\\AddOns\\XPerlCompact_RaidHelper\\Images\\XPerl_FrameBack",
 		edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
 		tile = true, tileSize = 16, edgeSize = 9,
 		insets = { left = 3, right = 3, top = 3, bottom = 3 }
 	}
-local bNoEdge = {bgFile = "Interface\\AddOns\\XPerlCompact_RaidHelper\\images\\XPerl_FrameBack",
+local bNoEdge = {bgFile = "Interface\\AddOns\\XPerlCompact_RaidHelper\\Images\\XPerl_FrameBack",
 		edgeFile = "", tile = true, tileSize = 16, edgeSize = 9,
 		insets = { left = 3, right = 3, top = 3, bottom = 3 }
 	}
@@ -1041,7 +1067,7 @@ function XPerl_MakeTankList()
 		pendingTankListChange = nil
 	end
 
-	if (not XPerlConfigHelper or (conf and conf.RaidHelper == 0) or GetNumRaidMembers() == 0) then
+	if (not XPerlConfigHelper or (conf and conf.RaidHelper == 0) or not IsInRaid()) then
 		XPerl_SetFrameSizes()
 		return
 	end
@@ -1064,7 +1090,6 @@ function XPerl_MakeTankList()
 		XPerl_Frame:Hide()
 	else
 		XPerl_Frame:Show()
-		XPerl_Tutorial(12)
 	end
 
 	XPerl_MTTargets:SetAttribute("nameList", table.concat(tanks, ","))

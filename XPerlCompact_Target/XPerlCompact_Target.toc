@@ -1,17 +1,14 @@
-## Interface: 30300
-## Version: 1.0.0
-## Title: XPerl Compact — Цель
-## Title-ruRU: XPerl Compact — Цель
-## Title-zhCN: X-Perl |cffeda55f目标窗|r
-## Title-zhTW: X-Perl |cffeda55f目標|r 由 |cFFFF8080Ulcore@|r 開發
+﻿## Interface: 50400
+## Version: 2.0.0-alpha01
+## Title: XPerl Compact Reborn — Цель
+## Title-ruRU: XPerl Compact Reborn — Цель
 ## Notes: Replaces the default target frame.
+## Notes-itIT: Rimpiazza la finestra del bersaglio.
 ## Notes-ruRU: Заменяет стандартный фрейм цели.
-## Notes-deDE: Ersetzt den Zielframe.
+## Notes-deDE: Ersetzt das Zielfenster.
 ## Notes-zhTW: 提供顯示目標框架.
-## Author: Ulcore@
+## Author: Ulcore@ (original: Zek)
 ## X-License: GNU GPL v3, 29 June 2007
-## X-Sirus-Category: 16
-## X-Sirus-Update: https://github.com/ulcoreulstu-street/XPerl-Compact/tree/main/XPerlCompact_Target
 ## RequiredDeps: XPerlCompact
 ## OptionalDeps: XPerlCompact_ArcaneBar
 XPerl_Target.xml

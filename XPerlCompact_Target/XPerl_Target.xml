@@ -185,14 +185,6 @@
 							</Anchors>
 						</Texture>
 
-						<FontString name="$parentlevelText" inherits="GameFontNormalSmall" text="58" justifyH="RIGHT">
-							<Size><AbsDimension x="24" y="18"/></Size>
-							<Anchors>
-								<Anchor point="RIGHT"><Offset><AbsDimension x="-7" y="0"/></Offset></Anchor>
-							</Anchors>
-							<Color r="1" g="0.82" b="0"/>
-						</FontString>
-
 						<FontString name="$parenttext" inherits="GameFontNormal">
 							<Anchors>
 								<Anchor point="TOPLEFT"/>
@@ -270,12 +262,12 @@
 
 			<Frame name="$parenttypeFramePlayer">
 				<Size>
-					<AbsDimension x="18" y="18"/>
+					<AbsDimension x="20" y="20"/>
 				</Size>
 				<Anchors>
-					<Anchor point="TOPLEFT" relativePoint="TOPLEFT" relativeTo="$parentportraitFrame">
+					<Anchor point="BOTTOMLEFT" relativePoint="BOTTOMRIGHT" relativeTo="$parentportraitFrame">
 						<Offset>
-							<AbsDimension x="3" y="-3"/>
+							<AbsDimension x="2" y="2"/>
 						</Offset>
 					</Anchor>
 				</Anchors>
@@ -314,11 +306,13 @@
 			</Frame>
 			<Frame name="$parentcpFrame" inherits="XPerl_BorderStyleTemplate" hidden="true">
 				<Size>
-					<AbsDimension x="18" y="18"/>
+					<AbsDimension x="26" y="22"/>
 				</Size>
 				<Anchors>
-					<Anchor point="TOPLEFT" relativePoint="TOPLEFT" relativeTo="$parentportraitFrame">
-						<Offset><AbsDimension x="2" y="-2"/></Offset>
+					<Anchor point="TOPLEFT" relativePoint="TOPRIGHT" relativeTo="$parentlevelFrame">
+						<Offset>
+							<AbsDimension x="-4" y="0"/>
+						</Offset>
 					</Anchor>
 				</Anchors>
 				<Layers>

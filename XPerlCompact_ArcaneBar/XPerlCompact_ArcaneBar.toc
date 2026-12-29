@@ -1,16 +1,13 @@
-## Interface: 30300
-## Version: 1.0.0
-## Title: XPerl Compact — Полоса применения
-## Title-ruRU: XPerl Compact — Полоса применения
-## Title-zhCN: X-Perl |cffeda55f施法条|r
-## Title-zhTW: X-Perl |cffeda55f施法條|r 由 |cFFFF8080Ulcore@|r 開發
+﻿## Interface: 50400
+## Version: 2.0.0-alpha01
+## Title: XPerl Compact Reborn — Полоса применения
+## Title-ruRU: XPerl Compact Reborn — Полоса применения
 ## Notes: Gives player, pet, target, focus and party frames a casting bar.
+## Notes-itIT: Fornisce le barre di lancio alle altre finestre di X-Perl.
 ## Notes-ruRU: Отображение полосок применения игрока, питомца, цели, фокуса и группы.
 ## Notes-zhCN: 在玩家, 宠物, 目标, 焦点和队伍头像上增加施法条.
 ## Notes-zhTW: 給予玩家, 寵物, 目標, focus 以及隊伍框架施法條進度顯示.
-## Author: Ulcore@
+## Author: Ulcore@ (original: Zek)
 ## X-License: GNU GPL v3, 29 June 2007
-## X-Sirus-Category: 16
-## X-Sirus-Update: https://github.com/ulcoreulstu-street/XPerl-Compact/tree/main/XPerlCompact_ArcaneBar
 ## RequiredDeps: XPerlCompact
 XPerl_ArcaneBar.xml

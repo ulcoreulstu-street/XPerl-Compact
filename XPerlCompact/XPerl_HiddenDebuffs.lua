@@ -87,7 +87,7 @@ end
 function XPerl_HiddenDebuffs_Defaults()
 	return {
 		enable = true,
-		player = true,
+		player = false,
 		party = true,
 		target = true,
 		targettarget = true,
@@ -107,6 +107,7 @@ function XPerl_HiddenDebuffs_EnsureConfig(db)
 		nameLookupDirty = true
 	end
 	local cfg = db.hiddenDebuffs
+	cfg.player = false -- SecureAuraHeader on 5.4.8; leave player auras intact.
 	if (not cfg.buffs) then
 		cfg.buffs = {}
 		nameLookupDirty = true
@@ -394,23 +395,8 @@ function XPerl_HiddenDebuffs_RefreshUnitFrame(unitFrame)
 		return
 	end
 
-	-- Player buffs use XPerl_PlayerBuffs counts/cooldown override
-	if (unitFrame == XPerl_Player and XPerlDB and XPerlDB.player and XPerlDB.player.buffs and XPerlDB.player.buffs.enable) then
-		local pconf = XPerlDB.player
-		if (XPerl_Player_Buffs_PushCooldownConfig) then
-			XPerl_Player_Buffs_PushCooldownConfig()
-		end
-		XPerl_Unit_UpdateBuffs(unitFrame, pconf.buffs.count, pconf.buffs.count, 0, 0)
-		if (XPerl_Player_Buffs_PopCooldownConfig) then
-			XPerl_Player_Buffs_PopCooldownConfig()
-		end
-		if (XPerl_Player_Buffs_Position) then
-			XPerl_Player_Buffs_Position(unitFrame)
-		end
-		return
-	end
-
-	if (XPerl_Unit_UpdateBuffs) then
+	if unitFrame == XPerl_Player then return end
+	if XPerl_Unit_UpdateBuffs then
 		XPerl_Unit_UpdateBuffs(unitFrame, nil, nil, unitFrame.conf.buffs and unitFrame.conf.buffs.castable, unitFrame.conf.debuffs and unitFrame.conf.debuffs.curable)
 	end
 end
@@ -419,8 +405,8 @@ function XPerl_HiddenDebuffs_RefreshAll()
 	local frames = {
 		XPerl_Player, XPerl_Target, XPerl_TargetTarget, XPerl_Focus, XPerl_FocusTarget,
 	}
-	for i = 1, #frames do
-		XPerl_HiddenDebuffs_RefreshUnitFrame(frames[i])
+	for _, frame in pairs(frames) do
+		XPerl_HiddenDebuffs_RefreshUnitFrame(frame)
 	end
 	for i = 1, 4 do
 		XPerl_HiddenDebuffs_RefreshUnitFrame(_G["XPerl_party"..i])

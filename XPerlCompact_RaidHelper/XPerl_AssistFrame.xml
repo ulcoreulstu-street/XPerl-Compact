@@ -141,9 +141,6 @@
 					<OnMouseUp>
 						XPerl_Assists_MouseUp(XPerl_Assists_Frame, button, "targetFrame")
 					</OnMouseUp>
-					<OnEnter>
-						XPerl_Tutorial(11)
-					</OnEnter>
 					<OnSizeChanged>
 						XPerl_Target_Assists_ScrollChild_Targetting:SetWidth(XPerl_Target_Targetting_ScrollFrame:GetWidth() / XPerl_Target_Targetting_ScrollFrame:GetEffectiveScale())
 					</OnSizeChanged>
@@ -181,9 +178,6 @@
 					<OnMouseUp>
 						XPerl_Assists_MouseUp(XPerl_Assists_Frame, button)
 					</OnMouseUp>
-					<OnEnter>
-						XPerl_Tutorial(11)
-					</OnEnter>
 				</Scripts>
 			</ScrollFrame>
 
@@ -216,9 +210,9 @@
 	</Frame>
 
 	-- These two frames add to X-Perl UnitFrames. If X-Perl not loaded, then WoW will just ignore these without error
-	<Button name="XPerl_Player_TargettingFrame" parent="XPerlCompact_Player" enableMouse="true" text="0" hidden="true">
+	<Button name="XPerl_Player_TargettingFrame" parent="XPerl_Player" enableMouse="true" text="0" hidden="true">
 		<Size>
-			<AbsDimension x="20" y="18"/>
+			<AbsDimension x="27" y="20"/>
 		</Size>
 		<NormalFont style="GameFontNormalSmall"/>
 		<ButtonText name="$parenttext" setAllPoints="true"/>
@@ -226,18 +220,34 @@
 			<TexCoords left="0" right="0.25" top="0" bottom="0.5"/>
 		</HighlightTexture>
 		<Anchors>
-			<Anchor point="TOPLEFT" relativePoint="TOPLEFT" relativeTo="XPerl_PlayerportraitFrame">
+			<Anchor point="TOPRIGHT" relativePoint="TOPLEFT" relativeTo="XPerl_PlayerportraitFrame">
 				<Offset>
-					<AbsDimension x="2" y="-2"/>
+					<AbsDimension x="2" y="-19"/>
 				</Offset>
 			</Anchor>
 		</Anchors>
+		<Backdrop bgFile="Interface\Addons\XPerlCompact\Images\XPerl_FrameBack" edgeFile="Interface\Tooltips\UI-Tooltip-Border" tile="true">
+			<EdgeSize>
+				<AbsValue val="16"/>
+			</EdgeSize>
+			<TileSize>
+				<AbsValue val="32"/>
+			</TileSize>
+			<BackgroundInsets>
+				<AbsInset left="5" right="5" top="5" bottom="5"/>
+			</BackgroundInsets>
+		</Backdrop>
 		<Scripts>
 			<OnLoad>
 				if (XPerl_RegisterUnitText) then
 					XPerl_RegisterUnitText(self)
 				end
 			</OnLoad>
+			<OnClick>
+				XPerl_ToggleAssistsFrame("targetting")
+				XPerl_SetFrameSides()
+				XPerl_ShowAssists()
+			</OnClick>
 			<OnEnter>
 				local title
 				if (table.getn(XPerl_Assists_Frame.targetting) > 0 and XPerl_Assists_Frame.targetting[1][2] == "") then
@@ -278,12 +288,28 @@
 				</Offset>
 			</Anchor>
 		</Anchors>
+		<Backdrop bgFile="Interface\Addons\XPerlCompact\Images\XPerl_FrameBack" edgeFile="Interface\Tooltips\UI-Tooltip-Border" tile="true">
+			<EdgeSize>
+				<AbsValue val="16"/>
+			</EdgeSize>
+			<TileSize>
+				<AbsValue val="32"/>
+			</TileSize>
+			<BackgroundInsets>
+				<AbsInset left="5" right="5" top="5" bottom="5"/>
+			</BackgroundInsets>
+		</Backdrop>
 		<Scripts>
 			<OnLoad>
 				if (XPerl_RegisterUnitText) then
 					XPerl_RegisterUnitText(self)
 				end
 			</OnLoad>
+			<OnClick>
+				XPerl_ToggleAssistsFrame("assists")
+				XPerl_SetFrameSides()
+				XPerl_ShowAssists()
+			</OnClick>
 			<OnEnter>
 				local t = XPerl_MakeAssistsString(XPerl_Assists_Frame.assists, XPERL_TOOLTIP_ASSISTING)
 				t = "|c00FFFFFF"..t.."\r|c009F6000"..XPERL_TOOLTIP_HELP
@@ -386,16 +412,6 @@
 		<Scripts>
 			<OnLoad>
 				self:SetScript("OnUpdate", XPerl_RefreshAggro)
-				if (GetLocale() == "koKR") then
-					XPerl_AggroPlayer:SetFont("Fonts/K_Damage.TTF", 42, "THICKOUTLINE")
-					XPerl_AggroPet:SetFont("Fonts/K_Damage.TTF", 16, "THICKOUTLINE")
-				elseif (GetLocale() == "zhTW") then
-					XPerl_AggroPlayer:SetFont("Fonts/bKAI00M.TTF", 42, "THICKOUTLINE")
-					XPerl_AggroPet:SetFont("Fonts/bKAI00M.TTF", 16, "THICKOUTLINE")
-				elseif (GetLocale() == "zhCN") then
-					XPerl_AggroPlayer:SetFont("Fonts/ZYHei.ttf", 42, "THICKOUTLINE")
-					XPerl_AggroPet:SetFont("Fonts/ZYHei.ttf", 16, "THICKOUTLINE")
-				end
 			</OnLoad>
 			<OnHide>
 				self.playerFadeStart = nil
@@ -410,12 +426,12 @@
 		</Anchors>
 		<Layers>
 			<Layer level="OVERLAY">
-				<FontString name="$parentPlayer" outline="THICK" font="Fonts\FRIZQT__.TTF" justifyH="CENTER" text="XPERL_AGGRO_PLAYER" hidden="true">
+				<FontString name="$parentPlayer" outline="THICK" font="GameFont_Gigantic" justifyH="CENTER" text="XPERL_AGGRO_PLAYER" hidden="true">
 					<FontHeight>
 						<AbsValue val="42"/>
 					</FontHeight>
 				</FontString>
-				<FontString name="$parentPet" outline="THICK" font="Fonts\FRIZQT__.TTF" justifyH="CENTER" text="XPERL_AGGRO_PET" hidden="true">
+				<FontString name="$parentPet" outline="THICK" font="SystemFont_Huge1" justifyH="CENTER" text="XPERL_AGGRO_PET" hidden="true">
 					<Anchors>
 						<Anchor point="TOP" relativeTo="$parentPlayer" relativePoint="BOTTOM" />
 					</Anchors>

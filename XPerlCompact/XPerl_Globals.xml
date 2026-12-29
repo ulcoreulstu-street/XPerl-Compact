@@ -8,6 +8,7 @@
 	<Script file="localization.zhTW.lua"/>
 	<Script file="localization.koKR.lua"/>
 	<Script file="localization.ruRU.lua"/>
+	<Script file="localization.itIT.lua"/>
 	<Script file="XPerl_Globals.lua"/>
 	<Script file="XPerl_Init.lua"/>
 	<Script file="XPerl_Voice.lua"/>
@@ -53,7 +54,7 @@
 	<Frame name="XPerl_Globals">
 		<Scripts>
 			<OnLoad>
-				--self:RegisterEvent("ADDON_LOADED")
+				self:RegisterEvent("ADDON_LOADED")
 				self:RegisterEvent("PLAYER_LOGIN")
 				self:RegisterEvent("VARIABLES_LOADED")
 				self:RegisterEvent("PLAYER_REGEN_ENABLED")

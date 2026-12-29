@@ -13,24 +13,27 @@ XPerl_RequestConfig(function(new)
 			for k,v in pairs(PartyFrames) do
 				v.conf = pconf
 			end
-		end, "$Revision: 402 $")
+		end, "$Revision: 860 $")
 
 local percD = "%d"..PERCENT_SYMBOL
 
 local format = format
-local GetNumRaidMembers = GetNumRaidMembers
+
 local UnitHealth = UnitHealth
 local UnitHealthMax = UnitHealthMax
 local UnitIsConnected = UnitIsConnected
 local UnitIsDead = UnitIsDead
 local UnitIsDeadOrGhost = UnitIsDeadOrGhost
 local UnitIsGhost = UnitIsGhost
-local UnitMana = UnitMana
-local UnitManaMax = UnitManaMax
+local UnitPower = UnitPower
+local UnitPowerMax = UnitPowerMax
 local UnitName = UnitName
-local UnitPowerType = UnitPowerType
 local partyHeader
 local partyAnchor
+
+local GetNumSubgroupMembers = GetNumSubgroupMembers
+
+
 
 local XPerl_Party_HighlightCallback
 
@@ -39,20 +42,21 @@ local XPerl_Party_HighlightCallback
 ----------------------
 function XPerl_Party_Events_OnLoad(self)
 	-- Added UNIT_POWER/UNIT_MAXPOWER to events list for 4.0 (By PlayerLin)
-	local events = {"PLAYER_ENTERING_WORLD", "PARTY_MEMBER_ENABLE", "PARTY_MEMBER_DISABLE", "RAID_ROSTER_UPDATE", "PARTY_MEMBERS_CHANGED",
-			"UNIT_COMBAT", "UNIT_SPELLMISS", "UNIT_FACTION", "UNIT_DYNAMIC_FLAGS", "UNIT_FLAGS", "UNIT_AURA", "UNIT_PORTRAIT_UPDATE",
-			"UNIT_TARGET", "UNIT_RAGE", "UNIT_MAXRAGE", "UNIT_ENERGY", "UNIT_MAXENERGY", "UNIT_MANA", "UNIT_MAXMANA", "UNIT_RUNIC_POWER", "UNIT_MAXRUNIC_POWER",
-			"UNIT_POWER", "UNIT_MAXPOWER", "UNIT_HEALTH", "UNIT_MAXHEALTH", "UNIT_LEVEL", "UNIT_DISPLAYPOWER", "UNIT_NAME_UPDATE", "PLAYER_FLAGS_CHANGED",
+	local events = {"PLAYER_ENTERING_WORLD", "PARTY_MEMBER_ENABLE", "PARTY_MEMBER_DISABLE", "GROUP_ROSTER_UPDATED",
+			"UNIT_PHASE", "UNIT_COMBAT", "UNIT_SPELLMISS", "UNIT_FACTION", "UNIT_FLAGS", "UNIT_AURA", "UNIT_PORTRAIT_UPDATE",
+			"UNIT_TARGET", "UNIT_POWER", "UNIT_MAXPOWER", "UNIT_HEALTH_FREQUENT", "UNIT_MAXHEALTH", "UNIT_LEVEL", "UNIT_DISPLAYPOWER", "UNIT_NAME_UPDATE", "PLAYER_FLAGS_CHANGED",
 			"RAID_TARGET_UPDATE", "READY_CHECK", "READY_CHECK_CONFIRM", "READY_CHECK_FINISHED", "PLAYER_LOGIN", "UNIT_THREAT_LIST_UPDATE",
-			"PLAYER_TARGET_CHANGED"}
+			"PLAYER_TARGET_CHANGED","PARTY_LOOT_METHOD_CHANGED", "PET_BATTLE_OPENING_START","PET_BATTLE_CLOSE"}
 	for i,event in pairs(events) do
 		self:RegisterEvent(event)
 	end
-	pcall(function() self:RegisterEvent("GROUP_ROSTER_UPDATE") end)
 
 	partyHeader:UnregisterEvent("UNIT_NAME_UPDATE")			-- IMPORTANT! Fix for WoW 2.1 UNIT_NAME_UPDATE lockup issues
-	UIParent:UnregisterEvent("RAID_ROSTER_UPDATE")			-- IMPORTANT! Stops raid framerate lagging when members join/leave/zone
+	-- Reborn: leave the UIParent roster event registered for the built-in UI.
 
+	
+	self:RegisterEvent("GROUP_ROSTER_UPDATE")--Try detecting when we switch to raid.
+	
 	for i = 1,4 do
 		XPerl_BlizzFrameDisable(getglobal("PartyMemberFrame"..i))
 	end
@@ -66,6 +70,8 @@ end
 
 -- XPerl_Party_HighlightCallback
 function XPerl_Party_HighlightCallback(self, updateGUID)
+	if not updateGUID then return end
+
 	local f = XPerl_Party_GetUnitFrameByGUID(updateGUID)
 	if (f) then
 		XPerl_Highlight:SetHighlight(f, updateGUID)
@@ -178,8 +184,8 @@ function XPerl_Party_OnLoad(self)
 	self.hitIndicator.text:SetPoint("CENTER", self.portraitFrame, "CENTER", 0, 0)
 	CombatFeedback_Initialize(self, self.hitIndicator.text, 30)
 
-	XPerl_SecureUnitButton_OnLoad(self, self.partyid, nil, getglobal("PartyMemberFrame"..self:GetID().."DropDown"), getglobal("PartyMemberFrame" .. self:GetID()).menu)
-	XPerl_SecureUnitButton_OnLoad(self.nameFrame, self.partyid, nil, getglobal("PartyMemberFrame"..self:GetID().."DropDown"), getglobal("PartyMemberFrame" .. self:GetID()).menu)
+	XPerl_SecureUnitButton_OnLoad(self, self.partyid, nil, getglobal("PartyMemberFrame"..self:GetID().."DropDown"), XPerl_ShowGenericMenu)				--getglobal("PartyMemberFrame" .. self:GetID()).menu)
+	XPerl_SecureUnitButton_OnLoad(self.nameFrame, self.partyid, nil, getglobal("PartyMemberFrame"..self:GetID().."DropDown"), XPerl_ShowGenericMenu)	--getglobal("PartyMemberFrame" .. self:GetID()).menu)
 
 	self.time = 0
 	self.flagsCheck = 0
@@ -228,7 +234,7 @@ function XPerl_Party_UpdateHealth(self)
 		return
 	end
 	local partyid = self.partyid
-	local Partyhealth, Partyhealthmax = XPerl_UnitHealth(partyid), UnitHealthMax(partyid)
+	local Partyhealth, Partyhealthmax = UnitHealth(partyid), UnitHealthMax(partyid)
 	local reason
 
 	if (self.feigning and not UnitIsFeignDeath(partyid)) then
@@ -480,20 +486,16 @@ local function UpdateAssignedRoles(self)
 		-- According to http://forums.worldofwarcraft.com/thread.html?topicId=26560499864
 		-- this is the new way to check for roles
 		-- Port this from XPerl_Player.lua by PlayerLin
-		if select(4, _G.GetBuildInfo()) >= 40000 then
-			role = UnitGroupRolesAssigned(unit)
-			isTank = false;
-			isHealer = false;
-			isDamage = false;
-			if role == "TANK" then
-				isTank = true
-			elseif role == "HEALER" then
-				isHealer = true
-			elseif role == "DAMAGER" then
-				isDamage = true
-			end
-		else
-			isTank, isHealer, isDamage = UnitGroupRolesAssigned(unit)
+		role = UnitGroupRolesAssigned(unit)
+		isTank = false;
+		isHealer = false;
+		isDamage = false;
+		if role == "TANK" then
+			isTank = true
+		elseif role == "HEALER" then
+			isHealer = true
+		elseif role == "DAMAGER" then
+			isDamage = true
 		end
 	end
 
@@ -503,11 +505,11 @@ local function UpdateAssignedRoles(self)
 	elseif (self.nameFrame.leaderIcon:IsShown()) then
 		icon:SetPoint("LEFT", self.nameFrame.leaderIcon, "RIGHT")
 	else
-		icon:SetPoint("TOPLEFT", 5, 5)
+		icon:SetPoint("TOPLEFT", 10, 5)
 	end
 
 	-- role icons option check by playerlin
-        if (conf.xperlOldroleicons) then
+        if (conf and conf.xperlOldroleicons) then
                 if isTank then
                         icon:SetTexture("Interface\\GroupFrame\\UI-Group-MainTankIcon")
                         icon:Show()
@@ -545,29 +547,46 @@ local function UpdateAllAssignedRoles()
 	end
 end
 
+-- UpdatePhaseIndicators
+local function UpdatePhasingDisplays(self)
+	local unit = self.partyid
+	local inPhase = UnitInPhase(unit);
+	
+	if ( inPhase or not UnitExists(unit) or not UnitIsConnected(unit)) then
+		self.phasingIcon:Hide();
+	else
+		self.phasingIcon:Show();
+	end
+end
+
 -- XPerl_Party_UpdateLeader
 local function XPerl_Party_UpdateLeader(self)
-	if ("party"..GetPartyLeaderIndex() == self.partyid) then
+	
+	if (UnitIsGroupLeader(self.partyid)) then
 		self.nameFrame.leaderIcon:Show()
 	else
 		self.nameFrame.leaderIcon:Hide()
 	end
 
+	
 	local lootMethod
 	local lootMaster
-	lootMethod, lootMaster = GetLootMethod()
-	if (self.partyid == "party"..(lootMaster or "nil")) then
-		self.nameFrame.masterIcon:Show()
-	else
-		self.nameFrame.masterIcon:Hide()
+	lootMethod, lootMaster,raidLootMaster = GetLootMethod()
+	
+	if (lootMethod == "master" and lootMaster) then
+		if (self.partyid == "party"..lootMaster) then
+			self.nameFrame.masterIcon:Show()
+		else
+			self.nameFrame.masterIcon:Hide()
+		end	
 	end
-
-	UpdateAssignedRoles(self)
+	-- Removed the call to UpdateAllAssignedRoles because UpdateLeader() is called by UpdateDisplay()
+	-- and UpdateDisplay() already call the UpdateAssignedRoles() function
 end
 
 -- XPerl_Party_UpdatePVP
 local function XPerl_Party_UpdatePVP(self)
-	local pvp = pconf.pvpIcon and (UnitIsPVP(self.partyid) and UnitFactionGroup(self.partyid)) or (UnitIsPVPFreeForAll(self.partyid) and "FFA")
+	local pvp = pconf.pvpIcon and ((UnitIsPVPFreeForAll(self.partyid) and "FFA") or (UnitIsPVP(self.partyid) and (UnitFactionGroup(self.partyid) ~= "Neutral") and UnitFactionGroup(self.partyid)))
 	if (pvp) then
 		self.nameFrame.pvpIcon:SetTexture("Interface\\TargetingFrame\\UI-PVP-"..pvp)
 		self.nameFrame.pvpIcon:Show()
@@ -615,21 +634,35 @@ local function XPerl_Party_UpdateMana(self)
 	if (self.afk and not UnitIsAFK(self.partyid)) then
 		XPerl_Party_UpdatePlayerFlags(self)
 	end
+	
+	local pType = XPerl_GetDisplayedPowerType(self.partyid);
+	
+	local Partymana = UnitPower(self.partyid, pType)
+	local Partymanamax = UnitPowerMax(self.partyid, pType)
 
-	local Partymana = UnitMana(self.partyid)
-	local Partymanamax = UnitManaMax(self.partyid)
-
+	--Begin 4.3 division by 0 work around to ensure we don't divide if max is 0
+	local percent
+	if Partymana > 0 and Partymanamax == 0 then--We have current mana but max mana failed.
+		Partymanamax = Partymana--Make max mana at least equal to current health
+		percent = 100--And percent 100% cause a number divided by itself is 1, duh.
+	elseif Partymana == 0 and Partymanamax == 0 then--Probably doesn't use mana or is oom?
+		percent = 0--So just automatically set percent to 0 and avoid division of 0/0 all together in this situation.
+	else
+		percent = Partymana / Partymanamax--Everything is dandy, so just do it right way.
+	end
+	--end division by 0 check
+--[[
 	if (Partymanamax == 1 and Partymana > Partymanamax) then
 		Partymanamax = Partymana
-	end
+	end--]]
 
 	self.statsFrame.manaBar:SetMinMaxValues(0, Partymanamax)
 	self.statsFrame.manaBar:SetValue(Partymana)
 
-	if (UnitPowerType(self.partyid)>=1) then
+	if (XPerl_GetDisplayedPowerType(self.partyid)>=1) then
 		self.statsFrame.manaBar.percent:SetText(Partymana)
 	else
-		self.statsFrame.manaBar.percent:SetFormattedText(percD, 100 * max(0, Partymana / Partymanamax))
+		self.statsFrame.manaBar.percent:SetFormattedText(percD, 100 * percent)
 	end
 
 	--if (pconf.values) then
@@ -658,16 +691,16 @@ local function XPerl_Party_UpdateRange(self, overrideUnit)
 			self.nameFrame.rangeIcon:Show()
 			self.nameFrame.rangeIcon:SetAlpha(1)
 		end
-		if (UnitInVehicle(self.partyid) and pconf.range30yard) then--Not sure if this is proper way to do it, so this pretty much forces anyone in a vehicle to show out of range.
-			self.nameFrame.rangeIcon:Show()
-			self.nameFrame.rangeIcon:SetAlpha(1)
-		end
+		--if (UnitInVehicle(self.partyid) and pconf.range30yard) then--Not sure if this is proper way to do it, so this pretty much forces anyone in a vehicle to show out of range.
+		--	self.nameFrame.rangeIcon:Show()
+		--	self.nameFrame.rangeIcon:SetAlpha(1)
+		--end
 	end
 end
 
 -- XPerl_Party_SingleGroup
 function XPerl_Party_SingleGroup()
-	local num = GetNumRaidMembers()
+	local num = GetNumGroupMembers()
 	if (num > 5) then
 		return
 	end
@@ -683,32 +716,22 @@ end
 -- CheckRaid
 local function CheckRaid()
 	if (InCombatLockdown()) then
-		XPerl_QueueOutOfCombat(CheckRaid)
-		return
-	end
-	partyAnchor:StopMovingOrSizing()
-
-	local singleGroup = XPerl_Party_SingleGroup()
-	if (not pconf or (pconf.inRaid or (pconf.smallRaid and singleGroup) or GetNumRaidMembers() == 0)) then
-		if (not partyHeader:IsShown()) then
-			partyHeader:Show()
-		end
+		XPerl_OutOfCombatQueue[CheckRaid] = false
 	else
-		if (partyHeader:IsShown()) then
-			partyHeader:Hide()
+		partyAnchor:StopMovingOrSizing()
+		
+		--print("called");
+		local singleGroup = XPerl_Party_SingleGroup()
+		
+		if (not pconf or (pconf.inRaid or (pconf.smallRaid and singleGroup)  or (GetNumGroupMembers() > 0 and not IsInRaid() ))) then -- or GetNumGroupMembers() > 0
+			if (not partyHeader:IsShown()) then
+				partyHeader:Show()
+			end
+		else
+			if (partyHeader:IsShown()) then
+				partyHeader:Hide()
+			end
 		end
-	end
-end
-
--- Roster join/leave: visibility + display only (not full layout Set_Bits).
-function XPerl_Party_RosterRefresh()
-	if (InCombatLockdown()) then
-		XPerl_QueueOutOfCombat(XPerl_Party_RosterRefresh)
-		return
-	end
-	CheckRaid()
-	if (XPerl_Party_UpdateDisplayAll) then
-		XPerl_Party_UpdateDisplayAll()
 	end
 end
 
@@ -721,7 +744,18 @@ local function XPerl_Party_TargetUpdateHealth(self)
 
 	tf.healthBar:SetMinMaxValues(0, hpMax)
 	tf.healthBar:SetValue(hp)
-	tf.healthBar.text:SetFormattedText(percD, 100 * hp / hpMax)	-- XPerl_Percent[floor(100 * hp / hpMax)])
+	--Begin 4.3 division by 0 work around to ensure we don't divide if max is 0
+	local percent
+	if UnitIsDeadOrGhost(self.targetid) or (hp == 0 and hpMax == 0) then--Probably dead target
+		percent = 0--So just automatically set percent to 0 and avoid division of 0/0 all together in this situation.
+	elseif hp > 0 and hpMax == 0 then--We have current ho but max hp failed.
+		hpMax = hp--Make max hp at least equal to current health
+		percent = 100--And percent 100% cause a number divided by itself is 1, duh.
+	else
+		percent = hp / hpMax--Everything is dandy, so just do it right way.
+	end
+	--end division by 0 check
+	tf.healthBar.text:SetFormattedText(percD, 100 * percent)	-- XPerl_Percent[floor(100 * hp / hpMax)])
 	tf.healthBar.text:Show()
 
 	if (UnitIsDeadOrGhost(self.targetid)) then
@@ -734,7 +768,7 @@ local function XPerl_Party_TargetUpdateHealth(self)
 		end
 	else
 		--XPerl_ColourHealthBar(self.targetFrame, hp / hpMax, self.targetid)
-		XPerl_SetSmoothBarColor(self.targetFrame.healthBar, hp / hpMax)
+		XPerl_SetSmoothBarColor(self.targetFrame.healthBar, percent)
 	end
 
 	if (UnitAffectingCombat(self.targetid)) then
@@ -743,9 +777,10 @@ local function XPerl_Party_TargetUpdateHealth(self)
 	else
         tf.combatIcon:Hide()
 	end
-
-	if (pconf.pvpIcon and UnitIsPVP(self.targetid)) then
-		tf.pvpIcon:SetTexture("Interface\\TargetingFrame\\UI-PVP-"..(UnitFactionGroup(self.targetid) or "FFA"))
+	
+	local pvp = pconf.pvpIcon and ((UnitIsPVPFreeForAll(self.targetid) and "FFA") or (UnitIsPVP(self.targetid) and (UnitFactionGroup(self.targetid) ~= "Neutral") and UnitFactionGroup(self.targetid)))
+	if (pvp) then
+		tf.pvpIcon:SetTexture("Interface\\TargetingFrame\\UI-PVP-"..pvp)
 		tf.pvpIcon:Show()
 	else
 		tf.pvpIcon:Hide()
@@ -755,6 +790,7 @@ end
 -- XPerl_Party_TargetRaidIcon
 local function XPerl_Party_TargetRaidIcon(self)
 	XPerl_Update_RaidIcon(self.targetFrame.raidIcon, self.partyid.."target")
+	XPerl_Update_RaidIcon(self.nameFrame.raidIcon, self.partyid)
 end
 
 -- XPerl_Party_UpdateTarget
@@ -773,7 +809,7 @@ local function XPerl_Party_UpdateTarget(self)
 end
 
 -- XPerl_Party_OnUpdate
-function XPerl_Party_OnUpdate(self, elapsed)
+function XPerl_Party_OnUpdate(self, elapsed, ...)
 	if (not self.partyid) then
 		return
 	end
@@ -781,7 +817,7 @@ function XPerl_Party_OnUpdate(self, elapsed)
 	CombatFeedback_OnUpdate(self, elapsed)
 
 	if (self.PlayerFlash) then
-		XPerl_Party_CombatFlash(self, arg1, false)
+		XPerl_Party_CombatFlash(self, elapsed, false)
 	end
 
 	self.time = self.time + elapsed
@@ -849,8 +885,11 @@ function XPerl_Party_UpdateDisplay(self, less)
 	if (self.conf and self.partyid and UnitExists(self.partyid)) then
 		self.afk, self.dnd = nil,nil
 		XPerl_Party_UpdateName(self)
+		XPerl_Party_TargetRaidIcon(self)
 		XPerl_Party_UpdateLeader(self)
 		XPerl_Party_UpdateClass(self)
+		UpdateAssignedRoles(self)
+		UpdatePhasingDisplays(self)
 
 		if (not less) then
 			XPerl_SetManaBarType(self)
@@ -890,15 +929,62 @@ XPerl_ShowMessage("EXTRA EVENT")
 end
 
 -- PARTY_LEADER_CHANGED
-function XPerl_Party_Events:PARTY_LEADER_CHANGED()
-	for i,frame in pairs(PartyFrames) do
-		if (frame.partyid) then
-			XPerl_Party_UpdateLeader(frame)
+-- fix by Sontix this portion of code was never called becuse the even PARTY_LEDAER_CHANGED is not registered
+-- because Xperl rearrange the party members order to keep always on top the leader, UpdateDisplay() was need
+-- to not mess-up party frame 
+-- (in that function the Leader Icon is updated, so there's no need to listen to this event)
+-- function XPerl_Party_Events:PARTY_LEADER_CHANGED()
+--	for i,frame in pairs(PartyFrames) do
+--		if (frame.partyid) then
+-- 			XPerl_Party_UpdateLeader(frame)
+-- 		end
+-- 	end
+-- end
+
+function XPerl_Party_Events:GROUP_ROSTER_UPDATE()
+	CheckRaid()
+end
+
+function XPerl_Party_Events:PARTY_LOOT_METHOD_CHANGED()
+	
+	local lootMethod, pindex,rindex = GetLootMethod()
+	
+	if (lootMethod == "master") then
+	
+		for i,frame in pairs(PartyFrames) do
+			if (frame.partyid) then
+			
+				if (rindex == nil) then
+					if (frame.partyid == "party"..pindex) then
+						frame.nameFrame.masterIcon:Show()
+					else
+						frame.nameFrame.masterIcon:Hide()
+					end	
+				else
+					--If we are also in a raid group
+					if (UnitIsUnit("raid"..rindex,frame.partyid)) then
+						frame.nameFrame.masterIcon:Show()
+					else
+						frame.nameFrame.masterIcon:Hide()
+					end	
+					
+				end
+			end
 		end
 	end
 end
 
-XPerl_Party_Events.PARTY_LOOT_METHOD_CHANGED	= XPerl_Party_Events.PARTY_LEADER_CHANGED
+function XPerl_Party_Events:PET_BATTLE_OPENING_START()
+	for k,v in pairs(PartyFrames) do
+		v:Hide()
+	end
+end
+
+function XPerl_Party_Events:PET_BATTLE_CLOSE()
+	for k,v in pairs(PartyFrames) do
+		v:Show()
+	end
+end
 
 -- RAID_TARGET_UPDATE
 function XPerl_Party_Events:RAID_TARGET_UPDATE()
@@ -922,23 +1008,25 @@ XPerl_Party_Events.READY_CHECK_CONFIRM = XPerl_Party_Events.READY_CHECK
 XPerl_Party_Events.READY_CHECK_FINISHED = XPerl_Party_Events.READY_CHECK
 
 -- UNIT_COMBAT
-function XPerl_Party_Events:UNIT_COMBAT()
+function XPerl_Party_Events:UNIT_COMBAT(...)
+	local action, descriptor, damage, damageType = select(1, ...)
+	
 	if (pconf.hitIndicator and pconf.portrait) then
-		CombatFeedback_OnCombatEvent(self, arg2, arg3, arg4, arg5)
+		CombatFeedback_OnCombatEvent(self, action, descriptor, damage, damageType)
 	end
 
 	XPerl_Party_UpdateCombat(self)
-	if (arg2 == "HEAL") then
+	if (action == "HEAL") then
 		XPerl_Party_CombatFlash(self, 0, true, true)
-	elseif (arg4 and arg4 > 0) then
+	elseif (damage and damage > 0) then
 		XPerl_Party_CombatFlash(self, 0, true)
 	end
 end
 
 -- UNIT_SPELLMISS
-function XPerl_Party_Events:UNIT_SPELLMISS()
+function XPerl_Party_Events:UNIT_SPELLMISS(...)
 	if (pconf.hitIndicator and pconf.portrait) then
-		CombatFeedback_OnSpellMissEvent(self, arg2)
+		CombatFeedback_OnSpellMissEvent(self, ...)
 	end
 end
 
@@ -947,22 +1035,24 @@ function XPerl_Party_Events:UNIT_HEALTH()
 	XPerl_Party_UpdateHealth(self)
 end
 
--- PARTY_MEMBER_ENABLE
-function XPerl_Party_Events:PARTY_MEMBER_ENABLE()
-	for k,v in pairs(PartyFrames) do
-		if (v.partyid) then
-			XPerl_Party_UpdateDisplay(v)
-		end
-		--v.afk, v.dnd = nil,nil
-		--XPerl_Party_UpdateHealth(v)
-		--XPerl_Party_UpdatePlayerFlags(v)
-		--XPerl_Party_UpdateCombat(v)
-		--XPerl_Party_UpdateTarget(v)
-		--XPerl_Party_Buff_UpdateAll(v)	-- 2.2.5 added this because Blizzard aren't sending an update event when you gain/lose buff timers for ppl who go out of range
-	end
+-- UNIT_HEALTH, UNIT_MAXHEALTH
+function XPerl_Party_Events:UNIT_HEALTH_FREQUENT()
+	XPerl_Party_UpdateHealth(self)
 end
 
-XPerl_Party_Events.PARTY_MEMBER_DISABLE	= XPerl_Party_Events.PARTY_MEMBER_ENABLE
+-- PARTY_MEMBER_ENABLE
+function XPerl_Party_Events:PARTY_MEMBER_ENABLE()
+	XPerl_Party_UpdateDisplayAll()
+	--fix by Sontix this portion of code was a duplicate of UpdateDisplayAll()
+	--for k,v in pairs(PartyFrames) do
+	--	if (v.partyid) then
+	--		XPerl_Party_UpdateDisplay(v)
+	--	end
+	--end
+end
+
+XPerl_Party_Events.PARTY_MEMBER_DISABLE = XPerl_Party_Events.PARTY_MEMBER_ENABLE
+XPerl_Party_Events.UNIT_PHASE = XPerl_Party_Events.PARTY_MEMBER_ENABLE
 
 -- UNIT_MAXHEALTH
 function XPerl_Party_Events:UNIT_MAXHEALTH()
@@ -991,20 +1081,21 @@ end
 
 -- PLAYER_ENTERING_WORLD
 function XPerl_Party_Events:PLAYER_ENTERING_WORLD()
-	UIParent:UnregisterEvent("RAID_ROSTER_UPDATE")	-- Re-do, in case
+	-- Reborn: leave the UIParent roster event registered for the built-in UI.
 	if (not startupDone) then
 		startupDone = true
 		XPerl_ProtectedCall(XPerl_Party_SetInitialAttributes)
 		CheckRaid()
 	end
-	XPerl_Party_Events:PARTY_MEMBER_ENABLE()
+	-- The is no need to call a funtion just to call another one it's a waste fo resources...call it directly.
+	--XPerl_Party_Events:PARTY_MEMBER_ENABLE()
+	XPerl_Party_UpdateDisplayAll()
 end
 
--- RAID_ROSTER_UPDATE
-function XPerl_Party_Events:RAID_ROSTER_UPDATE()
+-- GROUP_ROSTER_UPDATED
+function XPerl_Party_Events:GROUP_ROSTER_UPDATED()
 	CheckRaid()
 end
-XPerl_Party_Events.GROUP_ROSTER_UPDATE = XPerl_Party_Events.RAID_ROSTER_UPDATE
 
 -- XPerl_Party_GetUnitFrameByUnit
 function XPerl_Party_GetUnitFrameByUnit(unitid)
@@ -1022,9 +1113,9 @@ do
 	end
 
 	local function BuildGuidMap()
-		if (GetNumPartyMembers() > 0) then
+		if (GetNumSubgroupMembers() > 0) then
 			rosterGuids = XPerl_GetReusableTable()
-			for i = 1,GetNumPartyMembers() do
+			for i = 1,GetNumSubgroupMembers() do
 				local guid = UnitGUID("party"..i)
 				if (guid) then
 					rosterGuids[guid] = "party"..i
@@ -1035,44 +1126,28 @@ do
 		end
 	end
 
-	function XPerl_Party_Events:PARTY_MEMBERS_CHANGED()
+	function XPerl_Party_Events:GROUP_ROSTER_UPDATE()
 		BuildGuidMap()
 		checkRaidNextUpdate = 3
 		CheckRaid()
-		UpdateAllAssignedRoles()
+		XPerl_SetHighlights()
+		XPerl_Party_UpdateDisplayAll()
 	end
 end
 
-XPerl_Party_Events.PLAYER_LOGIN = XPerl_Party_Events.PARTY_MEMBERS_CHANGED
+XPerl_Party_Events.PLAYER_LOGIN = XPerl_Party_Events.GROUP_ROSTER_UPDATE
 
 -- UNIT_PORTRAIT_UPDATE
 function XPerl_Party_Events:UNIT_PORTRAIT_UPDATE()
 	XPerl_Unit_UpdatePortrait(self)
 end
 
--- WoW 4.0 UNIT_POWER change. (Added by PlayerLin)
--- New UNIT_Power shit for 4.0 and later.
-
--- UNIT_POWER / UNIT_MAXPOWER (4.0 and later only)
+-- UNIT_POWER / UNIT_MAXPOWER
 function XPerl_Party_Events:UNIT_POWER()
         XPerl_Party_UpdateMana(self)
 end
 
 XPerl_Party_Events.UNIT_MAXPOWER = XPerl_Party_Events.UNIT_POWER
-
--- WoW 3.3.5 or older.
--- UNIT_MANA
-function XPerl_Party_Events:UNIT_MANA()
-	XPerl_Party_UpdateMana(self)
-end
-
-XPerl_Party_Events.UNIT_MAXMANA		= XPerl_Party_Events.UNIT_MANA
-XPerl_Party_Events.UNIT_RAGE		= XPerl_Party_Events.UNIT_MANA
-XPerl_Party_Events.UNIT_MAXRAGE		= XPerl_Party_Events.UNIT_MANA
-XPerl_Party_Events.UNIT_ENERGY		= XPerl_Party_Events.UNIT_MANA
-XPerl_Party_Events.UNIT_MAXENERGY	= XPerl_Party_Events.UNIT_MANA
-XPerl_Party_Events.UNIT_RUNIC_POWER = XPerl_Party_Events.UNIT_MANA
-XPerl_Party_Events.UNIT_MAXRUNIC_POWER = XPerl_Party_Events.UNIT_MANA
 
 -- UNIT_DISPLAYPOWER
 function XPerl_Party_Events:UNIT_DISPLAYPOWER()
@@ -1114,11 +1189,16 @@ function XPerl_Party_Events:UNIT_FACTION(unit)
 end
 
 XPerl_Party_Events.UNIT_FLAGS = XPerl_Party_Events.UNIT_FACTION
-XPerl_Party_Events.UNIT_DYNAMIC_FLAGS = XPerl_Party_Events.UNIT_FACTION
 
 function XPerl_Party_Events:UNIT_TARGET()
 	XPerl_Party_UpdateTarget(self)
 	updatePartyThreat(true)
+end
+
+function XPerl_Party_Events:UNIT_HEAL_PREDICTION(unit)
+	if (unit == self.partyid) then
+		XPerl_SetExpectedHealth(self)
+	end
 end
 
 ---- Moving stuff ----
@@ -1191,8 +1271,7 @@ end
 -- XPerl_Party_Set_Bits
 function XPerl_Party_Set_Bits1(self)
 	if (InCombatLockdown()) then
-		-- One full Set_Bits covers all party slots; do not stack per-frame Set_Bits1.
-		XPerl_QueueOutOfCombat(XPerl_Party_Set_Bits)
+		XPerl_OutOfCombatQueue[XPerl_Party_Set_Bits1] = self
 		return
 	end
 
@@ -1512,7 +1591,7 @@ end
 -- XPerl_Party_Set_Bits
 function XPerl_Party_Set_Bits()
 	if (InCombatLockdown()) then
-		XPerl_QueueOutOfCombat(XPerl_Party_Set_Bits)
+		XPerl_OutOfCombatQueue[XPerl_Party_Set_Bits] = false
 		return
 	end
 
@@ -1528,11 +1607,12 @@ function XPerl_Party_Set_Bits()
 		end
 	end
 
-	if (startupDone) then
-		partyHeader:Hide()
-		XPerl_Party_SetMainAttributes()
-		CheckRaid()
+	if (conf.highlight.enable and conf.highlight.HEAL) then
+		XPerl_Party_Events_Frame:RegisterEvent("UNIT_HEAL_PREDICTION")
+	else
+		XPerl_Party_Events_Frame:UnregisterEvent("UNIT_HEAL_PREDICTION")
 	end
+
 	XPerl_Party_SetInitialAttributes()
 
 	if (XPerl_Party_AnchorVirtual:IsShown()) then

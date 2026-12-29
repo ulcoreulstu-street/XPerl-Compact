@@ -1,41 +1,19 @@
-# XPerl Compact
+# XPerl Compact Reborn
 
-**XPerl Compact** is a standalone, Sirus-focused edition of X-Perl UnitFrames for World of Warcraft 3.3.5a.
+Experimental **2.0.0-alpha01** port for WoW 5.4.8 (Interface 50400), Sirus Reborn. This branch is separate from the stable 3.3.5a edition on main.
 
-- **Version:** 1.0.0
-- **Maintainer / compact edition author:** Ulcore@
-- **Target client:** Sirus, Interface 30300
-- **License:** GNU GPL v3
-
-## Features
-
-- Compact unit frames for player, target, pet, party and raid.
-- Health, mana, buffs, debuffs, cast bars and related frame information.
-- Raid tools and configurable unit-frame behavior.
-- Sirus-specific compatibility and compact-layout changes.
+Based on X-Perl 3.7.5 r860 and the Reborn compatibility Alpha 01 that Anton tested on build 18414. The Compact layer adapts portrait level badges, target class/combo layout, named account-wide profiles (full settings and frame positions), scale slider synchronization, and configurable buff/debuff filtering for ordinary unit frames. The 5.4.8 modules and native heal prediction are retained. Player aura filtering is intentionally disabled because the 5.4.8 player aura module uses secure headers. The WotLK-specific custom absorption overlay, HD model adjustments and experimental extended aura limits are not ported in this alpha.
 
 ## Installation
 
-1. Close the game.
-2. Extract all `XPerlCompact*` folders from the release archive into `World of Warcraft Sirus/Interface/AddOns/`.
-3. Enable the required modules in the AddOns list.
-4. Open settings with `/xperl`.
+Close Reborn, back up its WTF folder and move aside all existing XPerl and XPerlCompact folders from that client's Interface/AddOns. Copy all 16 XPerlCompact* directories to Interface/AddOns and enable the needed modules. Use /xperl for settings and /xpreborn for read-only diagnostics. Do not install alongside other X-Perl variants; the global frame identifiers overlap. Do not overwrite your stable 3.3.5a install or import its profile SavedVariables directly. Launcher update URLs remain disabled on this branch while testing.
 
-Do not install XPerl Compact alongside another X-Perl installation or another X-Perl fork. The code retains internal XPerl global identifiers and saved-variable names for continuity, so running both at once can cause conflicts. Back up your `WTF` folder before replacing an existing installation.
+Create and save a named profile in the Profiles tab or bottom-left profile list. Load that same name on another character to apply settings and positions. Existing legacy position-only list entries still load only positions. The bottom-right character settings copy remains available. Configuration can be shared or character-specific per the existing Individual Settings checkbox.
 
-## Modules
+## Testing
 
-- `XPerlCompact` — core
-- `XPerlCompact_Options` — configuration interface
-- `XPerlCompact_Player`, `XPerlCompact_Target`, `XPerlCompact_Party`, `XPerlCompact_RaidFrames` — unit and raid frames
-- Other `XPerlCompact_*` folders — pets, cast bars, raid tools and optional features
-
-## Sirus Launcher updates
-
-Each module TOC contains an `X-Sirus-Update` URL pointing to its corresponding folder in this repository. The launcher should track each module from GitHub.
+From the repository root, run `texlua tests/test_startup.lua all`, `texlua tests/test_startup.lua mixed`, `texlua tests/test_startup.lua none` and `texlua tests/test_profiles.lua`. These use mocked WoW API calls; they do not replace in-client tests. Check login, target swapping, focus, group/raid, combat, scale, profiles across fresh characters, and aura filtering in Reborn before promotion to a public release.
 
 ## Credits and license
 
-Based on **X-Perl UnitFrames** by **Zek (Nymbia)**, with subsequent community-maintained code and the Sirus adaptation lineage associated with **Sesqiwake**. **Ulcore@** maintains this separate Compact edition and its Sirus-specific changes.
-
-This project is distributed under **GNU General Public License v3**. The complete license is included as `XPerlCompact/LICENSE.txt`. Original copyright and license notices are retained in the source files.
+Original X-Perl UnitFrames by Zek (Nymbia) and community maintainers. Sirus adaptation lineage associated with Sesqiwake; Compact edition maintained by Ulcore@. Distributed under GNU GPL v3; see XPerlCompact/LICENSE.txt. Original notices retained.

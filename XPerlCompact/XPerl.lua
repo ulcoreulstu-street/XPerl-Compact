@@ -5,10 +5,11 @@
 local conf
 local percD	= "%d"..PERCENT_SYMBOL
 local perc1F = "%.1f"..PERCENT_SYMBOL
-XPerl_RequestConfig(function(New) conf = New end, "$Revision: 401 $")
-XPerl_SetModuleRevision("$Revision: 401 $")
 
--- Some local copies for speed
+XPerl_RequestConfig(function(New) conf = New end, "$Revision: 854 $")
+XPerl_SetModuleRevision("$Revision: 854 $")
+
+--Some local copies for speed
 local strsub = strsub
 local format = format
 local cos, sin, abs = cos, sin, abs
@@ -31,8 +32,8 @@ local UnitIsTapped = UnitIsTapped
 local UnitIsVisible = UnitIsVisible
 local UnitPlayerControlled = UnitPlayerControlled
 local UnitReaction = UnitReaction
-local GetNumRaidMembers = GetNumRaidMembers
-local GetNumPartyMembers = GetNumPartyMembers
+local GetNumGroupMembers = GetNumGroupMembers
+local GetNumSubgroupMembers = GetNumSubgroupMembers
 local GetRaidRosterInfo = GetRaidRosterInfo
 local largeNumDiv = XPERL_LOC_LARGENUMDIV
 local largeNumTag = XPERL_LOC_LARGENUMTAG
@@ -42,7 +43,12 @@ local hugeNumDiv10 = hugeNumDiv * 10
 local largeNumDiv100 = largeNumDiv * 100
 local ArcaneExclusions = XPerl_ArcaneExclusions
 local GetDifficultyColor = GetDifficultyColor or GetQuestDifficultyColor
-local is_cata = select(4, _G.GetBuildInfo()) >= 40000
+
+--[===[@debug@
+local function d(...)
+	ChatFrame1:AddMessage(format(...))
+end
+--@end-debug@]===]
 
 ------------------------------------------------------------------------------
 -- Re-usable tables
@@ -111,12 +117,6 @@ XPerlColourTable = setmetatable({},{
 	end
 })
 
--- Dummy Tutorial function if it's not enabled
-if (not XPerl_Tutorial) then
-	function XPerl_Tutorial()
-	end
-end
-
 --XPerl_Percent = setmetatable({},
 --	{__mode = "kv",
 --	__index = function(self, i)
@@ -180,6 +180,11 @@ XPerl_AnchorList = {"TOP", "LEFT", "BOTTOM", "RIGHT"}
 -- FindABandage()
 local function FindABandage()
 	local bandages = {
+		[72986] = true, -- Heavy Windwool Bandage
+		[72985] = true, -- Windwool Bandage
+		[53051] = true, -- Dense Embersilk Bandage
+		[53050] = true, -- Heavy Embersilk Bandage
+		[53049] = true, -- Embersilk Bandage
 		[34722] = true, -- Heavy Frostweave Bandage
 		[34721] = true,	-- Frostweave Bandage
 		[21991] = true, -- Heavy Netherweave Bandage
@@ -205,39 +210,6 @@ end
 
 local playerClass
 
--- Sirus docs: CheckInteractDistance / UnitInRange return bool; classic often 1/nil.
-local function ResultInRange(v)
-	return v == true or v == 1
-end
-
--- Yard proxies via IsItemInRange (same IDs DBM uses on this client). Prefer items over
--- interact APIs: on Sirus those are bool and/or stuck, which broke old `range ~= 1` checks.
-local RANGE_YARD_ITEMS = {
-	[3] = 34368,	-- ~10m (Interact10 / duel index)
-	[1] = 18904,	-- ~35m ≈ Interact30
-	[5] = 32698,	-- ~48m ≈ Interact40 (UnitInRange fallback)
-}
-
-local function CacheRangeYardItems()
-	for _, itemId in pairs(RANGE_YARD_ITEMS) do
-		GetItemInfo(itemId)
-	end
-end
-
-local function FixedYardInRange(unit, interact)
-	local itemId = RANGE_YARD_ITEMS[interact]
-	if (itemId) then
-		local ir = IsItemInRange(itemId, unit)
-		if (ir ~= nil) then
-			return ResultInRange(ir)
-		end
-	end
-	if (interact == 5) then
-		return ResultInRange(UnitInRange(unit))
-	end
-	return ResultInRange(CheckInteractDistance(unit, interact))
-end
-
 -- We have a dummy do-nothing function here for classes that don't have range checking
 -- The do-something function is setup after variables_loaded and we work out spell to use just once
 function XPerl_UpdateSpellRange()
@@ -249,7 +221,18 @@ local function DoRangeCheck(unit, opt)
 	local range
 	if (opt.PlusHealth) then
 		local hp, hpMax = UnitHealth(unit), UnitHealthMax(unit)
-		if (hp / hpMax > opt.HealthLowPoint) then
+		--Begin 4.3 divide by 0 work around.
+		local percent
+		if UnitIsDeadOrGhost(unit) or (hp == 0 and hpMax == 0) then--Probably dead target
+			percent = 0--So just automatically set percent to 0 and avoid division of 0/0 all together in this situation.
+		elseif hp > 0 and hpMax == 0 then--We have current HP but max hp failed.
+			hpMax = hp--Make max hp at least equal to current health
+			percent = 100--100% if they are alive with > 0 cur hp, since curhp = maxhp in this hack.
+		else
+			percent = hp / hpMax--Everything is dandy, so just do it right way.
+		end
+		--End divide by 0 work around
+		if (percent > opt.HealthLowPoint) then
 			range = 0
 		end
 	end
@@ -279,22 +262,25 @@ local function DoRangeCheck(unit, opt)
 
 	if (not range) then
 		if (opt.interact) then
-			-- 1 = Inspect = 30 yards
+			if (opt.interact == 5) then
+				range = UnitInRange(unit)			-- 40 yards
+			else
+				range = CheckInteractDistance(unit, opt.interact)
+			end
+			-- 1 = Inspect = 28 yards
 			-- 2 = Trade = 11.11 yards
-			-- 3 = Duel = 10 yards
+			-- 3 = Duel = 9.9 yards
 			-- 4 = Follow = 28 yards
-			-- 5 = ~40 yards (party/raid UnitInRange; item fallback)
-			range = FixedYardInRange(unit, opt.interact) and 1 or 0
 		elseif (opt.spell) then
-			range = ResultInRange(IsSpellInRange(opt.spell, unit)) and 1 or 0
+			range = IsSpellInRange(opt.spell, unit)
 		elseif (opt.item) then
-			range = ResultInRange(IsItemInRange(opt.item, unit)) and 1 or 0
+			range = IsItemInRange(opt.item, unit)
 		else
 			range = 1
 		end
 	end
 
-	if (range ~= 1) then
+	if (range ~= 1 and range ~= true) then
 		return opt.FadeAmount
 	end
 end
@@ -340,7 +326,7 @@ function XPerl_UpdateSpellRange2(self, overrideUnit, isRaidFrame)
 
 				if (rf.NameFrame.enabled) then
 					-- check for same item/spell. Saves doing the check multiple times
-					if (rf.Main.enabled and (rf.Main.interact == rf.NameFrame.interact) and (rf.Main.spell == rf.NameFrame.spell) and (rf.Main.item == rf.NameFrame.item) and (rf.Main.PlusHealth == rf.NameFrame.PlusHealth)) then
+					if (rf.Main.enabled and (rf.Main.spell == rf.NameFrame.spell) and (rf.Main.item == rf.NameFrame.item) and (rf.Main.PlusHealth == rf.NameFrame.PlusHealth)) then
 						if (mainA) then
 							nameA = rf.NameFrame.FadeAmount
 						end
@@ -354,7 +340,7 @@ function XPerl_UpdateSpellRange2(self, overrideUnit, isRaidFrame)
 				end
 				if (rf.StatsFrame.enabled) then
 					-- check for same item/spell. Saves doing the check multiple times
-					if (rf.Main.enabled and (rf.Main.interact == rf.StatsFrame.interact) and (rf.Main.spell == rf.StatsFrame.spell) and (rf.Main.item == rf.StatsFrame.item) and (rf.Main.PlusHealth == rf.StatsFrame.PlusHealth)) then
+					if (rf.Main.enabled and (rf.Main.spell == rf.StatsFrame.spell) and (rf.Main.item == rf.StatsFrame.item) and (rf.Main.PlusHealth == rf.StatsFrame.PlusHealth)) then
 						if (mainA) then
 							statsA = rf.StatsFrame.FadeAmount
 						end
@@ -416,8 +402,6 @@ function XPerl_StartupSpellRange()
 	if (b) then
 		XPerl_DefaultRangeSpells.ANY.item = b
 	end
-
-	CacheRangeYardItems()
 
 	local rf = conf.rangeFinder
 
@@ -518,12 +502,6 @@ do
 	function XPerl_RegisterSMBarTextures()
 		if (LibStub) then
 			media = LibStub("LibSharedMedia-3.0", true)
-			if (not media) then
-				media = LibStub("SharedMedia-2.0", true)
-				if (not media) then
-					media = LibStub("SharedMedia-1.0", true)
-				end
-			end
 		end
 
 		shortlist = {
@@ -539,7 +517,7 @@ do
 				media:Register("statusbar", v[1], v[2])
 			end
 
-			media:Register("border", "X-Perl Thin", "Interface\\Addons\\XPerlCompact\\images\\XPerl_ThinEdge")
+			media:Register("border", "X-Perl Thin", "Interface\\Addons\\XPerlCompact\\Images\\XPerl_ThinEdge")
 		end
 	end
 
@@ -567,7 +545,7 @@ end
 
 -- XPerl_GetBarTexture
 function XPerl_GetBarTexture()
-	return (conf.bar and conf.bar.texture and conf.bar.texture[2]) or "Interface\\TargetingFrame\\UI-StatusBar"
+	return (conf and conf.bar and conf.bar.texture and conf.bar.texture[2]) or "Interface\\TargetingFrame\\UI-StatusBar"
 end
 
 -- XPerl_StatsFrame_Setup
@@ -725,23 +703,28 @@ local SetValuedText = XPerl_SetValuedText
 -- XPerl_SetHealthBar
 function XPerl_SetHealthBar(self, hp, Max)
 	local bar = self.statsFrame.healthBar
-
+	--print(self.partyid .. hp .. ":" .. Max)
 	bar:SetMinMaxValues(0, Max)
-	local percent = 0
-	if (Max and Max > 0) then
-		percent = min(1, max(0, hp / Max))
-	end
-
-	if (conf.bar.inverse) then
+	local percent
+	if hp >= 1 and Max == 0 then--For some dumb reason max HP is 0, normal HP is not, so lets use normal HP as max
+		Max = hp
+		percent = 100
+	elseif hp == 0 and Max == 0 then--Both are 0, so it's probably dead since usually current HP returns correctly when Max HP fails.
+		percent = 0
+	else
+		percent = hp / Max
+	end		
+    if percent > 100 then percent = 100 end -- percent only goes to 100        
+    if (conf.bar.inverse) then
 
 		bar:SetValue(Max - hp)
-		bar.tex:SetTexCoord(0, max(0, min(1, 1 - percent)), 0, 1)
-
+		bar.tex:SetTexCoord(0, max(0,(1 - percent)), 0, 1)
+	
 	else
 
 		bar:SetValue(hp)
-		bar.tex:SetTexCoord(0, max(0, min(1, percent)), 0, 1)
-
+		bar.tex:SetTexCoord(0, max(0, percent), 0, 1)
+	
 	end
 
 	XPerl_ColourHealthBar(self, percent)
@@ -778,7 +761,6 @@ function XPerl_SetHealthBar(self, hp, Max)
 		end
 	end
 	XPerl_SetExpectedHealth(self)
-	XPerl_SetAbsorbBar(self)
 end
 
 ---------------------------------
@@ -843,7 +825,6 @@ function XPerl_UnlockFrames()
 	end
 
 	if (XPerl_Options) then
-		XPerl_Tutorial(7)
 		XPerl_Options:Show()
 		XPerl_Options:SetAlpha(0)
 		XPerl_Options.Fading = "in"
@@ -895,16 +876,9 @@ end
 -- Minimap Icon
 function XPerl_MinimapButton_OnClick(self, button)
 	GameTooltip:Hide()
-	self.profileHoverLeave = nil
 	if (button == "LeftButton") then
-		if (XPerl_Profiles_HideHoverMenu) then
-			XPerl_Profiles_HideHoverMenu()
-		end
 		XPerl_Toggle()
 	elseif (button == "RightButton") then
-		if (XPerl_Profiles_HideHoverMenu) then
-			XPerl_Profiles_HideHoverMenu()
-		end
 		XPerl_MinimapMenu(self)
 	end
 end
@@ -1072,7 +1046,7 @@ function XPerl_MinimapMenu(self)
 	ToggleDropDownMenu(1, nil, XPerl_Minimap_Dropdown, "cursor", 0, 0)
 end
 
-local xpModList = {"XPerlCompact", "XPerlCompact_Player", "XPerlCompact_PlayerBuffs", "XPerlCompact_PlayerPet", "XPerlCompact_Target", "XPerlCompact_TargetTarget", "XPerlCompact_Party", "XPerlCompact_PartyPet", "XPerlCompact_ArcaneBar", "XPerl_HUD", "XPerlCompact_RaidFrames", "XPerlCompact_RaidHelper", "XPerlCompact_RaidAdmin", "XPerlCompact_RaidMonitor", "XPerlCompact_RaidPets", "XPerl_GrimReaper"}
+local xpModList = {"XPerlCompact", "XPerlCompact_Player", "XPerlCompact_PlayerBuffs", "XPerlCompact_PlayerPet", "XPerlCompact_Target", "XPerlCompact_TargetTarget", "XPerlCompact_Party", "XPerlCompact_PartyPet", "XPerlCompact_ArcaneBar", "XPerlCompact_RaidFrames", "XPerlCompact_RaidHelper", "XPerlCompact_RaidAdmin", "XPerlCompact_RaidMonitor", "XPerlCompact_RaidPets" }
 local xpStartupMemory = {}
 
 -- XPerl_MinimapButton_Init
@@ -1159,63 +1133,14 @@ local function DiffColour(val)
 	return format("|c00%02X%02X%02X", 255 * r, 255 * g, 255 * b)
 end
 
--- XPerl_MinimapButton_OnUpdate
-function XPerl_MinimapButton_OnUpdate(self, elapsed)
-	if (XPerl_Profiles_IsHoverMenuOpen and XPerl_Profiles_IsHoverMenuOpen()) then
-		if (XPerl_Profiles_IsProfileMenuHovered and XPerl_Profiles_IsProfileMenuHovered(self)) then
-			self.profileHoverLeave = 0
-			return
-		end
-		self.profileHoverLeave = (self.profileHoverLeave or 0) + elapsed
-		if (self.profileHoverLeave >= 0.3) then
-			self.profileHoverLeave = nil
-			if (XPerl_Profiles_HideHoverMenu) then
-				XPerl_Profiles_HideHoverMenu()
-			end
-			if (not self.dragging) then
-				self:SetScript("OnUpdate", nil)
-			end
-		end
-	elseif (not self.dragging) then
-		self:SetScript("OnUpdate", nil)
-	end
-end
-
 -- XPerl_MinimapButton_OnEnter
 function XPerl_MinimapButton_OnEnter(self)
 	if (self.dragging) then
 		return
 	end
 
-	self.profileHoverLeave = nil
-	XPerl_Tutorial(1)			-- Minimap Icon/Options
-
-	if (XPerl_Profiles_ShowHoverMenu and XPerl_Profiles_HasProfiles and XPerl_Profiles_HasProfiles()) then
-		GameTooltip:Hide()
-		XPerl_Profiles_ShowHoverMenu(self)
-	else
-		if (XPerl_Profiles_HideHoverMenu) then
-			XPerl_Profiles_HideHoverMenu()
-		end
-		GameTooltip:SetOwner(self or UIParent, "ANCHOR_LEFT")
-		XPerl_MinimapButton_Details(GameTooltip)
-	end
-end
-
--- XPerl_MinimapButton_OnLeave
-function XPerl_MinimapButton_OnLeave(self)
-	if (not self.dragging) then
-		if (XPerl_Profiles_IsHoverMenuOpen and XPerl_Profiles_IsHoverMenuOpen()) then
-			self.profileHoverLeave = 0
-			self:SetScript("OnUpdate", XPerl_MinimapButton_OnUpdate)
-		else
-			self.profileHoverLeave = nil
-			if (not self.dragging) then
-				self:SetScript("OnUpdate", nil)
-			end
-		end
-	end
-	GameTooltip:Hide()
+	GameTooltip:SetOwner(self or UIParent, "ANCHOR_LEFT")
+	XPerl_MinimapButton_Details(GameTooltip)
 end
 
 -- XPerl_MinimapButton_Details
@@ -1232,18 +1157,18 @@ function XPerl_MinimapButton_Details(tt, ldb)
 			tt:AddLine(XPERL_MINIMAP_HELP5)
 		end
 	end
-
-	if (GetRealNumRaidMembers) then
-		if (GetNumRaidMembers() > 0 and GetRealNumRaidMembers() > 0) then
+	--GetRealNumRaidMembers doesn't exist anymore in 5.0.4
+	--[==[if (GetRealNumRaidMembers) then
+		if (GetNumGroupMembers() > 0 and GetRealNumRaidMembers() > 0) then
 			if (select(2, IsInInstance()) == "pvp") then
-				tt:AddLine(format(XPERL_MINIMAP_HELP3, GetRealNumRaidMembers(), GetRealNumPartyMembers()))
+				tt:AddLine(format(XPERL_MINIMAP_HELP3, GetRealNumRaidMembers(), GetNumSubgroupMembers(LE_PARTY_CATEGORY_HOME)))
 
 				if (IsRealPartyLeader()) then
 					tt:AddLine(XPERL_MINIMAP_HELP4)
 				end
 			end
 		end
-	end
+	end]==]
 
 	if (UpdateAddOnMemoryUsage and IsAltKeyDown()) then
 		local showDiff = IsShiftKeyDown()
@@ -1301,23 +1226,31 @@ function XPerl_MinimapButton_Details(tt, ldb)
 	tt.updateTooltip = 1
 end
 
+function XPerl_GetDisplayedPowerType(unitID) -- copied from CompactUnitFrame.lua
+	local barType, minPower, startInset, endInset, smooth, hideFromOthers, showOnRaid, opaqueSpark, opaqueFlash, powerName, powerTooltip = UnitAlternatePowerInfo(unitID);
+	if ( showOnRaid and (UnitInParty(unitID) or UnitInRaid(unitID)) ) then
+		return ALTERNATE_POWER_INDEX;
+	else
+		return UnitPowerType(unitID);
+	end
+end
 
 -- XPerl_SetManaBarType
 local ManaColours = {
-	[0] = "mana",
-	[1] = "rage",
-	[2] = "focus",
-	[3] = "energy",
-	[4] = "happiness",
-	[5] = "runes",
-	[6] = "runic_power",
+	[SPELL_POWER_MANA] = "mana",
+	[SPELL_POWER_RAGE] = "rage",
+	[SPELL_POWER_FOCUS] = "focus",
+	[SPELL_POWER_ENERGY] = "energy",
+	[SPELL_POWER_RUNES] = "runes",
+	[SPELL_POWER_RUNIC_POWER] = "runic_power",
+	[SPELL_POWER_ALTERNATE_POWER] = "energy", -- used by some bosses, show it as energy bar
 }
 function XPerl_SetManaBarType(self)
 	local m = self.statsFrame.manaBar
 	if (m and not self.statsFrame.greyMana) then
 		local unit = self.partyid		-- SecureButton_GetUnit(self)
 		if (unit) then
-			local p = UnitPowerType(unit)
+			local p = XPerl_GetDisplayedPowerType(unit)
 			if (p) then
 				local c = conf.colour.bar[ManaColours[p]]
 				if (c) then
@@ -1549,6 +1482,25 @@ function XPerl_CombatFlashSetFrames(self)
 	end
 end
 
+--[[local MagicCureTalents = {
+	["DRUID"] = GetSpellInfo(88423),			-- Nature's Cure
+	["PALADIN"] = GetSpellInfo(53551),			-- Sacred Cleansing
+	["SHAMAN"] = GetSpellInfo(77130),			-- Improved Cleanse Spirit
+}]]--
+
+local MagicCureTalents = {
+	["DRUID"] = 4,	--Resto
+	["PALADIN"] = 1,	 --Holy
+	["SHAMAN"] = 3, -- Resto
+	["MONK"] = 2, -- Mistweaver
+}
+
+local function CanClassCureMagic(class)
+	if (MagicCureTalents[class]) then
+		return (GetSpecialization() == MagicCureTalents[class])--IsSpellKnown(MagicCureTalents[class])	
+	end
+end
+
 local getShow
 function XPerl_DebufHighlightInit()
 	-- We also re-set the colours here so that we highlight best colour per class
@@ -1567,7 +1519,11 @@ function XPerl_DebufHighlightInit()
 			if (not conf.highlightDebuffs.class) then
 				show = Curses.Magic or Curses.Curse or Curses.Poison or Curses.Disease
 			end
-			return Curses.Curse or Curses.Poison or show
+			local magic
+			if (CanClassCureMagic(playerClass)) then
+				magic = Curses.Magic
+			end
+			return Curses.Curse or Curses.Poison or magic or show
 		end
 
 	elseif (playerClass == "PRIEST") then
@@ -1587,6 +1543,18 @@ function XPerl_DebufHighlightInit()
 			end
 			return Curses.Magic or show
 		end
+	elseif (playerClass == "MONK") then
+		getShow = function(Curses)
+			local show
+			if (not conf.highlightDebuffs.class) then
+				show = Curses.Magic or Curses.Curse or Curses.Poison or Curses.Disease
+			end
+			local magic
+			if (CanClassCureMagic(playerClass)) then
+				magic = Curses.Magic
+			end
+			return Curses.Poison or Curses.Disease or magic or show
+		end
 
 	elseif (playerClass == "PALADIN") then
 		getShow = function(Curses)
@@ -1594,7 +1562,11 @@ function XPerl_DebufHighlightInit()
 			if (not conf.highlightDebuffs.class) then
 				show = Curses.Magic or Curses.Curse or Curses.Poison or Curses.Disease
 			end
-			return Curses.Magic or Curses.Poison or Curses.Disease or show
+			local magic
+			if (CanClassCureMagic(playerClass)) then
+				magic = Curses.Magic
+			end
+			return Curses.Poison or Curses.Disease or magic or show
 		end
 
 	elseif (playerClass == "SHAMAN") then
@@ -1603,7 +1575,11 @@ function XPerl_DebufHighlightInit()
 			if (not conf.highlightDebuffs.class) then
 				show = Curses.Magic or Curses.Curse or Curses.Poison or Curses.Disease
 			end
-			return Curses.Curse or Curses.Poison or Curses.Disease or show
+			local magic
+			if (CanClassCureMagic(playerClass)) then
+				magic = Curses.Magic
+			end
+			return Curses.Curse or magic or show
 		end
 
 	elseif (playerClass == "ROGUE") then
@@ -1858,183 +1834,123 @@ function XPerl_RestoreAllPositions()
 	end
 end
 
+
+ 
+local DebuffExceptions
 local BuffExceptions
-if is_cata then--If client is cataclysm client, use these buff exceptions
-	BuffExceptions = {
+
+ BuffExceptions = {
 	PRIEST = {
-		[GetSpellInfo(774)] = true,					-- Rejuvenation
-		[GetSpellInfo(8936)] = true,				-- Regrowth
-		[GetSpellInfo(33076)] = true,				-- Prayer of Mending
+		[XPerl_RebornSpellKey(774)] = true,					-- Rejuvenation
+		[XPerl_RebornSpellKey(8936)] = true,				-- Regrowth
+		[XPerl_RebornSpellKey(33076)] = true,				-- Prayer of Mending
 	},
 	DRUID = {
-		[GetSpellInfo(139)] = true,					-- Renew
+		[XPerl_RebornSpellKey(139)] = true,					-- Renew
 	},
 	WARLOCK = {
-		[GetSpellInfo(20707)] = true,				-- Soulstone Resurrection
+		[XPerl_RebornSpellKey(20707)] = true,				-- Soulstone Resurrection
 	},
 	HUNTER = {
 		
-		[GetSpellInfo(13165)] = "HUNTER",			-- Aspect of the Hawk
-		[GetSpellInfo(5118)] = "HUNTER",			-- Aspect of the Cheetah
-		[GetSpellInfo(13159)] = true,				-- Aspect of the Pack
-		[GetSpellInfo(20043)] = true,				-- Aspect of the Wild
-		[GetSpellInfo(61648)] = "HUNTER",			-- Aspect of the Beast
+		[XPerl_RebornSpellKey(13165)] = "HUNTER",			-- Aspect of the Hawk
+		[XPerl_RebornSpellKey(5118)] = "HUNTER",			-- Aspect of the Cheetah
+		[XPerl_RebornSpellKey(13159)] = true,				-- Aspect of the Pack
+		[XPerl_RebornSpellKey(61648)] = "HUNTER",			-- Aspect of the Beast
 		-- [GetSpellInfo(13163)] = "HUNTER",			-- Aspect of the Monkey
-		[GetSpellInfo(19506)] = true,				-- Trueshot Aura
-		[GetSpellInfo(5384)] = "HUNTER",			-- Feign Death
+		[XPerl_RebornSpellKey(19506)] = true,				-- Trueshot Aura
+		[XPerl_RebornSpellKey(5384)] = "HUNTER",			-- Feign Death
 	},
 	ROGUE = {
-		[GetSpellInfo(1784)] = "ROGUE",				-- Stealth
-		[GetSpellInfo(1856)] = "ROGUE",			-- Vanish
-		[GetSpellInfo(2983)] = "ROGUE",			-- Sprint
-		[GetSpellInfo(13750)] = "ROGUE",			-- Adrenaline Rush
-		[GetSpellInfo(13877)] = "ROGUE",			-- Blade Flurry
+		[XPerl_RebornSpellKey(1784)] = "ROGUE",				-- Stealth
+		[XPerl_RebornSpellKey(1856)] = "ROGUE",			-- Vanish
+		[XPerl_RebornSpellKey(2983)] = "ROGUE",			-- Sprint
+		[XPerl_RebornSpellKey(13750)] = "ROGUE",			-- Adrenaline Rush
+		[XPerl_RebornSpellKey(13877)] = "ROGUE",			-- Blade Flurry
 	},
 	PALADIN = {
-		[GetSpellInfo(20154)] = true,				-- Seal of Righteousness
-		[GetSpellInfo(20165)] = true,				-- Seal of Insight
-		[GetSpellInfo(20164)] = true,				-- Seal of Justice
-		[GetSpellInfo(31801)] = true,				-- Seal of Truth
+		[XPerl_RebornSpellKey(20154)] = true,				-- Seal of Righteousness
+		[XPerl_RebornSpellKey(20165)] = true,				-- Seal of Insight
+		[XPerl_RebornSpellKey(20164)] = true,				-- Seal of Justice
+		[XPerl_RebornSpellKey(31801)] = true,				-- Seal of Truth
 		-- [GetSpellInfo(20375)] = true,				-- Seal of Command
 		-- [GetSpellInfo(20166)] = true,				-- Seal of Wisdom
 		-- [GetSpellInfo(20165)] = true,				-- Seal of Light
 		-- [GetSpellInfo(53736)] = true,				-- Seal of Corruption
 		-- [GetSpellInfo(31892)] = true,				-- Seal of Blood
 		-- [GetSpellInfo(31801)] = true,				-- Seal of Vengeance
-		
-		[GetSpellInfo(465)] = true,				-- Devotion Aura
-		[GetSpellInfo(7294)] = true,				-- Retribution Aura
-		[GetSpellInfo(19746)] = true,				-- Concentration Aura
-		[GetSpellInfo(19891)] = true,				-- Resistance Aura
-		[GetSpellInfo(32223)] = true,				-- Crusader Aura
-		[GetSpellInfo(25780)] = true,				-- Righteous Fury
-		[GetSpellInfo(20925)] = true,				-- Holy Shield
-		[GetSpellInfo(54428)] = true,				-- Divine Plea
-	},
-}
-else--It's not cataclysm client, use old buff exceptions
-	BuffExceptions = {
-	PRIEST = {
-		[GetSpellInfo(26982)] = true,				-- Rejuvenation
-		[GetSpellInfo(26980)] = true,				-- Regrowth
-		[GetSpellInfo(33076)] = true,				-- Prayer of Mending
-	},
-	DRUID = {
-		[GetSpellInfo(25222)] = true,				-- Renew
-	},
-	WARLOCK = {
-		[GetSpellInfo(20707)] = true,				-- Soulstone Resurrection
-	},
-	HUNTER = {
-		[GetSpellInfo(34074)] = "HUNTER",			-- Aspect of the Viper
-		[GetSpellInfo(27044)] = "HUNTER",			-- Aspect of the Hawk
-		[GetSpellInfo(5118)] = "HUNTER",			-- Aspect of the Cheetah
-		[GetSpellInfo(13159)] = true,				-- Aspect of the Pack
-		[GetSpellInfo(61846)] = "HUNTER",			-- Aspect of the Dragonhawk
-		[GetSpellInfo(27045)] = true,				-- Aspect of the Wild
-		[GetSpellInfo(13161)] = "HUNTER",			-- Aspect of the Beast
-		[GetSpellInfo(13163)] = "HUNTER",			-- Aspect of the Monkey
-		[GetSpellInfo(19506)] = true,				-- Trueshot Aura
-		[GetSpellInfo(5384)] = "HUNTER",			-- Feign Death
-	},
-	ROGUE = {
-		[GetSpellInfo(1787)] = "ROGUE",				-- Stealth
-		[GetSpellInfo(26889)] = "ROGUE",			-- Vanish
-		[GetSpellInfo(11305)] = "ROGUE",			-- Sprint
-		[GetSpellInfo(13750)] = "ROGUE",			-- Adrenaline Rush
-		[GetSpellInfo(13877)] = "ROGUE",			-- Blade Flurry
-	},
-	PALADIN = {
-		[GetSpellInfo(21084)] = true,				-- Seal of Righteousness
-		[GetSpellInfo(20375)] = true,				-- Seal of Command
-		[GetSpellInfo(20166)] = true,				-- Seal of Wisdom
-		[GetSpellInfo(20165)] = true,				-- Seal of Light
-		[GetSpellInfo(53736)] = true,				-- Seal of Corruption
-		[GetSpellInfo(31892)] = true,				-- Seal of Blood
-		[GetSpellInfo(31801)] = true,				-- Seal of Vengeance
-		[GetSpellInfo(27149)] = true,				-- Devotion Aura
-		[GetSpellInfo(27150)] = true,				-- Retribution Aura
-		[GetSpellInfo(19746)] = true,				-- Concentration Aura
-		[GetSpellInfo(27151)] = true,				-- Shadow Resistance Aura
-		[GetSpellInfo(27152)] = true,				-- Frost Resistance Aura
-		[GetSpellInfo(27153)] = true,				-- Fire Resistance Aura
-		[GetSpellInfo(32223)] = true,				-- Crusader Aura
-		[GetSpellInfo(25780)] = true,				-- Righteous Fury
-		[GetSpellInfo(27179)] = true,				-- Holy Shield
-		[GetSpellInfo(54428)] = true,				-- Divine Plea
-	},
-}
-end
 
-local DebuffExceptions = {
+		[XPerl_RebornSpellKey(25780)] = true,				-- Righteous Fury
+		[XPerl_RebornSpellKey(20925)] = true,				-- Holy Shield
+		[XPerl_RebornSpellKey(54428)] = true,				-- Divine Plea
+	},
+}
+
+ DebuffExceptions = {
 	ALL = {
-		[GetSpellInfo(11196)] = true,				-- Recently Bandaged
+		[XPerl_RebornSpellKey(11196)] = true,				-- Recently Bandaged
 	},
 	PRIEST = {
-		[GetSpellInfo(6788)] = true,				-- Weakened Soul
+		[XPerl_RebornSpellKey(6788)] = true,				-- Weakened Soul
 	},
 	PALADIN = {
-		[GetSpellInfo(25771)] = true				-- Forbearance
+		[XPerl_RebornSpellKey(25771)] = true				-- Forbearance
 	}
 }
 
 local SeasonalDebuffs = {
-	[GetSpellInfo(26004)] = true,					-- Mistletoe
-	[GetSpellInfo(26680)] = true,					-- Adored
-	[GetSpellInfo(26898)] = true,					-- Heartbroken
-	[GetSpellInfo(64805)] = true,					-- Bested Darnassus
-	[GetSpellInfo(64808)] = true,					-- Bested the Exodar
-	[GetSpellInfo(64809)] = true,					-- Bested Gnomeregan
-	[GetSpellInfo(64810)] = true,					-- Bested Ironforge
-	[GetSpellInfo(64811)] = true,					-- Bested Orgrimmar
-	[GetSpellInfo(64812)] = true,					-- Bested Sen'jin
-	[GetSpellInfo(64813)] = true,					-- Bested Silvermoon City
-	[GetSpellInfo(64814)] = true,					-- Bested Stormwind
-	[GetSpellInfo(64815)] = true,					-- Bested Thunder Bluff
-	[GetSpellInfo(64816)] = true,					-- Bested the Undercity
-	[GetSpellInfo(36900)] = true,					-- Soul Split: Evil!
-	[GetSpellInfo(36901)] = true,					-- Soul Split: Good
-	[GetSpellInfo(36899)] = true,					-- Transporter Malfunction
-	[GetSpellInfo(24755)] = true,					-- Tricked or Treated
-	[GetSpellInfo(69127)] = true,					-- Chill of the Throne
+	[XPerl_RebornSpellKey(26004)] = true,					-- Mistletoe
+	[XPerl_RebornSpellKey(26680)] = true,					-- Adored
+	[XPerl_RebornSpellKey(26898)] = true,					-- Heartbroken
+	[XPerl_RebornSpellKey(64805)] = true,					-- Bested Darnassus
+	[XPerl_RebornSpellKey(64808)] = true,					-- Bested the Exodar
+	[XPerl_RebornSpellKey(64809)] = true,					-- Bested Gnomeregan
+	[XPerl_RebornSpellKey(64810)] = true,					-- Bested Ironforge
+	[XPerl_RebornSpellKey(64811)] = true,					-- Bested Orgrimmar
+	[XPerl_RebornSpellKey(64812)] = true,					-- Bested Sen'jin
+	[XPerl_RebornSpellKey(64813)] = true,					-- Bested Silvermoon City
+	[XPerl_RebornSpellKey(64814)] = true,					-- Bested Stormwind
+	[XPerl_RebornSpellKey(64815)] = true,					-- Bested Thunder Bluff
+	[XPerl_RebornSpellKey(64816)] = true,					-- Bested the Undercity
+	[XPerl_RebornSpellKey(36900)] = true,					-- Soul Split: Evil!
+	[XPerl_RebornSpellKey(36901)] = true,					-- Soul Split: Good
+	[XPerl_RebornSpellKey(36899)] = true,					-- Transporter Malfunction
+	[XPerl_RebornSpellKey(24755)] = true,					-- Tricked or Treated
+	[XPerl_RebornSpellKey(69127)] = true,					-- Chill of the Throne
+	[XPerl_RebornSpellKey(69438)] = true,					-- Sample Satisfaction
 }
 
 local RaidFrameIgnores = {
-	[GetSpellInfo(26013)] = true,					-- Deserter
-	[GetSpellInfo(71041)] = true,					-- Dungeon Deserter
-	[GetSpellInfo(71328)] = true,					-- Dungeon Cooldown
+	[XPerl_RebornSpellKey(26013)] = true,					-- Deserter
+	[XPerl_RebornSpellKey(71041)] = true,					-- Dungeon Deserter
+	[XPerl_RebornSpellKey(71328)] = true,					-- Dungeon Cooldown
 }
 
 -- BuffException
--- Returns: name, rank, buff, count, debuffType, dur, max, isMine, isStealable, index[, spellId]
--- spellId is the 11th UnitAura/UnitDebuff return when the client provides it (same call as name).
 local showInfo
 local function BuffException(unit, index, flag, func, exceptions, raidFrames)
-	local name, rank, buff, count, debuffType, dur, max, isMine, isStealable, spellId
+	local name, rank, buff, count, debuffType, dur, max, isMine, isStealable
 	if (flag ~= "RAID") then
 		-- Not filtered, just return it
-		name, rank, buff, count, debuffType, dur, max, isMine, isStealable, _, spellId = func(unit, index)
-		return name, rank, buff, count, debuffType, dur, max, isMine, isStealable, index, spellId
+		name, rank, buff, count, debuffType, dur, max, isMine, isStealable = func(unit, index)
+		return name, rank, buff, count, debuffType, dur, max, isMine, isStealable, index
 	end
 
-	name, rank, buff, count, debuffType, dur, max, isMine, isStealable, _, spellId = func(unit, index, "RAID")
+	name, rank, buff, count, debuffType, dur, max, isMine, isStealable = func(unit, index, "RAID")
 	if (buff) then
 		-- We need the index of the buff unfiltered later for tooltips
 		for i = 1,1000 do
-			local name1, rank1, buff1, count1, debuffType1, dur1, max1, isMine1, isStealable1, _, spellId1 = func(unit, i)
+			local name1, rank1, buff1, count1, debuffType1, dur1, max1, isMine1, isStealable1 = func(unit, i)
 			if (not name1) then
 				break
 			end
 			if (name == name1 and rank == rank1 and buff == buff1 and count == count1 and isMine == isMine1) then
 				index = i
-				if (spellId1) then
-					spellId = spellId1
-				end
 				break
 			end
 		end
 
-		return name, rank, buff, count, debuffType, dur, max, isMine, isStealable, index, spellId
+		return name, rank, buff, count, debuffType, dur, max, isMine, isStealable, index
 	end
 
 	-- See how many filtered buffs WoW has returned by default
@@ -2053,7 +1969,7 @@ local function BuffException(unit, index, flag, func, exceptions, raidFrames)
 	local classExceptions = exceptions[playerClass]
 	local allExceptions = exceptions.ALL
 	for i = 1,1000 do
-		name, rank, buff, count, debuffType, dur, max, isMine, isStealable, _, spellId = func(unit, i)
+		name, rank, buff, count, debuffType, dur, max, isMine, isStealable = func(unit, i)
 		if (not name) then
 			break
 		end
@@ -2078,7 +1994,7 @@ local function BuffException(unit, index, flag, func, exceptions, raidFrames)
 		if (good) then
 			foundValid = foundValid + 1
 			if (foundValid + normalBuffFilterCount == index) then
-				return name, rank, buff, count, debuffType, dur, max, isMine, isStealable, i, spellId
+				return name, rank, buff, count, debuffType, dur, max, isMine, isStealable, i
 			end
 		end
 	end
@@ -2086,17 +2002,17 @@ end
 
 -- DebuffException
 local function DebuffException(unit, start, flag, func, raidFrames)
-	local name, rank, buff, count, debuffType, dur, max, caster, isStealable, index, spellId
+	local name, rank, buff, count, debuffType, dur, max, caster, isStealable, index
 	local valid = 0
 	for i = 1,1000 do
-		name, rank, buff, count, debuffType, dur, max, caster, isStealable, index, spellId = BuffException(unit, i, flag, func, DebuffExceptions, raidFrames)
+		name, rank, buff, count, debuffType, dur, max, caster, isStealable, index = BuffException(unit, i, flag, func, DebuffExceptions, raidFrames)
 		if (not name) then
 			break
 		end
 		if (not SeasonalDebuffs[name] and not (raidFrames and RaidFrameIgnores[name])) then
 			valid = valid + 1
 			if (valid == start) then
-				return name, rank, buff, count, debuffType, dur, max, caster, isStealable, index, spellId
+				return name, rank, buff, count, debuffType, dur, max, caster, isStealable, index
 			end
 		end
 	end
@@ -2122,9 +2038,6 @@ function XPerl_TooltipSetUnitBuff(self, unit, ind, filter, raidFrames)
 	if (name and index) then
 		if (Utopia_SetUnitBuff) then
 			Utopia_SetUnitBuff(self, unit, index)
-			if (XPerl_AddBuffTooltipExtras) then
-				XPerl_AddBuffTooltipExtras(self, unit, index, filter or "HELPFUL")
-			end
 		else
 			self:SetUnitBuff(unit, index)
 		end
@@ -2138,97 +2051,19 @@ function XPerl_TooltipSetUnitDebuff(self, unit, ind, filter, raidFrames)
 	if (name and index) then
 		if (Utopia_SetUnitDebuff) then
 			Utopia_SetUnitDebuff(self, unit, index)
-			if (XPerl_AddBuffTooltipExtras) then
-				XPerl_AddBuffTooltipExtras(self, unit, index, filter or "HARMFUL")
-			end
 		else
 			self:SetUnitDebuff(unit, index)
 		end
 	end
 end
 
+--[[
 local colourList = {}
 for class,localClass in pairs(LOCALIZED_CLASS_NAMES_MALE) do
 	colourList[localClass] = class
 end
 for class,localClass in pairs(LOCALIZED_CLASS_NAMES_FEMALE) do
 	colourList[localClass] = class
-end
-
--- XPerl_GuildStatusUpdate()
-function XPerl_GuildStatusUpdate()
-	if (conf.colour.class or conf.tooltip.xperlInfo) then
-		local myZone = GetRealZoneText()
-
-		local guildOffset = FauxScrollFrame_GetOffset(GuildListScrollFrame)
-		for i=1, GUILDMEMBERS_TO_DISPLAY, 1 do
-			local guildIndex = guildOffset + i
-
-			local button = _G["GuildFrameButton"..i];
-			button.guildIndex = guildIndex;
-			local name, rank, rankIndex, level, class, zone, note, officernote, online = GetGuildRosterInfo(guildIndex)
-			if (not name) then
-				break
-			end
-
-			if (conf.tooltip.xperlInfo and XPerl_GetUsage) then
-				local u = XPerl_GetUsage(name)
-
-				if (u) then
-					if (online) then
-						if (u.old) then
-							_G["GuildFrameButton"..i.."Name"]:SetTextColor(1, 0.4, 0.1)
-						else
-							_G["GuildFrameButton"..i.."Name"]:SetTextColor(1, 0.4, 0.4)
-						end
-					else
-						if (u.old) then
-							_G["GuildFrameButton"..i.."Name"]:SetTextColor(0.5, 0.2, 0.05)
-						else
-							_G["GuildFrameButton"..i.."Name"]:SetTextColor(0.5, 0.2, 0.2)
-						end
-					end
-				end
-			end
-
-			if (conf.colour.class and conf.colour.guildList) then
-				class = colourList[class]
-
-				if (class) then
-					local color = XPerl_GetClassColour(class)
-					if (color) then
-						if (online) then
-							_G["GuildFrameButton"..i.."Class"]:SetTextColor(color.r, color.g, color.b)
-						else
-							_G["GuildFrameButton"..i.."Class"]:SetTextColor(color.r / 2, color.g / 2, color.b / 2)
-						end
-					end
-				end
-
-				if (zone == myZone) then
-					if (online) then
-						_G["GuildFrameButton"..i.."Zone"]:SetTextColor(0, 1, 0)
-					else
-						_G["GuildFrameButton"..i.."Zone"]:SetTextColor(0, 0.5, 0)
-					end
-				end
-
-				local color = GetDifficultyColor(level)
-				if (online) then
-					_G["GuildFrameButton"..i.."Level"]:SetTextColor(color.r, color.g, color.b)
-				else
-					_G["GuildFrameButton"..i.."Level"]:SetTextColor(color.r / 2, color.g / 2, color.b / 2)
-				end
-			end
-		end
-	end
-end
-
---cataclysm hooksecurefunc removed, check it.
-if is_cata then
-	--hooksecurefunc("GuildStatus_Update", XPerl_GuildStatusUpdate)
-else
-	hooksecurefunc("GuildStatus_Update", XPerl_GuildStatusUpdate)
 end
 
 -- XPerl_WhoList_Update
@@ -2300,6 +2135,7 @@ function XPerl_WhoList_Update()
 end
 
 hooksecurefunc("WhoList_Update", XPerl_WhoList_Update)
+]]
 
 ----------------------
 -- Fading Bar Stuff --
@@ -2372,9 +2208,11 @@ local function GetFreeFader(parent)
 		bar.tex = parent.tex
 
 		local tex = parent:GetStatusBarTexture()
-		bar:SetStatusBarTexture(tex:GetTexture())
-		bar:GetStatusBarTexture():SetHorizTile(false)
-		bar:GetStatusBarTexture():SetVertTile(false)
+		if tex:GetTexture() then
+			bar:SetStatusBarTexture(tex:GetTexture())
+			bar:GetStatusBarTexture():SetHorizTile(false)
+			bar:GetStatusBarTexture():SetVertTile(false)
+		end
 
 		local r, g, b = bar.tex:GetVertexColor()
 		bar:SetStatusBarColor(r, g, b)
@@ -2454,9 +2292,14 @@ local function unitmenuOnPostClick(self)
 end
 
 -- XPerl_SecureUnitButton_OnLoad
-function XPerl_SecureUnitButton_OnLoad(self, unit, menufunc, m1, m2)
+function XPerl_SecureUnitButton_OnLoad(self, unit, menufunc, m1, m2, toggledisabled)
 	self:SetAttribute("*type1", "target")
-	self:SetAttribute("type2", "menu")
+	if (toggledisabled) then
+		self:SetAttribute("type2", "menu")
+	else
+	    self:SetAttribute("type2", "togglemenu")
+	end
+	
 	if (unit) then
 		self:SetAttribute("unit", unit)
 	end
@@ -2474,7 +2317,7 @@ end
 
 -- XPerl_GenericDropDown_OnLoad
 function XPerl_GenericDropDown_OnLoad(self)
-	UIDropDownMenu_Initialize(self, XPerl_GenericDropDown_Initialize, "MENU")
+	--UIDropDownMenu_Initialize(self, XPerl_GenericDropDown_Initialize, "MENU")
 	tinsert(UnitPopupFrames, "XPerl_DropDown")
 end
 
@@ -2509,23 +2352,18 @@ function XPerl_GenericDropDown_Initialize()
 	end
 end
 
-local function d(...)
-	ChatFrame1:AddMessage(format(...))
-end
-
-local function HideSetFocus()
-	if (XPerl_ShouldHideSetFocus) then
-		local count = 0
-		for index, value in ipairs(UnitPopupMenus[XPerl_DropDown.which]) do
+local function HideSetFocus(param)
+	local unit = UIDROPDOWNMENU_INIT_MENU.unit
+	if (unit and strsub(unit, 0, 4) == "raid") then
+		for index, value in ipairs(UnitPopupMenus[UIDROPDOWNMENU_INIT_MENU.which]) do
 			if (UnitPopupShown[1][index] == 1) then
-				count = count + 1
 				if (value == "SET_FOCUS") then
 					UnitPopupShown[1][index] = 0
 					break
 				end
 			end
 		end
-	end
+ 	end
 end
 hooksecurefunc("UnitPopup_HideButtons", HideSetFocus)
 
@@ -2557,9 +2395,7 @@ function XPerl_ShowGenericMenu(self, unit, button, actionType)
 			parent = self:GetParent()
 		end
 
-		XPerl_ShouldHideSetFocus = true
 		ToggleDropDownMenu(1, nil, XPerl_DropDown, parent, 0, 0)
-		XPerl_ShouldHideSetFocus = nil
 	end
 end
 
@@ -2599,12 +2435,9 @@ function XPerl_GetBuffButton(self, buffnum, debuff, createIfAbsent, newID)
 		end
 
 		buffIconCount = buffIconCount + 1
-		button = CreateFrame("Button", "XPerlBuff"..buffIconCount, parent, format("XPerl_Cooldown_%sTemplate", buffType))
+			button = CreateFrame("Button", "XPerlBuff"..buffIconCount, parent, format("XPerl_Cooldown_%sTemplate", buffType))
 		button:Hide()
 		--button.cooldown.noCooldownCount = true				-- OmniCC to NOT show cooldown
-		if (button.cooldown) then
-			button.cooldown:EnableMouse(false)
-		end
 
 		if (setup.rightClickable) then
 			button:RegisterForClicks("RightButtonUp")
@@ -2628,33 +2461,20 @@ function XPerl_GetBuffButton(self, buffnum, debuff, createIfAbsent, newID)
 			for k,v in pairs (setup.debuffScripts) do
 				button:SetScript(k, v)
 			end
-			button:RegisterForClicks("LeftButtonUp", "RightButtonUp")
-			local prevClick = button:GetScript("OnClick")
-			button:SetScript("OnClick", function(btn, mouseButton)
-				if (XPerl_HiddenDebuffs_HandleClick and XPerl_HiddenDebuffs_HandleClick(btn, mouseButton)) then
-					return
-				end
-				if (prevClick) then
-					prevClick(btn, mouseButton)
-				end
-			end)
 		else
 			--buffFrame.UpdateTooltip = setup.updateTooltipBuff
 			button.UpdateTooltip = setup.updateTooltipBuff
 			for k,v in pairs (setup.buffScripts) do
 				button:SetScript(k, v)
 			end
-			button:RegisterForClicks("LeftButtonUp", "RightButtonUp")
-			local prevClick = button:GetScript("OnClick")
-			button:SetScript("OnClick", function(btn, mouseButton)
-				if (XPerl_HiddenDebuffs_HandleClick and XPerl_HiddenDebuffs_HandleClick(btn, mouseButton)) then
-					return
-				end
-				if (prevClick) then
-					prevClick(btn, mouseButton)
-				end
-			end)
 		end
+		local previousClick = button:GetScript("OnClick")
+		if setup.rightClickable then button:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+		else button:RegisterForClicks("LeftButtonUp") end
+		button:SetScript("OnClick", function(btn, mouseButton, ...)
+			if XPerl_HiddenDebuffs_HandleClick(btn, mouseButton) then return end
+			if previousClick then return previousClick(btn, mouseButton, ...) end
+		end)
 		buffList[buffnum] = button
 
 		button:ClearAllPoints()
@@ -2728,7 +2548,7 @@ local function AuraButtonOnShow(self)
 		cd:SetAllPoints()
 	end
 	cd:SetReverse(true)
-	cd:SetDrawEdge(true)
+	--cd:SetDrawEdge(true) Blizzard removed this call from 5.0.4, commented it out to avoid lua error
 	
 	if (not cd.countdown) then
 		cd.countdown = self.cooldown:CreateFontString(nil, "OVERLAY", "GameFontNormalHuge")
@@ -2738,9 +2558,10 @@ local function AuraButtonOnShow(self)
 	end
 
 	local name, rank, buff, count, _, duration, endTime, caster, isStealable = UnitAura("player", self.xindex, self.xfilter)
-
-	local start = endTime - duration
-	XPerl_CooldownFrame_SetTimer(self.cooldown, start, duration, 1, caster == "player")
+	if endTime and duration then
+		local start = endTime - duration
+		XPerl_CooldownFrame_SetTimer(self.cooldown, start, duration, 1, caster == "player")
+	end
 end
 
 -- XPerl_AuraButton_Update
@@ -2968,7 +2789,7 @@ end
 
 -- XPerl_Unit_BuffPositions
 function XPerl_Unit_BuffPositions(self, buffList1, buffList2, size1, size2)
-	local optMix = format("%d%d%d%d%d%d%d", self.perlBuffs or 0, self.perlDebuffs or 0, self.perlBuffsMine or 0, self.perlDebuffsMine or 0, UnitCanAttack("player", self.partyid) or 2, (UnitManaMax(self.partyid) > 0 and 1) or 0, (self.creatureTypeFrame and self.creatureTypeFrame:IsVisible() and 1) or 0)
+	local optMix = format("%d%d%d%d%d%d%d", self.perlBuffs or 0, self.perlDebuffs or 0, self.perlBuffsMine or 0, self.perlDebuffsMine or 0, UnitCanAttack("player", self.partyid) or 2, (UnitPowerMax(self.partyid) > 0 and 1) or 0, (self.creatureTypeFrame and self.creatureTypeFrame:IsVisible() and 1) or 0)
 	if (optMix ~= self.buffOptMix) then
 		WieghAnchor(self)
 
@@ -3059,7 +2880,8 @@ function XPerl_Unit_UpdateBuffs(self, maxBuffs, maxDebuffs, castableOnly, curabl
 				-- our own buffs.
 				for buffnum = 1,maxBuffs do
 					local filter = castableOnly == 1 and "RAID" or nil
-					local name, rank, buff, count, _, duration, endTime, isMine, isStealable, auraIndex, spellId = XPerl_UnitBuff(partyid, buffnum, filter)
+					local name, rank, buff, count, _, duration, endTime, isMine, isStealable, auraIndex = XPerl_UnitBuff(partyid, buffnum, filter)
+					local spellId = name and auraIndex and XPerl_HiddenDebuffs_GetAuraSpellId(partyid, auraIndex, nil, false)
 					if (not name) then
 						if (mine == 1) then
 							maxBuffs = buffnum - 1
@@ -3072,13 +2894,12 @@ function XPerl_Unit_UpdateBuffs(self, maxBuffs, maxDebuffs, castableOnly, curabl
 						isMine = isMine == "player" or isMine == "vehicle"
 					end
 
-					if (buff and (((mine == 1) and (isMine or isStealable)) or ((mine == 2) and not (isMine or isStealable))) and not (XPerl_HiddenDebuffs_ShouldHide and XPerl_HiddenDebuffs_ShouldHide(self, name, spellId, false))) then
+					if (buff and (((mine == 1) and (isMine or isStealable)) or ((mine == 2) and not (isMine or isStealable))) and not XPerl_HiddenDebuffs_ShouldHide(self, name, spellId, false)) then
 						local button = XPerl_GetBuffButton(self, buffIconIndex, 0, true, buffnum)
-						button.filter = filter
-						button.buffName = name
-						button.buffSpellId = spellId
-						button.xperlIsDebuff = false
 						button.xperlUnitFrame = self
+						button.xperlIsDebuff = false
+						button.buffName, button.buffSpellId = name, spellId
+						button.filter = filter
 						button:SetAlpha(1)
 
 						buffs = buffs + 1
@@ -3175,8 +2996,9 @@ function XPerl_Unit_UpdateBuffs(self, maxBuffs, maxDebuffs, castableOnly, curabl
 				end
 
 				for buffnum = 1,maxDebuffs do
-					local filter = (isFriendly and curableOnly == 1 or castableOnly == 1) and "RAID" or nil
-					local name, rank, debuff, debuffApplications, debuffType, duration, endTime, isMine, isStealable, auraIndex, spellId = XPerl_UnitDebuff(partyid, buffnum, filter)
+					local filter = (isFriendly and curableOnly == 1) and "RAID" or nil
+					local name, rank, debuff, debuffApplications, debuffType, duration, endTime, isMine, isStealable, auraIndex = XPerl_UnitDebuff(partyid, buffnum, filter)
+					local spellId = name and auraIndex and XPerl_HiddenDebuffs_GetAuraSpellId(partyid, auraIndex, nil, true)
 					if (not name) then
 						if (mine == 1) then
 							maxDebuffs = buffnum - 1
@@ -3190,13 +3012,12 @@ function XPerl_Unit_UpdateBuffs(self, maxBuffs, maxDebuffs, castableOnly, curabl
 						isMine = isMine == "player"
 					end
 
-					if (debuff and (((mine == 1) and isMine) or ((mine == 2) and not isMine)) and not (XPerl_HiddenDebuffs_ShouldHide and XPerl_HiddenDebuffs_ShouldHide(self, name, spellId, true))) then
+					if (debuff and (((mine == 1) and isMine) or ((mine == 2) and not isMine)) and not XPerl_HiddenDebuffs_ShouldHide(self, name, spellId, true)) then
 						local button = XPerl_GetBuffButton(self, buffIconIndex, 1, true, buffnum)
-						button.filter = filter
-						button.debuffName = name
-						button.debuffSpellId = spellId
-						button.xperlIsDebuff = true
 						button.xperlUnitFrame = self
+						button.xperlIsDebuff = true
+						button.debuffName, button.debuffSpellId = name, spellId
+						button.filter = filter
 						button:SetAlpha(1)
 
 						debuffs = debuffs + 1
@@ -3386,35 +3207,26 @@ function XPerl_FrameFlashStop(self, method)
 	end
 end
 
--- XPerl_ProtectedCall / XPerl_QueueOutOfCombat
--- Queue is keyed by function so the same secure rebuild is not stacked in combat.
-function XPerl_QueueOutOfCombat(func, arg)
-	if (not func) then
-		return
-	end
-	if (InCombatLockdown()) then
-		if (arg == nil) then
-			XPerl_OutOfCombatQueue[func] = false
-		else
-			XPerl_OutOfCombatQueue[func] = arg
-		end
-	else
-		if (arg == nil) then
-			func()
-		else
-			func(arg)
-		end
-	end
-end
-
+-- XPerl_ProtectedCall
 function XPerl_ProtectedCall(func, self)
-	XPerl_QueueOutOfCombat(func, self)
+	if (func) then
+		if (InCombatLockdown()) then
+			XPerl_OutOfCombatQueue[func] = self == nil and false or self
+			--if (self) then
+			--	tinsert(XPerl_OutOfCombatQueue, {func, self})
+			--else
+			--	tinsert(XPerl_OutOfCombatQueue, func)
+			--end
+		else
+			func(self)
+		end
+	end
 end
 
 -- nextMember(last)
 function XPerl_NextMember(_, last)
 	if (last) then
-		local raidCount = GetNumRaidMembers()
+		local raidCount = GetNumGroupMembers()
 		if (raidCount > 0) then
 			local i = tonumber(strmatch(last, "^raid(%d+)"))
 			if (i and i < raidCount) then
@@ -3423,7 +3235,7 @@ function XPerl_NextMember(_, last)
 				return "raid"..i, unitName, unitClass, group, zone, online, dead
 			end
 		else
-			local partyCount = GetNumPartyMembers()
+			local partyCount = GetNumSubgroupMembers()
 			if (partyCount > 0) then
 				local id
 				if (last == "player") then
@@ -3442,7 +3254,7 @@ function XPerl_NextMember(_, last)
 			end
 		end
 	else
-		if (GetNumRaidMembers() > 0) then
+		if (IsInRaid()) then
 			local unitName, rank, group, level, _, unitClass, zone, online, dead = GetRaidRosterInfo(1)
 			return "raid1", unitName, unitClass, group, zone, online, dead
 		else
@@ -3451,393 +3263,25 @@ function XPerl_NextMember(_, last)
 	end
 end
 
--- Some models have camera views switched for face/body or just don't look right with face
-local alternateCamera = {
-	[21717] = true,			-- Dragonmaw Wrangler
-	[21718] = true,			-- Dragonmaw Subjugator
-	[21719] = true,			-- Dragonmaw Drake-Rider
-	[21720] = true,			-- Dragonmaw Shaman
-	[22231] = true,			-- Dragonmaw Elite
-	[22252] = true,			-- Dragonmaw Peon
-	[23188] = true,			-- Dragonmaw Transporter
-	[28859] = true,			-- Malygos
-	[33136] = true,			-- Guardian of Yogg-Saron
-	[33687] = true,			-- Chillmaw
-	[33845] = true,			-- Quel'dorei Steed
-	[37230] = true,			-- Spire Frostwyrm (ICC)
-	[37955] = true,			-- Blood Queen Lana'thel
-}
-local dragonmawIllusion = GetSpellInfo(42016)
-
-local function XPerl_Portrait3D_ParseGuidId(guid)
-	if (not guid) then
-		return nil
-	end
-	return tonumber(strsub(guid, -12, -7), 16)
-end
-
-local function XPerl_Portrait3D_GetModelPath(modelFrame)
-	if (not modelFrame or not modelFrame.GetModel) then
-		return nil
-	end
-	local ok, path = pcall(modelFrame.GetModel, modelFrame)
-	if (ok and type(path) == "string" and path ~= "") then
-		return path
-	end
-end
-
-local function XPerl_Portrait3D_ChooseCamera(argUnit)
-	local id = XPerl_Portrait3D_ParseGuidId(UnitGUID(argUnit))
-	if (id and alternateCamera[id]) then
-		return 1
-	end
-	if (dragonmawIllusion and UnitBuff(argUnit, dragonmawIllusion)) then
-		return 1
-	end
-	return 0
-end
-
--- Vanilla SetCamera(0|1). Extra work only for Dracthyr dragon form and Scourge distance.
-local hdPortraitDracthyrDragon = {
-	male = {
-		hdCamera = 1,
-		posX = 0,
-		posY = 0.10,
-		posZ = -0.76,
-		facing = 0.44,
-		rotation = 0,
-	},
-	female = {
-		hdCamera = 1,
-		posX = 0,
-		posY = 0.09,
-		posZ = -0.74,
-		facing = 0.43,
-		rotation = 0,
-	},
-}
-
-local hdPortraitScourge = {
-	male = {hdCamera = 0, posY = 0.22, posZ = -1.12, facing = 0.46},
-	female = {hdCamera = 0, posY = 0.20, posZ = -1.08, facing = 0.44},
-}
-
--- NPC / companion / morph (path match). Not player races; not bear/cat/owl.
--- epicdruidflighttroll before generic epicdruidflight.
-local hdPortraitModelPatterns = {
-	{pat = "epicdruidflightalliance", shapeshiftCrop = true, hdCamera = 0, posZ = -0.92, posY = 0.17, facing = 0.46},
-	{pat = "epicdruidflighthorde", shapeshiftCrop = true, hdCamera = 0, posZ = -0.92, posY = 0.17, facing = 0.46},
-	{pat = "epicdruidflightworgen", shapeshiftCrop = true, hdCamera = 0, posZ = -0.92, posY = 0.17, facing = 0.46},
-	{pat = "epicdruidflighttroll", posOnlyFix = true, hdCamera = 1, posZ = -1.22, posY = 0.20, facing = 0.46},
-	{pat = "epicdruidflight", shapeshiftCrop = true, hdCamera = 0, posZ = -0.92, posY = 0.17, facing = 0.46},
-	{pat = "druidflightzandalaritroll", shapeshiftCrop = true, hdCamera = 0, posZ = -0.92, posY = 0.17, facing = 0.46},
-	{pat = "wolfdraenor", shapeshiftCrop = true, hdCamera = 0, posZ = -0.92, posY = 0.14, facing = 0.45},
-	{pat = "vulperafemalecreature", shapeshiftCrop = true, hdCamera = 0, posZ = -0.92, posY = 0.16, facing = 0.44},
-	{pat = "drakonid", shapeshiftCrop = true, hdCamera = 1, posZ = -1.22, posY = 0.19, facing = 0.44},
-	{pat = "dragonspawn", shapeshiftCrop = true, hdCamera = 1, posZ = -1.22, posY = 0.19, facing = 0.44},
-	{pat = "earthelemental", shapeshiftCrop = true, hdCamera = 1, posZ = -1.18, posY = 0.20, facing = 0.44},
-	{pat = "firefly", shapeshiftCrop = true, hdCamera = 0, posZ = -0.45, posY = 0.06, facing = 0.44},
-	{pat = "flyingsprite", shapeshiftCrop = true, hdCamera = 0, posZ = -0.45, posY = 0.06, facing = 0.44},
-	{pat = "skeleton_hd", shapeshiftCrop = true, hdCamera = 0, posZ = -0.58, posY = 0.08, facing = 0.44},
-	{pat = "banelingpet", posOnlyFix = true, hdCamera = 1, posZ = -0.95, posY = 0.12, facing = 0.46},
-	{pat = "batpet", posOnlyFix = true, hdCamera = 1, posZ = -0.70, posY = 0.08, facing = 0.44},
-}
-
-local function XPerl_Portrait3D_GetShapeshiftFixRow(path)
-	if (not path or type(path) ~= "string") then
-		return nil
-	end
-	local lower = strlower(path)
-	for i = 1, #hdPortraitModelPatterns do
-		local row = hdPortraitModelPatterns[i]
-		if (strfind(lower, row.pat)) then
-			return row
-		end
-	end
-end
-
-function XPerl_Portrait3D_CropEnabled()
-	return true
-end
-
-local function XPerl_Portrait3D_IsHdModelPath(path)
-	if (not path) then
-		return false
-	end
-	local lower = strlower(path)
-	return strfind(lower, "_hd%.m2") or strfind(lower, "_hd\\") or strfind(lower, "_hd/")
-end
-
-local function XPerl_Portrait3D_IsDracthyrDragonForm(path)
-	if (not path or type(path) ~= "string") then
-		return false
-	end
-	local lower = strlower(path)
-	return strfind(lower, "dracthyr\\dragon\\") or strfind(lower, "dracthyr/dragon/")
-		or strfind(lower, "dracthyrdragon")
-end
-
-local hdPortraitPathRaceAliases = {
-	scourge = "Scourge",
-	human = "Human",
-	dwarf = "Dwarf",
-	darkirondwarf = "DarkIronDwarf",
-	gnome = "Gnome",
-	tauren = "Tauren",
-	orc = "Orc",
-	troll = "Troll",
-	nightelf = "NightElf",
-	draenei = "Draenei",
-	bloodelf = "BloodElf",
-	worgen = "Worgen",
-	goblin = "Goblin",
-	pandaren = "Pandaren",
-	vulpera = "Vulpera",
-	dracthyr = "Dracthyr",
-	nightborne = "Nightborne",
-	voidelf = "VoidElf",
-	lightforged = "Lightforged",
-	eredar = "Eredar",
-	zandalari = "ZandalariTroll",
-	naga = "Naga",
-}
-
-local function XPerl_Portrait3D_GetRaceFromModelPath(path)
-	if (not path or type(path) ~= "string") then
-		return nil
-	end
-	local lower = strlower(path)
-	local raceFolder = strmatch(lower, "^character\\([^\\]+)\\") or strmatch(lower, "^character/([^/]+)/")
-	if (not raceFolder) then
-		return nil
-	end
-	return hdPortraitPathRaceAliases[raceFolder]
-end
-
--- Small Scourge frames: scale the PlayerModel up so the mesh sits farther in the clip (helm clearance).
-local PORTRAIT3D_SCOURGE_REF_UF_SCALE = 1.012
-local PORTRAIT3D_SCOURGE_COMP_MAX = 1.34
-
-local function XPerl_Portrait3D_IsScourgeUnit(argUnit)
-	if (not argUnit or not UnitExists(argUnit)) then
-		return false
-	end
-	local _, raceFile = UnitRace(argUnit)
-	return raceFile == "Scourge"
-end
-
-local function XPerl_Portrait3D_NeedsHdFix(argUnit, path)
-	if (path and XPerl_Portrait3D_GetShapeshiftFixRow(path)) then
-		return true
-	end
-	if (path and XPerl_Portrait3D_IsDracthyrDragonForm(path)) then
-		return true
-	end
-	return XPerl_Portrait3D_IsScourgeUnit(argUnit)
-end
-
-local function XPerl_Portrait3D_GetUnitFrameScale(modelFrame)
-	local pf = modelFrame and modelFrame:GetParent()
-	local uf = pf and pf:GetParent()
-	if (uf and uf.conf and uf.conf.scale) then
-		return uf.conf.scale
-	end
-	if (uf and uf.GetScale) then
-		return uf:GetScale() or 1
-	end
-	return 1
-end
-
-local function XPerl_Portrait3D_ClearScourgeFrameComp(modelFrame)
-	if (not modelFrame or not modelFrame.SetScale) then
-		return
-	end
-	if (modelFrame.xperlPortraitComp and modelFrame.xperlPortraitComp ~= 1) then
-		modelFrame:SetScale(1)
-	end
-	modelFrame.xperlPortraitComp = nil
-end
-
-local function XPerl_Portrait3D_ClearHdModelTransform(modelFrame)
-	if (modelFrame.SetPosition) then
-		modelFrame:SetPosition(0, 0, 0)
-	end
-	if (modelFrame.SetFacing) then
-		modelFrame:SetFacing(0)
-	end
-	if (modelFrame.SetRotation) then
-		modelFrame:SetRotation(0)
-	end
-end
-
-local function XPerl_Portrait3D_FinishVanillaPortrait(modelFrame, camera)
-	if (modelFrame.xperlPortraitHdFix) then
-		XPerl_Portrait3D_ClearHdModelTransform(modelFrame)
-		modelFrame.xperlPortraitHdFix = nil
-	end
-	XPerl_Portrait3D_ClearScourgeFrameComp(modelFrame)
-	if (camera ~= nil and modelFrame.SetCamera) then
-		modelFrame:SetCamera(camera)
-	end
-end
-
-local function XPerl_Portrait3D_ApplyScourgeFrameComp(modelFrame, argUnit)
-	if (not modelFrame or not modelFrame.SetScale) then
-		return
-	end
-	if (not XPerl_Portrait3D_IsScourgeUnit(argUnit)) then
-		XPerl_Portrait3D_ClearScourgeFrameComp(modelFrame)
-		return
-	end
-	local ufScale = XPerl_Portrait3D_GetUnitFrameScale(modelFrame)
-	local comp = 1
-	if (ufScale < PORTRAIT3D_SCOURGE_REF_UF_SCALE - 0.004) then
-		comp = PORTRAIT3D_SCOURGE_REF_UF_SCALE / ufScale
-		if (comp > PORTRAIT3D_SCOURGE_COMP_MAX) then
-			comp = PORTRAIT3D_SCOURGE_COMP_MAX
-		end
-	end
-	if (modelFrame.xperlPortraitComp ~= comp) then
-		modelFrame:SetScale(comp)
-		modelFrame.xperlPortraitComp = comp
-	end
-end
-
-local function XPerl_Portrait3D_ApplyPatternFix(modelFrame, row)
-	if (not row) then
-		return
-	end
-	if (row.hdCamera ~= nil and modelFrame.SetCamera) then
-		modelFrame:SetCamera(row.hdCamera)
-	end
-	if (row.facing and modelFrame.SetFacing) then
-		modelFrame:SetFacing(row.facing)
-	end
-	if (modelFrame.SetPosition) then
-		modelFrame:SetPosition(0, row.posY or 0, row.posZ or 0)
-	end
-	XPerl_Portrait3D_ClearScourgeFrameComp(modelFrame)
-	modelFrame.xperlPortraitHdFix = true
-end
-
-local function XPerl_Portrait3D_ApplyDragonFix(modelFrame, argUnit)
-	local sexKey = (UnitSex(argUnit) == 3) and "female" or "male"
-	local fix = hdPortraitDracthyrDragon[sexKey] or hdPortraitDracthyrDragon.male
-	if (modelFrame.SetCamera) then
-		modelFrame:SetCamera(fix.hdCamera)
-	end
-	if (fix.facing and modelFrame.SetFacing) then
-		modelFrame:SetFacing(fix.facing)
-	end
-	if (fix.rotation and modelFrame.SetRotation) then
-		modelFrame:SetRotation(fix.rotation)
-	end
-	if (modelFrame.SetPosition) then
-		modelFrame:SetPosition(fix.posX or 0, fix.posY or 0, fix.posZ or 0)
-	end
-	XPerl_Portrait3D_ClearScourgeFrameComp(modelFrame)
-	modelFrame.xperlPortraitHdFix = true
-end
-
-local function XPerl_Portrait3D_ApplyScourgeFix(modelFrame, argUnit)
-	local sexKey = (UnitSex(argUnit) == 3) and "female" or "male"
-	local fix = hdPortraitScourge[sexKey] or hdPortraitScourge.male
-	if (modelFrame.SetCamera) then
-		modelFrame:SetCamera(fix.hdCamera or 0)
-	end
-	if (fix.facing and modelFrame.SetFacing) then
-		modelFrame:SetFacing(fix.facing)
-	end
-	if (modelFrame.SetPosition) then
-		modelFrame:SetPosition(0, fix.posY or 0, fix.posZ or 0)
-	end
-	XPerl_Portrait3D_ApplyScourgeFrameComp(modelFrame, argUnit)
-	modelFrame.xperlPortraitHdFix = true
-end
-
-local function XPerl_Portrait3D_ScheduleAfterLoad(modelFrame, argUnit)
-	local camera = XPerl_Portrait3D_ChooseCamera(argUnit)
-	local tries = 0
-	local applied = 0
-	modelFrame:SetScript("OnUpdate", function(mf)
-		tries = tries + 1
-		local path = XPerl_Portrait3D_GetModelPath(mf)
-		if (not path) then
-			if (tries < 45) then
-				return
-			end
-			mf:SetScript("OnUpdate", nil)
-			XPerl_Portrait3D_FinishVanillaPortrait(mf, camera)
-			return
-		end
-		local patRow = XPerl_Portrait3D_GetShapeshiftFixRow(path)
-		if (patRow) then
-			XPerl_Portrait3D_ApplyPatternFix(mf, patRow)
-			applied = applied + 1
-			if (applied >= 10) then
-				mf:SetScript("OnUpdate", nil)
-			end
-			return
-		end
-		if (XPerl_Portrait3D_IsDracthyrDragonForm(path)) then
-			XPerl_Portrait3D_ApplyDragonFix(mf, argUnit)
-			applied = applied + 1
-			if (applied >= 10) then
-				mf:SetScript("OnUpdate", nil)
-			end
-			return
-		end
-		if (XPerl_Portrait3D_IsScourgeUnit(argUnit)) then
-			XPerl_Portrait3D_ApplyScourgeFix(mf, argUnit)
-			applied = applied + 1
-			if (applied >= 10) then
-				mf:SetScript("OnUpdate", nil)
-			end
-			return
-		end
-		mf:SetScript("OnUpdate", nil)
-		XPerl_Portrait3D_FinishVanillaPortrait(mf, camera)
-	end)
-end
-
--- PerlSetPortrait3D
-local function XPerlSetPortrait3D(self, argUnit)
-	if (not argUnit or not UnitExists(argUnit)) then
-		return
-	end
-
-	self:SetScript("OnUpdate", nil)
-	self:ClearModel()
-	self:SetUnit(argUnit)
-
-	local _, raceFile = UnitRace(argUnit)
-	local path = XPerl_Portrait3D_GetModelPath(self)
-	local needWait = (raceFile == "Dracthyr" or raceFile == "Scourge" or not UnitIsPlayer(argUnit))
-	if (not needWait and path and XPerl_Portrait3D_GetShapeshiftFixRow(path)) then
-		needWait = true
-	end
-	if (needWait) then
-		XPerl_Portrait3D_ScheduleAfterLoad(self, argUnit)
-		return
-	end
-
-	XPerl_Portrait3D_FinishVanillaPortrait(self, XPerl_Portrait3D_ChooseCamera(argUnit))
-end
 
 -- XPerl_Unit_UpdatePortrait()
 function XPerl_Unit_UpdatePortrait(self)
+
+	
 	if (self.conf and self.conf.portrait) then
-		local pf = self.portraitFrame
+		SetPortraitTexture(self.portraitFrame.portrait, self.partyid)			-- If a player moves out of range for a 3D portrait, it will show their proper 2D one
 		if (self.conf.portrait3D and UnitIsVisible(self.partyid)) then
-			pf.portrait:Hide()
-			pf.portrait3D:Show()
-			XPerlSetPortrait3D(pf.portrait3D, self.partyid)
+			self.portraitFrame.portrait:Hide()
+			self.portraitFrame.portrait3D:Show()
+			self.portraitFrame.portrait3D:ClearModel()
+			self.portraitFrame.portrait3D:SetUnit(self.partyid)
+			self.portraitFrame.portrait3D:SetPortraitZoom(1)
 		else
-			pf.portrait:Show()
-			pf.portrait3D:Hide()
-			SetPortraitTexture(pf.portrait, self.partyid)
+			self.portraitFrame.portrait:Show()
+			self.portraitFrame.portrait3D:Hide()
 		end
-	end
+	end	
+	
 end
 
 -- XPerl_Unit_UpdateLevel
@@ -3857,9 +3301,10 @@ function XPerl_Unit_UpdateLevel(self)
 end
 
 -- XPerl_Unit_GetHealth
+--This function sucks, it needs reworking so it self corrects /0 problems here. But i haven't quite figured out how to approach it here yet. So i just fix stuff at sethealth functions.
 function XPerl_Unit_GetHealth(self)
 	local partyid = self.partyid
-	local hp, hpMax = XPerl_UnitHealth(partyid), UnitHealthMax(partyid)
+	local hp, hpMax = UnitHealth(partyid), UnitHealthMax(partyid)
 
 	if (hp > hpMax) then
 		if (UnitIsDeadOrGhost(partyid)) then
@@ -3878,7 +3323,6 @@ function XPerl_Unit_OnEnter(self)
 	if (self.highlight) then
 		self.highlight:Select()
 	end
-	XPerl_Tutorial(self.tutorialPage)
 
 	if (self.statsFrame and self.statsFrame.healthBar and self.statsFrame.healthBar.text and not self.statsFrame.healthBar.text:IsShown()) then
 		self.hideValues = true
@@ -3948,7 +3392,6 @@ end
 
 -- XPerl_Unit_UpdateReadyState
 function XPerl_Unit_UpdateReadyState(self)
-	if not conf then return end
 	local status = conf.showReadyCheck and self.partyid and GetReadyCheckStatus(self.partyid)
 	if (status) then
 		self.statsFrame.ready:Show()
@@ -4151,7 +3594,7 @@ function XPerl_RegisterScalableFrame(self, anchorFrame, minScale, maxScale, resi
 		anchorFrame.corner = self.corner
 
 		self.corner.tex = self.corner:CreateTexture(nil, "BORDER")
-		self.corner.tex:SetTexture("Interface\\Addons\\XPerlCompact\\images\\XPerl_Elements")
+		self.corner.tex:SetTexture("Interface\\Addons\\XPerlCompact\\Images\\XPerl_Elements")
 		self.corner.tex:SetAllPoints()
 		self.corner.tex:SetVertexColor(1, 1, 1, 0.5)
 
@@ -4186,385 +3629,24 @@ function XPerl_RegisterScalableFrame(self, anchorFrame, minScale, maxScale, resi
 	self.corner.scaling = nil
 end
 
--- HealComm/LibQuickHealth interface
-XPerl_UnitHealth = UnitHealth
-XPerl_ExpectedUnitHealth = XPerl_UnitHealth
-function XPerl_SetExpectedHealth()
-end
-
--- Absorb / heal-absorb bars: XPerl_Absorb.lua (XPerl_SetAbsorbBar)
-
-function XPerl_Load_LQHLHC()
-	if (LibStub or LoadAddOn("LibStub")) then
-		local lqh = 1
-		LoadAddOn("LibQuickHealth-2.0")
-		local QuickHealth = LibStub("LibQuickHealth-2.0", true)
-		if (QuickHealth) then
-			lqh = 2
-		else
-			LoadAddOn("LibQuickHealth-1.0")
-			QuickHealth = LibStub("LibQuickHealth-1.0", true)
-		end
-
-		if (QuickHealth) then
-			QuickHealth.RegisterCallback("XPerlHealthCallback", "HealthUpdated",
-				function(event, GUID, newHealth)
-					if (XPerl_Raid_Frame and conf.raid.enable and GetNumRaidMembers() > 0) then
-						local f = XPerl_Raid_GetUnitFrameByGUID(GUID)
-						if (f) then
-							XPerl_Raid_UpdateHealth(f)
-						end
-					end
-
-					if (XPerl_party1 and GetNumPartyMembers() > 0) then
-						local f = XPerl_Party_GetUnitFrameByGUID(GUID)
-						if (f) then
-							XPerl_Party_UpdateHealth(f)
-						end
-					end
-
-					if (XPerl_Player and UnitGUID("player") == GUID) then
-						XPerl_Player_UpdateHealth(XPerl_Player)
-					end
-
-					if (XPerl_Player_Pet and UnitGUID("pet") == GUID) then
-						XPerl_Player_Pet_UpdateHealth(XPerl_Player_Pet)
-					end
-
-					if (XPerl_Target and UnitGUID("target") == GUID) then
-						XPerl_Target_SetHealth(XPerl_Target)
-					end
-
-					if (XPerl_Focus and UnitGUID("focus") == GUID) then
-						XPerl_Target_SetHealth(XPerl_Focus)
-					end
-				end
-			)
-
-			if (lqh == 2) then
-				XPerl_UnitHealth = QuickHealth.UnitHealth
-			else
-				function XPerl_UnitHealth(...)
-					if (not UnitIsFriend("player", "target")) then	-- UnitCanAttack("player", ...)) then
-						return UnitHealth(...)
-					else
-						return QuickHealth:UnitHealth(...)
-					end
-				end
+-- XPerl_SetExpectedHealth
+function XPerl_SetExpectedHealth(self)
+	local bar = self.statsFrame.expectedHealth
+	if (bar) then
+		if (conf.highlight and conf.highlight.HEAL) then
+			local amount = UnitGetIncomingHeals(self.partyid)
+			if (amount and amount > 0 and not UnitIsDeadOrGhost(self.partyid)) then
+				local healthMax = UnitHealthMax(self.partyid)
+				local health = UnitHealth(self.partyid)
+				
+				bar:Show()
+				bar:SetMinMaxValues(0, healthMax)
+				bar:SetValue(min(healthMax, health + amount))
+				return
 			end
 		end
-
-		-- HealComm interface (LibHealComm-4.0 embedded in XPerl/libs; LoadAddOn keeps OptionalDeps fallback)
-		local HealComm4 = LibStub and LibStub("LibHealComm-4.0", true)
-		if (not HealComm4) then
-			LoadAddOn("LibHealComm-4.0")
-			HealComm4 = LibStub and LibStub("LibHealComm-4.0", true)
-		end
-		local HealComm3
-		if (not HealComm4) then
-			LoadAddOn("LibHealComm-3.0")
-			HealComm3 = LibStub and LibStub("LibHealComm-3.0", true)
-		end
-
-		if ((HealComm3 and HealComm3.UnitIncomingHealGet) or (HealComm4 and HealComm4.GetHealAmount)) then
-			local myHeals = {}
-			local hcMiniFrame = CreateFrame("Frame", nil)
-			hcMiniFrame:RegisterEvent("RAID_ROSTER_UPDATE")
-			hcMiniFrame:RegisterEvent("PARTY_MEMBERS_CHANGED")
-			hcMiniFrame:SetScript("OnEvent", function()
-				local temp = new()
-
-				if (GetNumRaidMembers() > 0) then
-					for i = 1,GetNumRaidMembers() do
-						local id = "raid"..i
-						local guid = UnitGUID(id)
-						if (guid) then
-							temp[guid] = true
-							id = "raidpet"..i
-							guid = UnitGUID(id)
-							if (guid) then
-								temp[guid] = true
-							end
-						end
-					end
-				elseif (GetNumPartyMembers() > 0) then
-					for i = 0,GetNumPartyMembers() do
-						local id = i == 0 and "player" or "party"..i
-						local guid = UnitGUID(id)
-						if (guid) then
-							temp[guid] = true
-							id = i == 0 and "pet" or "raidpet"..i
-							guid = UnitGUID(id)
-							if (guid) then
-								temp[guid] = true
-							end
-						end
-					end
-				else
-					myHeals = {}
-				end
-
-				for guid in pairs(myHeals) do
-					if (not temp[guid]) then
-						myHeals[guid] = nil
-					end
-				end
-
-				del(temp)
-			end)
-
-			local guidFrame = CreateFrame("Frame")
-			guidFrame:RegisterEvent("PLAYER_ENTERING_WORLD")
-			local playerGUID, targetGUID, focusGUID, petGUID, targettargetGUID
-
-			guidFrame:SetScript("OnEvent", function(self, event, ...)
-				local f = self[event]
-				if (f) then f(self, ...) end
-			end)
-		
-			function guidFrame:PLAYER_ENTERING_WORLD()
-				self:UnregisterEvent("PLAYER_ENTERING_WORLD")
-				self:RegisterEvent("PLAYER_LEAVING_WORLD")
-				self:RegisterEvent("PLAYER_TARGET_CHANGED")
-				self:RegisterEvent("PLAYER_FOCUS_CHANGED")
-				self:RegisterEvent("UNIT_PET")
-				playerGUID = UnitGUID("player")
-				self:GetGUIDs()
-				self.PLAYER_ENTERING_WORLD = nil
-			end
-
-			function guidFrame:PLAYER_LEAVING_WORLD()
-				targetGUID, focusGUID, targettargetGUID = nil, nil, nil
-			end
-
-			function guidFrame:GetGUIDs()
-				petGUID = UnitGUID("pet")
-				targetGUID = UnitGUID("target")
-				targettargetGUID = UnitGUID("targettarget")
-				focusGUID = UnitGUID("focus")
-			end
-
-			guidFrame.PLAYER_TARGET_CHANGED = guidFrame.GetGUIDs
-			guidFrame.PLAYER_FOCUS_CHANGED = guidFrame.GetGUIDs
-
-			function guidFrame:UNIT_PET(unit)
-				if (unit == "player") then
-					self:GetGUIDs()
-				end
-			end
-
-			-- XPerl_ExpectedUnitHealth
-			function XPerl_ExpectedUnitHealth(unit)
-				-- UnitHealth/UnitGUID reject nil (Usage error); empty party slots have partyid = nil
-				if (not unit) then
-					return 0
-				end
-				local health = XPerl_UnitHealth(unit)
-				if (HealComm3) then
-					local incoming = HealComm3:UnitIncomingHealGet(unit, GetTime() + 100) or 0
-					incoming = incoming + (myHeals[UnitGUID(unit)] or 0)
-					if (incoming > 0) then
-						local effective = incoming * HealComm3:UnitHealModifierGet(unit)
-						return health + effective
-					end
-				else
-					local incoming = HealComm4:GetHealAmount(UnitGUID(unit), HealComm4.ALL_HEALS, GetTime() + 5)
-					if (incoming and incoming > 0) then
-						local effective = incoming * HealComm4:GetHealModifier(UnitGUID(unit))
-						return health + effective
-					end
-				end
-
-				return health
-			end
-
-			-- XPerl_SetExpectedHealth
-			function XPerl_SetExpectedHealth(self)
-				local bar = self.statsFrame and self.statsFrame.expectedHealth
-				if (not bar) then
-					return
-				end
-				if (not conf or conf.healPrediction ~= 1) then
-					bar:Hide()
-					return
-				end
-				local unit = self.partyid
-				if (not unit) then
-					bar:Hide()
-					return
-				end
-				local expectedHealth = XPerl_ExpectedUnitHealth(unit)
-				if (expectedHealth == XPerl_UnitHealth(unit)) then
-					bar:Hide()
-				else
-					local healthMax = UnitHealthMax(unit)
-					bar:Show()
-					bar:SetMinMaxValues(0, healthMax)
-					bar:SetValue(expectedHealth)
-				end
-			end
-
-			function XPerl_HealPrediction_RefreshAll()
-				local function bump(frame)
-					if (frame and frame.partyid) then
-						XPerl_SetExpectedHealth(frame)
-					end
-				end
-				bump(XPerl_Player)
-				bump(XPerl_Player_Pet)
-				bump(XPerl_Target)
-				bump(XPerl_Focus)
-				bump(XPerl_TargetTarget)
-				for i = 1, 4 do
-					bump(_G["XPerl_party"..i])
-					bump(_G["XPerl_partypet"..i])
-				end
-				if (GetNumRaidMembers() > 0 and XPerl_Raid_GetUnitFrameByUnit) then
-					for i = 1, GetNumRaidMembers() do
-						bump(XPerl_Raid_GetUnitFrameByUnit("raid"..i))
-					end
-				end
-			end
-
-			if (HealComm3) then
-				local function UpdateIncomingHeals(healerFullName, healSize, ...)
-					for i = 1,select("#",...) do
-						local name = select(i, ...)
-						local guid = UnitGUID(name)
-						local f
-
-						if (guid) then
-							if (healSize and UnitIsUnit("player", healerFullName)) then
-								myHeals[guid] = healSize
-							end
-
-							if (XPerl_Raid_GetUnitFrameByGUID) then
-								f = XPerl_Raid_GetUnitFrameByGUID(guid)
-								if (f) then
-									XPerl_Raid_UpdateHealth(f)
-								end
-							end
-
-							if (XPerl_Party_GetUnitFrameByGUID) then
-								f = XPerl_Party_GetUnitFrameByGUID(guid)
-								if (f) then
-									XPerl_Party_UpdateHealth(f)
-								end
-							end
-
-							if (XPerl_Player and XPerl_Player_UpdateHealth and guid == playerGUID) then
-								XPerl_Player_UpdateHealth(XPerl_Player)
-							elseif (XPerl_Player_Pet_UpdateHealth and guid == petGUID) then
-								XPerl_Player_Pet_UpdateHealth(XPerl_Player)
-							elseif (XPerl_Party_Pet_GetUnitFrameByGUID) then
-								f = XPerl_Party_Pet_GetUnitFrameByGUID(guid)
-								if (f) then
-									XPerl_Party_Pet_UpdateHealth(f)
-								end
-							end
-
-							if (XPerl_Target_SetHealth and guid == targetGUID) then
-								XPerl_Target_SetHealth(XPerl_Target)
-							end
-							if (XPerl_Target_SetHealth and XPerl_Focus and guid == focusGUID) then
-								XPerl_Target_SetHealth(XPerl_Focus)
-							end
-							if (XPerl_Target_SetHealth and XPerl_TargetTarget and guid == targettargetGUID) then
-								XPerl_Target_SetHealth(XPerl_TargetTarget)
-							end
-						end
-					end
-				end
-
-				local function xperl_HealComm_DirectHealStart(event, healerFullName, healSize, endTime, ...)
-					--ChatFrame1:AddMessage(format("xperl_HealComm_DirectHealStart(%s, %s, %s, %s, %s)", tostring(event), tostring(healerFullName), tostring(healSize), tostring(endTime), tostring(...)))
-					UpdateIncomingHeals(healerFullName, healSize, ...)
-				end
-				local function xperl_HealComm_DirectHealStop(event, healerFullName, healSize, succeeded, ...)
-					--ChatFrame1:AddMessage(format("xperl_HealComm_DirectHealStop(%s, %s, %s, %s, %s)", tostring(event), tostring(healerFullName), tostring(healSize), tostring(endTime), tostring(...)))
-					UpdateIncomingHeals(healerFullName, 0, ...)
-				end
-				local function xperl_HealComm_DirectHealDelayed(event, healerFullName, healSize, endTime, ...)
-					--ChatFrame1:AddMessage(format("xperl_HealComm_DirectHealDelayed(%s, %s, %s, %s, %s)", tostring(event), tostring(healerFullName), tostring(healSize), tostring(endTime), tostring(...)))
-					UpdateIncomingHeals(healerFullName, healSize, ...)
-				end
-				local function xperl_HealComm_HealModifierUpdate(event, unit, targetFullName, healModifier)
-					--ChatFrame1:AddMessage(format("xperl_HealComm_HealModifierUpdate(%s, %s, %s, %s, %s)", tostring(event), tostring(healerFullName), tostring(healSize), tostring(endTime)))
-					UpdateIncomingHeals(healerFullName, nil, targetFullName)
-				end
-
-				HealComm3.RegisterCallback("XPerlHealCommCallback", "HealComm_DirectHealStart", xperl_HealComm_DirectHealStart)
-				HealComm3.RegisterCallback("XPerlHealCommCallback", "HealComm_DirectHealStop", xperl_HealComm_DirectHealStop)
-				HealComm3.RegisterCallback("XPerlHealCommCallback", "HealComm_DirectHealDelayed", xperl_HealComm_DirectHealDelayed)
-				HealComm3.RegisterCallback("XPerlHealCommCallback", "HealComm_HealModifierUpdate", xperl_HealComm_HealModifierUpdate)
-			elseif (HealComm4) then
-				local function UpdateIncomingHeals(...)
-					for i = 1,select("#",...) do
-						local guid = select(i, ...)
-						local f
-
-						if (guid) then
-							if (XPerl_Raid_GetUnitFrameByGUID) then
-								f = XPerl_Raid_GetUnitFrameByGUID(guid)
-								if (f) then
-									XPerl_Raid_UpdateHealth(f)
-								end
-							end
-
-							if (XPerl_Party_GetUnitFrameByGUID) then
-								f = XPerl_Party_GetUnitFrameByGUID(guid)
-								if (f) then
-									XPerl_Party_UpdateHealth(f)
-								end
-							end
-
-							if (XPerl_Player and XPerl_Player_UpdateHealth and guid == playerGUID) then
-								XPerl_Player_UpdateHealth(XPerl_Player)
-							elseif (XPerl_Player_Pet_UpdateHealth and guid == petGUID) then
-								XPerl_Player_Pet_UpdateHealth(XPerl_Player)
-							elseif (XPerl_Party_Pet_GetUnitFrameByGUID) then
-								f = XPerl_Party_Pet_GetUnitFrameByGUID(guid)
-								if (f) then
-									XPerl_Party_Pet_UpdateHealth(f)
-								end
-							end
-
-							if (XPerl_Target_SetHealth and guid == targetGUID) then
-								XPerl_Target_SetHealth(XPerl_Target)
-							end
-							if (XPerl_Target_SetHealth and XPerl_Focus and guid == focusGUID) then
-								XPerl_Target_SetHealth(XPerl_Focus)
-							end
-							if (XPerl_Target_SetHealth and XPerl_TargetTarget and guid == targettargetGUID) then
-								XPerl_Target_SetHealth(XPerl_TargetTarget)
-							end
-						end
-					end
-				end
-
-				local function xperl_HealComm4_HealStarted(event, casterGUID, spellID, bitType, endTime, ...)
-					UpdateIncomingHeals(...)
-				end
-				local function xperl_HealComm4_HealStopped(event, casterGUID, spellID, bitType, interrupted, ...)
-					UpdateIncomingHeals(...)
-				end
-				local function xperl_HealComm4_HealDelayed(event, casterGUID, spellID, bitType, endTime, ...)
-					UpdateIncomingHeals(...)
-				end
-				local function xperl_HealComm4_ModifierChanged(event, ...)
-					UpdateIncomingHeals(...)
-				end
-
-				HealComm4.RegisterCallback("XPerlHealCommCallback", "HealComm_HealStarted", xperl_HealComm4_HealStarted)
-				HealComm4.RegisterCallback("XPerlHealCommCallback", "HealComm_HealStopped", xperl_HealComm4_HealStopped)
-				HealComm4.RegisterCallback("XPerlHealCommCallback", "HealComm_HealDelayed", xperl_HealComm4_HealDelayed)
-				HealComm4.RegisterCallback("XPerlHealCommCallback", "HealComm_ModifierChanged", xperl_HealComm4_ModifierChanged)
-			end
-		end
+		bar:Hide()
 	end
-	-- End of HealComm/LibQuickHealth
-	
-	XPerl_Load_LQHLHC = nil
 end
 
 -- Threat Display
@@ -4695,97 +3777,4 @@ function XPerl_Unit_ThreatStatus(self, relative, immediate)
 
 		t:Hide()
 	end
-end
-
-do
-    local partyBootstrap = CreateFrame("Frame", "XPerl_PartyBootstrap")
-    partyBootstrap:RegisterEvent("ADDON_LOADED")
-    partyBootstrap:RegisterEvent("PLAYER_ENTERING_WORLD")
-    partyBootstrap:RegisterEvent("PARTY_MEMBERS_CHANGED")
-    partyBootstrap:RegisterEvent("RAID_ROSTER_UPDATE")
-
-    -- Per-slot: each SecureParty child needs Set_Bits1 once per session.
-    -- After party1..4 have all been laid out, roster stays on light refresh.
-    local partyLayoutDone = {}
-
-    local function PartyNeedsFullLayout()
-        for i = 1, 4 do
-            if UnitExists("party"..i) and not partyLayoutDone[i] then
-                return true
-            end
-        end
-        return false
-    end
-
-    local function MarkPartyLayoutDone()
-        for i = 1, 4 do
-            if UnitExists("party"..i) then
-                partyLayoutDone[i] = true
-            end
-        end
-    end
-
-    local function SafePartyLayout()
-        if InCombatLockdown() then
-            XPerl_QueueOutOfCombat(SafePartyLayout)
-            return
-        end
-        if type(XPerl_Party_Set_Bits) == "function" then
-            XPerl_Party_Set_Bits()
-        end
-        if type(XPerl_Party_UpdateDisplayAll) == "function" then
-            XPerl_Party_UpdateDisplayAll()
-        end
-        MarkPartyLayoutDone()
-    end
-
-    local function SafePartyRoster()
-        if PartyNeedsFullLayout() then
-            SafePartyLayout()
-            return
-        end
-        if type(XPerl_Party_RosterRefresh) == "function" then
-            XPerl_Party_RosterRefresh()
-            return
-        end
-        SafePartyLayout()
-    end
-
-    function partyBootstrap:Schedule(kind, delay)
-        self._kind = kind
-        self._delay = math.max(tonumber(delay) or 0.4, 0.1)
-        self:SetScript("OnUpdate", function(s, elapsed)
-            s._delay = s._delay - elapsed
-            if s._delay <= 0 then
-                s:SetScript("OnUpdate", nil)
-                if s._kind == "roster" then
-                    SafePartyRoster()
-                else
-                    SafePartyLayout()
-                end
-            end
-        end)
-    end
-
-    partyBootstrap:SetScript("OnEvent", function(self, event, arg1)
-        if event == "ADDON_LOADED" then
-            if arg1 ~= "XPerlCompact_Party" then return end
-            self:Schedule("layout", 0.3)
-            return
-        end
-
-        if event == "PLAYER_ENTERING_WORLD" then
-            if PartyNeedsFullLayout() then
-                self:Schedule("layout", 0.6)
-            else
-                self:Schedule("roster", 0.6)
-            end
-            return
-        end
-
-        if event == "PARTY_MEMBERS_CHANGED" or event == "RAID_ROSTER_UPDATE" then
-            self:Schedule("roster", 0.8)
-            return
-        end
-    end)
 end

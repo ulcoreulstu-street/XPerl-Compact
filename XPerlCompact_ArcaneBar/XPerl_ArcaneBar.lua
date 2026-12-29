@@ -3,9 +3,16 @@
 -- License: GNU GPL v3, 29 June 2007 (see LICENSE.txt)
 
 local ArcaneBars = {}
+local shield_icon = "|TInterface\\GroupFrame\\UI-Group-MainTankIcon:0:0:0:0|t"
+
+--[===[@debug@
+local function d(...)
+	ChatFrame1:AddMessage("XPerl: "..format(...))
+end
+--@end-debug@]===]
 
 local conf
-XPerl_RequestConfig(function(new) conf = new end, "$Revision: 374 $")
+XPerl_RequestConfig(function(new) conf = new end, "$Revision: 634 $")
 
 -- Registers frame to spellcast events.
 
@@ -19,39 +26,6 @@ local barColours = {
 local events = {"UNIT_SPELLCAST_START", "UNIT_SPELLCAST_STOP", "UNIT_SPELLCAST_FAILED",
 		"UNIT_SPELLCAST_INTERRUPTED", "UNIT_SPELLCAST_DELAYED", "UNIT_SPELLCAST_CHANNEL_START",
 		"UNIT_SPELLCAST_CHANNEL_UPDATE", "UNIT_SPELLCAST_CHANNEL_STOP", "PLAYER_ENTERING_WORLD"}
-
-local function SetUnitNameVisible(castBar, visible)
-	local nameText = castBar.barParentName
-	if (nameText) then
-		if (visible) then nameText:Show() else nameText:Hide() end
-		local parent = nameText:GetParent()
-		local levelText = parent and parent.levelText
-		local unitFrame = parent and parent:GetParent()
-		local classIcon = unitFrame and unitFrame.typeFramePlayer
-		if (classIcon) then
-			if (visible) then
-				if (classIcon.xperlWasShownBeforeCast) then classIcon:Show() end
-				classIcon.xperlWasShownBeforeCast = nil
-			else
-				if (not classIcon.xperlWasShownBeforeCast) then
-					classIcon.xperlWasShownBeforeCast = classIcon:IsShown()
-				end
-				classIcon:Hide()
-			end
-		end
-		if (levelText) then
-			if (visible) then
-				if (levelText.xperlWasShownBeforeCast) then levelText:Show() end
-				levelText.xperlWasShownBeforeCast = nil
-			else
-				if (not levelText.xperlWasShownBeforeCast) then
-					levelText.xperlWasShownBeforeCast = levelText:IsShown()
-				end
-				levelText:Hide()
-			end
-		end
-	end
-end
 
 -- enableToggle
 local function enableToggle(self, value)
@@ -105,13 +79,11 @@ end
 
 -- ActiveCasting
 -- See if we're probably still casting a spell, even though some other spell END event occured
-local function ActiveCasting(self)			
+local function ActiveCasting(self)
 	local t = GetTime() * 1000
-	local name, nameSubtext, text, texture, startTime, endTime, isTradeSkill
-	if (event == "UNIT_SPELLCAST_STOP") then
-		name, nameSubtext, text, texture, startTime, endTime, isTradeSkill = UnitCastingInfo(self.unit)
-	else
-		name, nameSubtext, text, texture, startTime, endTime, isTradeSkill = UnitChannelInfo(self.unit)
+	local name, nameSubtext, text, texture, startTime, endTime, isTradeSkill, castID, notInterruptible = UnitCastingInfo(self.unit)
+	if (not name) then
+		name, nameSubtext, text, texture, startTime, endTime, isTradeSkill, castID, notInterruptible = UnitChannelInfo(self.unit)
 	end
 	if (name and endTime > t + 500) then
 		return true
@@ -125,7 +97,7 @@ end
 --------------------------------------------------
 
 -- XPerl_ArcaneBar_OnEvent
-function XPerl_ArcaneBar_OnEvent(self, event, newarg1)
+function XPerl_ArcaneBar_OnEvent(self, event, newarg1, newarg2)
 	if (event == "PLAYER_ENTERING_WORLD" or event == "PLAYER_TARGET_CHANGED" or event == "PLAYER_FOCUS_CHANGED" or event == "PARTY_MEMBER_ENABLE" or event == "PARTY_MEMBER_DISABLE") then
 		local nameChannel = UnitChannelInfo(self.unit)
 		local nameSpell = UnitCastingInfo(self.unit)
@@ -139,7 +111,7 @@ function XPerl_ArcaneBar_OnEvent(self, event, newarg1)
 			self:Hide()
 			self.castTimeText:Hide()
 			self.barParentName:SetAlpha(conf.transparency.text)
-			SetUnitNameVisible(self, true)
+			self.barParentName:Show()
 			return
 		end
 	end
@@ -149,15 +121,19 @@ function XPerl_ArcaneBar_OnEvent(self, event, newarg1)
 	end
 
 	if (event == "UNIT_SPELLCAST_START") then
-		local name, nameSubtext, text, texture, startTime, endTime, isTradeSkill = UnitCastingInfo(self.unit)
+		local name, nameSubtext, text, texture, startTime, endTime, isTradeSkill, castID, notInterruptible = UnitCastingInfo(self.unit)
 		if ( not name or (not self.showTradeSkills and isTradeSkill)) then
 			self:Hide()
 			return
 		end
 
 		self:SetStatusBarColor(barColours.main.r, barColours.main.g, barColours.main.b, conf.transparency.frame)
-		self.spellText:SetText(name:gsub(" %- No Text", ""))
-		SetUnitNameVisible(self, false)
+		if (notInterruptible) then
+			self.spellText:SetText(shield_icon .. shield_icon .. name:gsub(" %- No Text", "") .. shield_icon .. shield_icon)
+		else
+			self.spellText:SetText(name:gsub(" %- No Text", ""))
+		end
+		self.barParentName:Hide()
 		self.barSpark:Show()
 		self.startTime = startTime / 1000
 		self.maxValue = endTime / 1000
@@ -199,7 +175,7 @@ function XPerl_ArcaneBar_OnEvent(self, event, newarg1)
 		end
 
 	elseif (event == "UNIT_SPELLCAST_FAILED" or event == "UNIT_SPELLCAST_INTERRUPTED") then
-		if (self:IsShown() and not ActiveCasting(self)) then
+		if (not self.fadeOut and self:IsShown() and not ActiveCasting(self)) then
 			if (event == "UNIT_SPELLCAST_FAILED") then
 				self.spellText:SetText(FAILED)
 			else
@@ -220,7 +196,7 @@ function XPerl_ArcaneBar_OnEvent(self, event, newarg1)
 
 	elseif (event == "UNIT_SPELLCAST_DELAYED") then
 		if (self:IsShown()) then
-			local name, nameSubtext, text, texture, startTime, endTime, isTradeSkill = UnitCastingInfo(self.unit)
+			local name, nameSubtext, text, texture, startTime, endTime, isTradeSkill, castID, notInterruptible = UnitCastingInfo(self.unit)
 			if (not name or (not self.showTradeSkills and isTradeSkill)) then
 				-- if there is no name, there is no bar
 				self:Hide()
@@ -232,7 +208,7 @@ function XPerl_ArcaneBar_OnEvent(self, event, newarg1)
 		end
 
 	elseif (event == "UNIT_SPELLCAST_CHANNEL_START") then
-		local name, nameSubtext, text, texture, startTime, endTime, isTradeSkill = UnitChannelInfo(self.unit)
+		local name, nameSubtext, text, texture, startTime, endTime, isTradeSkill, notInterruptible = UnitChannelInfo(self.unit)
 		if (not name or (not self.showTradeSkills and isTradeSkill)) then
 			-- if there is no name, there is no bar
 			self:Hide()
@@ -241,8 +217,12 @@ function XPerl_ArcaneBar_OnEvent(self, event, newarg1)
 
 		self:SetStatusBarColor(barColours.channel.r, barColours.channel.g, barColours.channel.b, conf.transparency.frame)
 		self.barSpark:Show()
-		SetUnitNameVisible(self, false)
-		self.spellText:SetText(name:gsub(" %- No Text", ""))
+		self.barParentName:Hide()
+		if (notInterruptible) then
+			self.spellText:SetText(shield_icon .. shield_icon .. name:gsub(" %- No Text", "") .. shield_icon .. shield_icon)
+		else
+			self.spellText:SetText(name:gsub(" %- No Text", ""))
+		end
 		self.maxValue = 1
 		self.startTime = startTime / 1000
 		self.endTime = endTime / 1000
@@ -258,10 +238,9 @@ function XPerl_ArcaneBar_OnEvent(self, event, newarg1)
 		else
 			self.castTimeText:Hide()
 		end
-
 	elseif (event == "UNIT_SPELLCAST_CHANNEL_UPDATE") then
 		if (self:IsShown()) then
-			local name, nameSubtext, text, texture, startTime, endTime, isTradeSkill = UnitChannelInfo(self.unit)
+			local name, nameSubtext, text, texture, startTime, endTime, isTradeSkill, notInterruptible = UnitChannelInfo(self.unit)
 			if (not name or (not self.showTradeSkills and isTradeSkill)) then
 				-- if there is no name, there is no bar
 				self:Hide()
@@ -277,14 +256,14 @@ function XPerl_ArcaneBar_OnEvent(self, event, newarg1)
 	if (not self:IsShown()) then
 		self.castTimeText:Hide()
 		self.barParentName:SetAlpha(conf.transparency.text)
-		SetUnitNameVisible(self, true)
+		self.barParentName:Show()
 	end
 end
 
 local function ShowPrecast(self, side)
 	if (self.precast) then
 	 	if (conf.player.castBar.precast) then
-			local lag = min(1000, select(3, GetNetStats()))
+			local lag = min(1000, select(4, GetNetStats()))
 			if (lag < 10) then
 				self.precast:Hide()
 			else
@@ -316,7 +295,7 @@ function XPerl_ArcaneBar_OnUpdate(self, elapsed)
 	local text = format("%.1f", current_time)
 
 	self.castTimeText:SetText(text)
-        
+
 	if (self.casting) then
 		local status = getTime
 		if (status > self.maxValue) then
@@ -332,7 +311,7 @@ function XPerl_ArcaneBar_OnUpdate(self, elapsed)
 			self.fadeOut = 1
 			return
 		end
-		
+
 		self.tex:SetTexCoord(0, (status - self.startTime) / (self.maxValue - self.startTime), 0, 1)
 		self:SetValue(status)
 		self.barFlash:Hide()
@@ -361,8 +340,8 @@ function XPerl_ArcaneBar_OnUpdate(self, elapsed)
 			self.fadeOut = 1
 			return
 		end
-		local barValue = self.startTime + (self.endTime - time)		
-		self.tex:SetTexCoord(0, (barValue - self.startTime) / (self.endTime - self.startTime), 0, 1)
+		local barValue = self.startTime + (self.endTime - time)
+		self.tex:SetTexCoord(0, min(1, max(0, (barValue - self.startTime) / (self.endTime - self.startTime))), 0, 1)
 		self:SetValue( barValue )
 		self.barFlash:Hide()
 
@@ -387,7 +366,7 @@ function XPerl_ArcaneBar_OnUpdate(self, elapsed)
 		if (alpha > 0) then
 			self:SetAlpha(alpha)
 			self.barParentName:SetAlpha((1 - alpha) * conf.transparency.text)
-			SetUnitNameVisible(self, true)
+			self.barParentName:Show()
 		else
 			self.fadeOut = nil
 			self:Hide()
@@ -397,7 +376,7 @@ function XPerl_ArcaneBar_OnUpdate(self, elapsed)
 	if (not self:IsShown()) then
 		self.castTimeText:Hide()
 		self.barParentName:SetAlpha(conf.transparency.text)
-		SetUnitNameVisible(self, true)
+		self.barParentName:Show()
 	end
 end
 
@@ -409,7 +388,7 @@ function XPerl_ArcaneBar_OnLoad(self)
 	self.tex:SetTexture("Interface\\AddOns\\XPerlCompact\\Images\\XPerl_StatusBar")
 	self.tex:SetHorizTile(false)
 	self.tex:SetVertTile(false)
-	
+
 	self.casting = nil
 	self.holdTime = 0
 
@@ -458,7 +437,8 @@ local function XPerl_MakePreCast(self)
 	self.precast:SetWidth(1)
 	self.precast:Hide()
 	self.precast:SetBlendMode("ADD")
-	self.precast:SetVertexColor(1, 0, 0)	--SetGradient("HORIZONTAL", 0, 0, 1, 1, 0, 0)
+	--self.precast:SetVertexColor(1, 0, 0)	--SetGradient("HORIZONTAL", 0, 0, 1, 1, 0, 0)
+	self.precast:SetGradient("HORIZONTAL", 0, 0, 1, 1, 0, 0)
 	XPerl_MakePreCast = nil
 end
 
