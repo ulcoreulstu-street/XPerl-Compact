@@ -633,6 +633,7 @@ end
 -- Compact layout: reuse the native level text, but remove its frame/backdrop
 -- and place it above the 3D portrait (the PlayerModel renders over portrait children).
 local function XPerl_Player_PositionLevelText(self)
+	if InCombatLockdown() then return end
 	if (not self.levelFrame or not self.portraitFrame) then return end
 	local frame = self.levelFrame
 	-- This frame is deliberately excluded from XPerl_RegisterPerlFrames: the
@@ -644,9 +645,9 @@ local function XPerl_Player_PositionLevelText(self)
 	if pconf.portrait then
 		frame:SetPoint("BOTTOM", self.portraitFrame, "BOTTOM", 0, 2)
 	else
-		frame:SetPoint("RIGHT", self.nameFrame, "RIGHT", -2, 0)
+		frame:SetPoint("RIGHT", self.nameFrame, "RIGHT", pconf.classIcon and -20 or -2, 0)
 	end
-	frame:SetFrameLevel(self.portraitFrame:GetFrameLevel() + 7)
+	frame:SetFrameLevel((pconf.portrait and self.portraitFrame or self.nameFrame):GetFrameLevel() + 7)
 	if (frame.text) then
 		frame.text:ClearAllPoints()
 		frame.text:SetAllPoints(frame)
@@ -1034,6 +1035,7 @@ XPerl_Player_Events.PLAYER_LEAVE_COMBAT = XPerl_Player_Events.PLAYER_ENTER_COMBA
 -- PLAYER_REGEN_ENABLED
 function XPerl_Player_Events:PLAYER_REGEN_ENABLED()
 	XPerl_Player_UpdateCombat(self)
+	XPerl_Compact_UpdateHighlight(self, pconf.portrait, false)
 
 	if (self:GetAttribute("unit") ~= self.partyid) then
 		self:SetAttribute("unit", self.partyid)
@@ -1193,6 +1195,7 @@ function XPerl_Player_SetWidth(self)
 	self:SetScale(pconf.scale)
 
 	XPerl_StatsFrameSetup(self, {self.statsFrame.druidBar, self.statsFrame.xpBar, self.statsFrame.repBar})
+	XPerl_Compact_UpdateHighlight(self, pconf.portrait, false)
 	if (XPerl_Player_Buffs_Position) then
 		XPerl_Player_Buffs_Position(self)
 	end
@@ -1245,12 +1248,25 @@ function XPerl_Player_Set_Bits(self)
 		self.portraitFrame:SetWidth(3)
 	end
 
-	if self.nameFrame.text then
-		self.nameFrame.text:ClearAllPoints()
-		self.nameFrame.text:SetPoint("TOPLEFT", self.nameFrame, "TOPLEFT", 2, 0)
-		self.nameFrame.text:SetPoint("BOTTOMRIGHT", self.nameFrame, "BOTTOMRIGHT", (not pconf.portrait and pconf.level) and -38 or -2, 0)
-		self.nameFrame.text:SetJustifyH("CENTER")
+	-- Class icon sits inside the name bar, never to the left of the portrait.
+	if self.classFrame then
+		self.classFrame:ClearAllPoints()
+		self.classFrame:SetSize(16, 16)
+		self.classFrame:SetPoint("RIGHT", self.nameFrame, "RIGHT", -2, 0)
+		self.classFrame:SetFrameLevel(self.nameFrame:GetFrameLevel() + 8)
+		self.classFrame.tex:ClearAllPoints()
+		self.classFrame.tex:SetAllPoints(self.classFrame)
 	end
+	if self.nameFrame.text then
+		local left = (not pconf.portrait and XPerlConfigHelper and XPerlConfigHelper.ShowTargetCounters == 1) and 22 or 2
+		local right = 2 + (pconf.classIcon and 18 or 0) + ((not pconf.portrait and pconf.level) and 38 or 0)
+		self.nameFrame.text:ClearAllPoints()
+		self.nameFrame.text:SetPoint("TOPLEFT", self.nameFrame, "TOPLEFT", left, 0)
+		self.nameFrame.text:SetPoint("BOTTOMRIGHT", self.nameFrame, "BOTTOMRIGHT", -right, 0)
+		self.nameFrame.text:SetJustifyH("CENTER")
+		if self.nameFrame.text.SetWordWrap then self.nameFrame.text:SetWordWrap(false) end
+	end
+	XPerl_Compact_PositionCounter(self, XPerl_Player_TargettingFrame, pconf.portrait, false)
 	XPerl_Player_UpdateLevel(self)
 
 	XPerl_Player_UpdateClass(self)
@@ -1313,21 +1329,15 @@ function XPerl_Player_Set_Bits(self)
 
 	XPerl_Player_SetWidth(self)
 
-	local h1 = self.nameFrame:GetHeight() + self.statsFrame:GetHeight() - 2
-	local h2 = self.portraitFrame:GetHeight()
-	XPerl_SwitchAnchor(self, "TOPLEFT")
-	self:SetHeight(max(h1, h2))
-
-	self.highlight:ClearAllPoints()
 	if (pconf.extendPortrait or (self.runes and pconf.showRunes and pconf.dockRunes)) then
 		self.portraitFrame:SetHeight(62 + (((pconf.xpBar or 0) + (pconf.repBar or 0)) * 10))
-		--self.highlight:SetPoint("TOPLEFT", self.levelFrame, "TOPLEFT", 0, 0)
-		--self.highlight:SetPoint("BOTTOMRIGHT", self.statsFrame, "BOTTOMRIGHT", 0, 0)
 	else
 		self.portraitFrame:SetHeight(62)
-		--self.highlight:SetPoint("BOTTOMLEFT", self.classFrame, "BOTTOMLEFT", -2, -2)
-		--self.highlight:SetPoint("TOPRIGHT", self.nameFrame, "TOPRIGHT", 0, 0)
 	end
+	local h1 = self.nameFrame:GetHeight() + self.statsFrame:GetHeight() - 2
+	local h2 = pconf.portrait and self.portraitFrame:GetHeight() or 0
+	XPerl_SwitchAnchor(self, "TOPLEFT")
+	self:SetHeight(max(h1, h2))
 	
 	if (self.runes) then
 		if ( pconf.showRunes) then
@@ -1345,13 +1355,7 @@ function XPerl_Player_Set_Bits(self)
 	XPerl_Player_InitMoonkin(self)
 	XPerl_Player_InitWarlock(self)
 
-	self.highlight:ClearAllPoints()
-	if (not pconf.level and not pconf.classIcon and (not XPerlConfigHelper or XPerlConfigHelper.ShowTargetCounters == 0)) then
-		self.highlight:SetPoint("TOPLEFT", self.portraitFrame, "TOPLEFT", 0, 0)
-	else
-		self.highlight:SetPoint("TOPLEFT", self.levelFrame, "TOPLEFT", 0, 0)
-	end
-	self.highlight:SetPoint("BOTTOMRIGHT", self, "BOTTOMRIGHT", 0, 0)
+	XPerl_Compact_UpdateHighlight(self, pconf.portrait, false)
 
 	if (playerClass == "SHAMAN" or playerClass == "DRUID" or playerClass == "MAGE") then
 		if (not pconf.totems) then

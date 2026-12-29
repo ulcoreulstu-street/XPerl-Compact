@@ -57,8 +57,13 @@ function XPerl_SetupFrames()
 	if (XPerl_RegisterHighlight) then
 		XPerl_RegisterHighlight(XPerl_Player_TargettingFrame, 4)
 		XPerl_RegisterHighlight(XPerl_Target_AssistFrame, 4)
-		XPerl_RegisterPerlFrames(XPerl_Player_TargettingFrame)
-		XPerl_RegisterPerlFrames(XPerl_Target_AssistFrame)
+		-- These are text badges, not backdrop-bearing unit frames.
+		if XPerlDB and XPerlDB.player then
+			XPerl_Compact_PositionCounter(XPerl_Player, XPerl_Player_TargettingFrame, XPerlDB.player.portrait, false)
+		end
+		if XPerlDB and XPerlDB.target then
+			XPerl_Compact_PositionCounter(XPerl_Target, XPerl_Target_AssistFrame, XPerlDB.target.portrait, true)
+		end
 	end
 end
 

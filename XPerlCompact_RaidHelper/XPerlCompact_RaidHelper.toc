@@ -1,5 +1,5 @@
 ﻿## Interface: 50400
-## Version: 2.0.0-alpha02
+## Version: 2.0.0-alpha03
 ## Title: XPerl Compact Reborn — Помощник рейда
 ## Title-ruRU: XPerl Compact Reborn — Помощник рейда
 ## Notes: Replaces CTRA MT Targets window with extra functionality, and provides assists frame.

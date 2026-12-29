@@ -1,7 +1,7 @@
 ﻿## Interface: 50400
 ## Title: XPerl Compact Reborn — Ядро
 ## Title-ruRU: XPerl Compact Reborn — Ядро
-## Version: 2.0.0-alpha02
+## Version: 2.0.0-alpha03
 ## Author: Ulcore@ (original: Zek)
 ## Notes: Replaces the normal unit, party, target, pet frames and adds target-of-target.
 ## Notes-itIT: Rimpiazza le finestre del giocatore, del gruppo, del bersaglio, del famiglio e aggiunge la finestra del bersaglio del bersaglio.
@@ -16,5 +16,6 @@
 ## X-License: GNU GPL v3, 29 June 2007
 ## SavedVariables: XPerlConfig, XPerlConfig_Global, XPerlConfigNew, XPerlConfigSavePerCharacter
 XPerl_Reborn.lua
+XPerl_CompactLayout.lua
 XPerl_Globals.xml
 XPerl.xml

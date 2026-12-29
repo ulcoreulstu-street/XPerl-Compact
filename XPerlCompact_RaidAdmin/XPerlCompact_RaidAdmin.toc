@@ -1,5 +1,5 @@
 ﻿## Interface: 50400
-## Version: 2.0.0-alpha02
+## Version: 2.0.0-alpha03
 ## Title: XPerl Compact Reborn — Управление рейдом
 ## Title-ruRU: XPerl Compact Reborn — Управление рейдом
 ## Notes: Provides useful raid admin tools for todays raid leader.

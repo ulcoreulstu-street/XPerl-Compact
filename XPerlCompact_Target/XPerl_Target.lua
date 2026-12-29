@@ -124,19 +124,13 @@ function XPerl_Target_OnLoad(self, partyid)
 	--XPerl_InitFadeFrame(self)
 
 	if (partyid == "target" and XPerl_Target_AssistFrame) then
-		-- Since target module is loaded after raid helper, we have to attach this manually
-		-- because the target frame did not exist when this frame was created
-		XPerl_Target_AssistFrame:SetParent(self)
-		XPerl_Target_AssistFrame:ClearAllPoints()
-		XPerl_Target_AssistFrame:SetPoint("TOPLEFT", self.portraitFrame, "TOPRIGHT", -2, -20)
-		XPerl_Target_AssistFrame:Raise()
+		XPerl_Compact_PositionCounter(self, XPerl_Target_AssistFrame, not XPerlDB or not XPerlDB.target or XPerlDB.target.portrait, true)
 	end
 
 	XPerl_RegisterHighlight(self.highlight, 3)
-	XPerl_RegisterPerlFrames(self, {self.nameFrame, self.statsFrame, self.portraitFrame, self.typeFramePlayer, self.creatureTypeFrame, self.bossFrame, self.cpFrame})
+	XPerl_RegisterPerlFrames(self, {self.nameFrame, self.statsFrame, self.portraitFrame, self.creatureTypeFrame, self.bossFrame, self.cpFrame})
 
-	self.FlashFrames = {self.portraitFrame, self.nameFrame, self.statsFrame, self.bossFrame,
-				self.typeFramePlayer, self.typeFrame}
+	self.FlashFrames = {self.portraitFrame, self.nameFrame, self.statsFrame, self.bossFrame, self.typeFrame}
 
 	if (XPerl_ArcaneBar_RegisterFrame) then
 		XPerl_ArcaneBar_RegisterFrame(self.nameFrame, partyid)
@@ -317,8 +311,11 @@ local function XPerl_Target_PositionLevelText(self)
 	if (text) then
 		-- Target levels live in the portrait badge, so keep long names on one line.
 		text:ClearAllPoints()
-		text:SetPoint("TOPLEFT", self.nameFrame, "TOPLEFT", 3, 0)
-		text:SetPoint("BOTTOMRIGHT", self.nameFrame, "BOTTOMRIGHT", (not self.conf.portrait and self.conf.level) and -52 or -22, 0)
+		local left = (not self.conf.portrait and self.partyid == "target" and XPerlConfigHelper and XPerlConfigHelper.ShowTargetCounters == 1) and 22 or 3
+		local classIcon = self.conf.classIcon and not self.conf.classText
+		local right = 3 + (classIcon and 19 or 0) + ((not self.conf.portrait and self.conf.level) and 32 or 0)
+		text:SetPoint("TOPLEFT", self.nameFrame, "TOPLEFT", left, 0)
+		text:SetPoint("BOTTOMRIGHT", self.nameFrame, "BOTTOMRIGHT", -right, 0)
 		text:SetJustifyH("CENTER")
 		if (text.SetWordWrap) then text:SetWordWrap(false) end
 	end
@@ -335,9 +332,9 @@ local function XPerl_Target_PositionPortraitLevel(self)
 	if self.conf.portrait then
 		frame:SetPoint("BOTTOM", self.portraitFrame, "BOTTOM", 0, 2)
 	else
-		frame:SetPoint("RIGHT", self.nameFrame, "RIGHT", -20, 0)
+		frame:SetPoint("RIGHT", self.nameFrame, "RIGHT", (self.conf.classIcon and not self.conf.classText) and -20 or -2, 0)
 	end
-	frame:SetFrameLevel(self.portraitFrame:GetFrameLevel() + 7)
+	frame:SetFrameLevel((self.conf.portrait and self.portraitFrame or self.nameFrame):GetFrameLevel() + 7)
 	if (frame.text) then
 		frame.text:ClearAllPoints()
 		frame.text:SetAllPoints(frame)
@@ -442,11 +439,7 @@ local function XPerl_Target_UpdateClassification(self)
 
 	if eliteGfx then self.eliteFrame:Show() else self.eliteFrame:Hide() end
 	XPerl_Target_PositionPortraitLevel(self)
-	if not InCombatLockdown() and self.partyid == "target" and XPerl_Target_AssistFrame then
-		XPerl_Target_AssistFrame:ClearAllPoints()
-		XPerl_Target_AssistFrame:SetPoint("TOPRIGHT", self.portraitFrame, "TOPRIGHT", -2, -2)
-		XPerl_Target_AssistFrame:SetFrameLevel(self.portraitFrame:GetFrameLevel() + 5)
-	end
+
 end
 
 -- AdjustCreatureTypeFrame
@@ -672,6 +665,7 @@ function XPerl_Target_SetManaType(self)
 			if (self == XPerl_Target or self == XPerl_Focus) then
 				self.statsFrame:SetHeight(28 + ((conf.bar.fat or 0) * 2))
 				XPerl_StatsFrameSetup(self)
+				XPerl_Compact_UpdateHighlight(self, self.conf.portrait, true)
 			end
 		end
 		return
@@ -685,6 +679,7 @@ function XPerl_Target_SetManaType(self)
 		if (self == XPerl_Target or self == XPerl_Focus) then
 			self.statsFrame:SetHeight(40)
 			XPerl_StatsFrameSetup(self)
+			XPerl_Compact_UpdateHighlight(self, self.conf.portrait, true)
 		end
 	end
 end
@@ -1068,6 +1063,7 @@ end
 
 
 function XPerl_Target_Events:PLAYER_REGEN_ENABLED()
+	XPerl_Compact_UpdateHighlight(self, self.conf.portrait, true)
 	XPerl_Unit_ThreatStatus(self, self.partyid == "target" and "player" or nil)
 end
 
@@ -1465,7 +1461,10 @@ function XPerl_Target_Set_Bits(self)
 		self.typeFramePlayer.classTexture:Hide()
 	end
 
-	self.highlight:SetPoint("BOTTOMRIGHT", self.portraitFrame, "BOTTOMRIGHT", 26, -1)
+	if self.partyid == "target" then
+		XPerl_Compact_PositionCounter(self, XPerl_Target_AssistFrame, self.conf.portrait, true)
+	end
+	XPerl_Compact_UpdateHighlight(self, self.conf.portrait, true)
 
 	self.conf.buffs.size = tonumber(self.conf.buffs.size) or 20
 	XPerl_SetBuffSize(self)

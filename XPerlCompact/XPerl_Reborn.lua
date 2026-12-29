@@ -31,7 +31,7 @@ end
 SLASH_XPERLREBORN1 = "/xpreborn"
 SlashCmdList["XPERLREBORN"] = function()
     local version, build, _, toc = GetBuildInfo()
-    print("XPerl Compact Reborn 2.0.0-alpha02 | client " .. tostring(version)
+    print("XPerl Compact Reborn 2.0.0-alpha03 | client " .. tostring(version)
         .. " build " .. tostring(build) .. " TOC " .. tostring(toc))
     print(status("XPerl_Highlight") .. " " .. status("XPerl_DefaultRangeSpells")
         .. " " .. status("XPerlDB"))

@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.0.0-alpha03 — Compact portrait geometry
+- Correct player, target and focus selection outlines using actual name/stats/portrait bounds, including portrait-off and tall bars.
+- Player class icon moved into name bar; reserve space for long names and optional level badge.
+- Player targetting count and target assist count are transparent text badges at the top portrait corners. Keep tooltip and click behavior.
+- Remove the counter backdrop and gradient registration; preserve hostile warning via text color.
+- SavedVariables compatible with alpha02; no change to aura or custom absorb behavior.
+
 ## 2.0.0-alpha02 — options module detection
 - Fix all stale upstream addon IDs in options XML, including player buff/debuff visibility, cast bar, pet/target-of-target, raid pets, custom highlight and module toggles.
 - Keep optional modules hidden/disabled when actually absent. Normalize boolean reload checks.

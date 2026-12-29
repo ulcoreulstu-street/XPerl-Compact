@@ -571,15 +571,8 @@ function XPerl_UpdateAssists()
 	if (XPerlConfigHelper.ShowTargetCounters == 1) then
 		if (XPerl_Player_TargettingFrame) then
 			if (XPerl_Player) then
-				local conf = (conf and conf.colour.border) or (XPerlConfigHelper and XPerlConfigHelper.BorderColour) or {r = 0.5, g = 0.5, b = 0.5}
 
-				if (anyEnemy) then
-					XPerl_Player_TargettingFrame:SetBackdropBorderColor(1, 0.2, 0.2, conf.a)
-				else
-					XPerl_Player_TargettingFrame:SetBackdropBorderColor(conf.r, conf.g, conf.b, conf.a)
-				end
-
-				if (targettingCount == 0) then
+				if (anyEnemy or targettingCount == 0) then
 					XPerl_Player_TargettingFrametext:SetTextColor(1,0.5,0.5)
 				elseif (targettingCount > 5) then
 					XPerl_Player_TargettingFrametext:SetTextColor(0.5,1,0.5)

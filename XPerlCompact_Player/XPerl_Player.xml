@@ -371,12 +371,12 @@
 
 			<Frame name="$parentclassFrame">
 				<Size>
-					<AbsDimension x="20" y="20"/>
+					<AbsDimension x="16" y="16"/>
 				</Size>
 				<Anchors>
-					<Anchor point="BOTTOMRIGHT" relativePoint="BOTTOMLEFT" relativeTo="$parentportraitFrame">
+					<Anchor point="RIGHT" relativePoint="RIGHT" relativeTo="$parentnameFrame">
 						<Offset>
-							<AbsDimension x="-1" y="2"/>
+							<AbsDimension x="-2" y="0"/>
 						</Offset>
 					</Anchor>
 				</Anchors>
@@ -384,7 +384,7 @@
 					<Layer level="OVERLAY">
 						<Texture name="$parenttex" file="Interface\Glues\CharacterCreate\UI-CharacterCreate-Classes">
 							<Size>
-								<AbsDimension x="20" y="20"/>
+								<AbsDimension x="16" y="16"/>
 							</Size>
 							<Anchors>
 								<Anchor point="BOTTOMRIGHT"/>
@@ -459,12 +459,8 @@
 
 			<Frame name="$parenthighlight" inherits="XPerl_HighlightTemplate">
 				<Anchors>
-					<Anchor point="BOTTOMLEFT" relativeTo="$parentclassFrame">
-						<Offset>
-							<AbsDimension x="-2" y="-2"/>
-						</Offset>
-					</Anchor>
-					<Anchor point="TOPRIGHT" relativeTo="$parentnameFrame"/>
+					<Anchor point="TOPLEFT" relativeTo="$parentportraitFrame"/>
+					<Anchor point="BOTTOMRIGHT" relativeTo="$parentstatsFrame"/>
 				</Anchors>
 			</Frame>
 		</Frames>

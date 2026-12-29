@@ -210,37 +210,20 @@
 	</Frame>
 
 	-- These two frames add to X-Perl UnitFrames. If X-Perl not loaded, then WoW will just ignore these without error
-	<Button name="XPerl_Player_TargettingFrame" parent="XPerl_Player" enableMouse="true" text="0" hidden="true">
+	<Button name="XPerl_Player_TargettingFrame" parent="UIParent" enableMouse="true" text="0" hidden="true">
 		<Size>
-			<AbsDimension x="27" y="20"/>
+			<AbsDimension x="20" y="18"/>
 		</Size>
 		<NormalFont style="GameFontNormalSmall"/>
 		<ButtonText name="$parenttext" setAllPoints="true"/>
 		<HighlightTexture file="Interface\Addons\XPerlCompact\Images\XPerl_Highlight" alphaMode="ADD">
 			<TexCoords left="0" right="0.25" top="0" bottom="0.5"/>
 		</HighlightTexture>
-		<Anchors>
-			<Anchor point="TOPRIGHT" relativePoint="TOPLEFT" relativeTo="XPerl_PlayerportraitFrame">
-				<Offset>
-					<AbsDimension x="2" y="-19"/>
-				</Offset>
-			</Anchor>
-		</Anchors>
-		<Backdrop bgFile="Interface\Addons\XPerlCompact\Images\XPerl_FrameBack" edgeFile="Interface\Tooltips\UI-Tooltip-Border" tile="true">
-			<EdgeSize>
-				<AbsValue val="16"/>
-			</EdgeSize>
-			<TileSize>
-				<AbsValue val="32"/>
-			</TileSize>
-			<BackgroundInsets>
-				<AbsInset left="5" right="5" top="5" bottom="5"/>
-			</BackgroundInsets>
-		</Backdrop>
+		<Anchors><Anchor point="TOPLEFT" relativeTo="UIParent"/></Anchors>
 		<Scripts>
 			<OnLoad>
-				if (XPerl_RegisterUnitText) then
-					XPerl_RegisterUnitText(self)
+				if (XPerl_RegisterUnitText and _G[self:GetName().."text"]) then
+					XPerl_RegisterUnitText(_G[self:GetName().."text"])
 				end
 			</OnLoad>
 			<OnClick>
@@ -274,7 +257,7 @@
 
 	<Button name="XPerl_Target_AssistFrame" hidden="true">
 		<Size>
-			<AbsDimension x="27" y="20"/>
+			<AbsDimension x="20" y="18"/>
 		</Size>
 		<NormalFont style="GameFontNormalSmall"/>
 		<ButtonText name="$parenttext" setAllPoints="true"/>
@@ -288,21 +271,10 @@
 				</Offset>
 			</Anchor>
 		</Anchors>
-		<Backdrop bgFile="Interface\Addons\XPerlCompact\Images\XPerl_FrameBack" edgeFile="Interface\Tooltips\UI-Tooltip-Border" tile="true">
-			<EdgeSize>
-				<AbsValue val="16"/>
-			</EdgeSize>
-			<TileSize>
-				<AbsValue val="32"/>
-			</TileSize>
-			<BackgroundInsets>
-				<AbsInset left="5" right="5" top="5" bottom="5"/>
-			</BackgroundInsets>
-		</Backdrop>
 		<Scripts>
 			<OnLoad>
-				if (XPerl_RegisterUnitText) then
-					XPerl_RegisterUnitText(self)
+				if (XPerl_RegisterUnitText and _G[self:GetName().."text"]) then
+					XPerl_RegisterUnitText(_G[self:GetName().."text"])
 				end
 			</OnLoad>
 			<OnClick>

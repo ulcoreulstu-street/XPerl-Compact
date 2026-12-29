@@ -1,0 +1,27 @@
+"""Check initial anchors and ensure color changes cannot restore the old counter backdrops."""
+from pathlib import Path
+from xml.etree import ElementTree as ET
+ns={"x":"http://www.blizzard.com/wow/ui/"}
+player=ET.parse("XPerlCompact_Player/XPerl_Player.xml")
+icon=player.find('.//x:Frame[@name="$parentclassFrame"]/x:Anchors/x:Anchor',ns)
+assert icon.attrib["relativeTo"]=="$parentnameFrame"
+assert icon.attrib["point"]=="RIGHT"
+for path in ("XPerlCompact_Player/XPerl_Player.xml","XPerlCompact_Target/XPerl_Target.xml"):
+  node=ET.parse(path).find('.//x:Frame[@name="$parenthighlight"]',ns)
+  assert node is not None
+  for obj in node.findall(".//x:AbsDimension",ns):
+    assert obj.attrib.get("x")=="0",path
+raid=Path("XPerlCompact_RaidHelper")
+xml=ET.parse(raid/"XPerl_AssistFrame.xml")
+config=(raid/"XPerl_Config.lua").read_text()
+logic=(raid/"XPerl_AssistFrame.lua").read_text()
+for name in ("XPerl_Player_TargettingFrame","XPerl_Target_AssistFrame"):
+ node=xml.find(f'.//x:Button[@name="{name}"]',ns)
+ assert node is not None
+ assert node.find("x:Backdrop",ns) is None
+ assert node.find("x:Scripts/x:OnClick",ns) is not None
+ assert node.find("x:Scripts/x:OnEnter",ns) is not None
+ assert "XPerl_RegisterPerlFrames("+name not in config
+ assert name+":SetBackdropBorderColor" not in logic
+ assert "XPerl_Compact_PositionCounter" in config
+print("Compact XML: correct initial class and highlight anchors, transparent counters, click + tooltip retained.")
