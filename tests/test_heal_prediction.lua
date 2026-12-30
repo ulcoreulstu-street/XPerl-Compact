@@ -12,7 +12,8 @@ function UnitHealthMax() return total end
 function UnitExists() return exists end
 function UnitIsDeadOrGhost() return dead end
 function UnitGUID() return "guid" end
-function GetTime() return 0 end
+local now=0
+function GetTime() return now end
 local tex={points={}}
 function tex:SetDrawLayer(layer,n) assert(layer=="ARTWORK" and n==5) end
 function tex:SetTexture() end
@@ -37,9 +38,9 @@ check(120,180)
 incoming=10000; check(120,200)
 current=1000; XPerl_HealPrediction_Update(frame); assert(not tex.shown)
 current=500; incoming=100; check(100,120)
-incoming=0; watch:OnUpdate(.16); assert(not tex.shown)
-incoming=500; config.highlight.HEAL=nil; XPerl_HealPrediction_RefreshAll(); assert(not tex.shown)
-config.highlight.HEAL=1; exists=false; XPerl_HealPrediction_Update(frame); assert(not tex.shown)
+incoming=0; watch:OnUpdate(.25); assert(not tex.shown)
+incoming=500; config.healPrediction=0; XPerl_HealPrediction_RefreshAll(); assert(not tex.shown)
+config.healPrediction=1; exists=false; XPerl_HealPrediction_Update(frame); assert(not tex.shown)
 exists=true; dead=true; XPerl_HealPrediction_Update(frame); assert(not tex.shown)
 dead=false; UnitGetIncomingHeals=function() error("unsupported") end
 XPerl_HealPrediction_Update(frame); assert(not tex.shown)
@@ -48,3 +49,51 @@ LibStub=function(lib, silent) return hc end
 check(100,150)
 UnitGetIncomingHeals=function() return 100 end; check(100,120) -- do not double count
 print("Prediction: native, fallback, clamped geometry, no double counting, cancelled cast, toggle, full/hidden/dead units and missing API passed.")
+
+-- Custom server supplies no native total, but may supply a caster query.
+UnitGetIncomingHeals=function(unit, caster) return caster=="player" and 175 or 0 end
+check(100,135)
+-- Stable HealComm v3 is supported too.
+UnitGetIncomingHeals=function() return 0 end
+LibStub=function(lib) if lib=="LibHealComm-3.0" then return {UnitIncomingHealGet=function() return 200 end, UnitHealModifierGet=function() return .5 end} end end
+check(100,120)
+LibStub=nil
+-- MoP cast event signatures, direct spell tooltip and target GUID.
+local selected="guid"
+function UnitExists(u) return u=="player" or u=="target" end
+function UnitGUID(u) return u=="player" and "self" or selected end
+function UnitName(u) return u=="player" and "Impresoul" or "Friend" end
+function UnitCanAssist() return true end
+function GetSpellInfo(id) if id==2050 or id=="Heal" then return "Heal",nil,nil,nil,nil,nil,2050 end end
+function UnitCastingInfo() return "Heal", "", "Heal", "icon", now*1000, (now+3)*1000 end
+function GetSpellDescription() return "Исцеляет союзника на 1 000–1 500 ед. здоровья." end
+frame.partyid="target"; total=2000; current=500
+watch:OnEvent("UNIT_SPELLCAST_SENT","player","Heal","","Friend",12)
+watch:OnEvent("UNIT_SPELLCAST_START","player","Heal","",12,2050)
+check(50,175)
+assert(XPerl_HealPrediction_Amount("target")==1250 and XPerl_HealPrediction_Amount("player")==0)
+selected="new-target"
+XPerl_HealPrediction_Update(frame); assert(not tex.shown)
+selected="guid"
+watch:OnEvent("UNIT_SPELLCAST_INTERRUPTED","player","Heal","",12,2050)
+assert(XPerl_HealPrediction_Amount("target")==0 and not tex.shown)
+-- Unsupported tooltip: learn actual noncritical, nonabsorbed amount from matching cast.
+GetSpellDescription=function() return "unknown" end
+watch:OnEvent("UNIT_SPELLCAST_SENT","player","Heal","","Friend",13)
+watch:OnEvent("UNIT_SPELLCAST_START","player","Heal","",13,2050)
+assert(XPerl_HealPrediction_Amount("target")==0)
+watch:OnEvent("UNIT_SPELLCAST_STOP","player","Heal","",13,2050)
+watch:OnEvent("COMBAT_LOG_EVENT_UNFILTERED",0,"SPELL_HEAL",false,"self","Impresoul",0,0,"guid","Friend",0,0,2050,"Heal",2,800,0,0,false)
+-- Modern forwarded events are supported too.
+now=5
+watch:OnEvent("UNIT_SPELLCAST_SENT","player","Friend","Cast-123",2050)
+watch:OnEvent("UNIT_SPELLCAST_START","player","Cast-123",2050)
+assert(XPerl_HealPrediction_Amount("target")==800)
+check(50,130)
+watch:OnEvent("UNIT_SPELLCAST_SUCCEEDED","player","Cast-123",2050)
+assert(XPerl_HealPrediction_Amount("target")==0 and not tex.shown)
+-- Explicit preview never alters reported incoming health.
+XPerl_HealPrediction_Test()
+assert(tex.shown and XPerl_HealPrediction_Amount("target")==0)
+now=11; watch:OnUpdate(.25); assert(not tex.shown)
+print("Prediction: explicit independent setting, per-caster API, HealComm3, Russian tooltip, learned value, cast targeting/cancellation/success and test-only preview passed.")

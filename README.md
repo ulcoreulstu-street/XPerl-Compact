@@ -1,6 +1,6 @@
 # XPerl Compact Reborn
 
-Experimental **2.0.0-alpha09** port for WoW 5.4.8 (Interface 50400), Sirus Reborn. This branch is separate from the stable 3.3.5a edition on main.
+Experimental **2.0.0-alpha10** port for WoW 5.4.8 (Interface 50400), Sirus Reborn. This branch is separate from the stable 3.3.5a edition on main.
 
 Based on X-Perl 3.7.5 r860 and the Reborn compatibility Alpha 01 that Anton tested on build 18414. The Compact layer adapts portrait level badges, target class/combo layout, named account-wide profiles (full settings and frame positions), scale slider synchronization, and configurable buff/debuff filtering for ordinary unit frames. The 5.4.8 modules and native heal prediction are retained. Player aura filtering is intentionally disabled because the 5.4.8 player aura module uses secure headers. The WotLK-specific absorption API was replaced by native MoP getters in alpha06. HD model adjustments and experimental extended aura limits are not ported in this alpha.
 
@@ -33,3 +33,6 @@ Target and focus class icons use softly trimmed corner geometry; the combat swor
 
 ### Alpha09
 Independent counter hit buttons, side-aligned absorb values, visible incoming-heal segments and robust launcher callbacks. Heal prediction uses the native client API or a compatible already-loaded LibHealComm-4.0, never estimated spell amounts.
+
+### Alpha10
+Heal prediction uses a separate saved setting like 3.3.5a. Native incoming totals, the native player-caster query and optional compatible HealComm 4/3 take precedence. If those omit a confirmed single-target player cast, a live direct-heal spell tooltip or recent observed noncritical heal supplies a local estimate; heals by others without a data source cannot be predicted. Use `/xpreborn heal` during a cast to inspect data sources or `/xpreborn healtest` out of combat on an injured unit to display a five-second explicitly diagnostic segment. Configuration loads in a dedicated delayed update after entering the world or clicking the launcher, and opens in a separate update; hidden checkbox label layout is deferred.

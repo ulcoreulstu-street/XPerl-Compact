@@ -1073,7 +1073,7 @@ end
 
 XPERL_CONF_HEALPREDICTION				= "Предикт исцеления"
 XPERL_CONF_HEALPREDICTION_ENABLE		= "Включить"
-XPERL_CONF_HEALPREDICTION_DESC			= "Показывать входящий хил наложением на полосу здоровья"
+XPERL_CONF_HEALPREDICTION_DESC			= "Показывать ожидаемое лечение на полосе здоровья. При отсутствии данных клиента — оценка собственных прямых исцелений."
 XPERL_CONF_ABSORB						= "Поглощения"
 XPERL_CONF_ABSORB_ENABLE				= "Включить"
 XPERL_CONF_ABSORB_ENABLE_DESC			= "Показывать поглощение урона на фреймах (API 5.4.8)"

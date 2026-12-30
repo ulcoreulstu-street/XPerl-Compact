@@ -802,7 +802,10 @@ end
 
 -- XPerl_UnlockFrames
 function XPerl_UnlockFrames()
-	XPerl_LoadOptions()
+	if not XPerl_OptionsReady() then
+		XPerl_QueueOptions(true)
+		return
+	end
 
 	XPerlLocked = 0
 

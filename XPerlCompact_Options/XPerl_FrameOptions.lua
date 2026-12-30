@@ -68,7 +68,15 @@ function XPerl_OptionsSetMyText(f, str, keep)
 			f.tooltipText = _G[str.."_DESC"]
 
 			if ((f.GetFrameType or f.GetObjectType)(f) == "CheckButton") then
-				f:SetHitRectInsets(0, -(textFrame:GetStringWidth()), 0, 0)
+				-- Font layout for every hidden tab during LoadAddOn is expensive.
+				-- Measure each checkbox label only when its tab becomes visible.
+				f._xperlLabelFitted = nil
+				local function fitLabel(self)
+					if self._xperlLabelFitted then return end
+					self:SetHitRectInsets(0, -textFrame:GetStringWidth(), 0, 0)
+					self._xperlLabelFitted = true
+				end
+				if f:IsVisible() then fitLabel(f) else f:HookScript("OnShow", fitLabel) end
 			end
 
 		elseif ((f.GetFrameType or f.GetObjectType)(f) == "Button") then
@@ -2141,6 +2149,7 @@ local function XPerl_Global_ConfigDefault(default)
 --		inverse		= nil,		-- 1.8.6
 	}
 
+	default.healPrediction = 1
 	default.highlight = {
 		enable			= 1,
 		HOT			= 1,

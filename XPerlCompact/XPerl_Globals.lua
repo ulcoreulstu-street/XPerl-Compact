@@ -449,6 +449,8 @@ function XPerl_Globals_OnEvent(self, event, arg1, ...)
 		self:RegisterEvent("PLAYER_REGEN_ENABLED");
 		self:SetScript("OnEvent", onEventPostSetup)
 		XPerl_Globals_OnEvent = nil
+		-- Warm the heavy configuration module outside the login/click stack.
+		XPerl_QueueOptions(false)
 	end
 end
 
@@ -485,18 +487,65 @@ end
 
 -- XPerl_LoadOptions
 function XPerl_LoadOptions()
-	if (not IsAddOnLoaded("XPerlCompact_Options")) then
-		EnableAddOn("XPerlCompact_Options")
-		local ok, reason = LoadAddOn("XPerlCompact_Options")
-
-		if (not ok) then
-			XPerl_Notice("Failed to load X-Perl Options ("..tostring(reason)..")")
+	if not IsAddOnLoaded("XPerlCompact_Options") then
+		local enableOK, enableError = pcall(EnableAddOn, "XPerlCompact_Options")
+		local called, ok, reason
+		if enableOK then
+			called, ok, reason = pcall(LoadAddOn, "XPerlCompact_Options")
 		else
-			collectgarbage()			-- Reclaims about 1.4Mb from loading options
+			ok = enableError
 		end
+		if not called or not ok then
+			XPerl_Notice("Failed to load X-Perl Options ("..tostring(called and reason or ok).."); retry /xperl outside combat")
+			return nil
+		end
+		-- The engine's incremental garbage collector will reclaim the
+		-- temporary allocations; don't run a full GC in the load callback.
 	end
-
 	return XPerl_Options_Defaults
+end
+
+-- The native loader can consume the script budget by itself. Never call
+-- it from the minimap/LDB click stack; preload after entering the world.
+-- Opening the loaded window is another frame, so Show/OnShow also has a fresh budget.
+function XPerl_OptionsReady()
+	return IsAddOnLoaded("XPerlCompact_Options") and XPerl_Options and XPerl_Options_Defaults
+end
+
+local optionsLoader, openRequested, loadingOptions, delayLeft
+function XPerl_QueueOptions(open)
+	if open then openRequested = true end
+	if XPerl_OptionsReady() and not openRequested then return end
+	if loadingOptions then return end
+	if not optionsLoader then
+		optionsLoader = CreateFrame("Frame")
+		optionsLoader:SetScript("OnUpdate", function(self, elapsed)
+			if InCombatLockdown() then return end
+			delayLeft = (delayLeft or 0) - elapsed
+			if delayLeft > 0 then return end
+			if not XPerl_OptionsReady() then
+				loadingOptions = true
+				XPerl_LoadOptions()
+				loadingOptions = false
+				if not XPerl_OptionsReady() then
+					if IsAddOnLoaded("XPerlCompact_Options") then
+						XPerl_Notice("Options module did not finish initialization; use /reload")
+					end
+					openRequested = nil
+					self:Hide()
+					return
+				end
+				if not openRequested then self:Hide() end
+				return -- always split the load and opening into distinct updates
+			end
+			local shouldOpen = openRequested
+			openRequested = nil
+			self:Hide()
+			if shouldOpen then XPerl_UnlockFrames() end
+		end)
+	end
+	delayLeft = openRequested and 0 or 2
+	optionsLoader:Show()
 end
 
 -- XPerl_ImportOldConfig

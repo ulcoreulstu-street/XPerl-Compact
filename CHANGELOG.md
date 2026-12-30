@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.0.0-alpha10 — Healing fallback and lighter options load
+
+- Separate saved prediction setting, native player-caster query, optional HealComm 4/3 and local direct-heal cast estimates from tooltips/observed heals.
+- Diagnostic source report and out-of-combat five-second rendering test.
+- Preload options after world entry; defer first open into a separate frame, catch load failures and delay hidden-tab label measurements.
+
 ## 2.0.0-alpha09 — Counter input and healing
 
 - Independent portrait counter hit regions, following unit scale and visibility.

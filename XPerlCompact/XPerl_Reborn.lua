@@ -29,9 +29,11 @@ local function frameStatus(name)
 end
 
 SLASH_XPERLREBORN1 = "/xpreborn"
-SlashCmdList["XPERLREBORN"] = function()
+SlashCmdList["XPERLREBORN"] = function(msg)
+    if msg == "healtest" and XPerl_HealPrediction_Test then XPerl_HealPrediction_Test(); return end
+    if msg == "heal" and XPerl_HealPrediction_Diagnostics then XPerl_HealPrediction_Diagnostics(); return end
     local version, build, _, toc = GetBuildInfo()
-    print("XPerl Compact Reborn 2.0.0-alpha09 | client " .. tostring(version)
+    print("XPerl Compact Reborn 2.0.0-alpha10 | client " .. tostring(version)
         .. " build " .. tostring(build) .. " TOC " .. tostring(toc))
     print(status("XPerl_Highlight") .. " " .. status("XPerl_DefaultRangeSpells")
         .. " " .. status("XPerlDB"))
@@ -46,10 +48,7 @@ SlashCmdList["XPERLREBORN"] = function()
     print(status("XPerl_Profiles_Apply") .. " " .. status("XPerl_HiddenDebuffs_ShouldHide") .. " " .. status("UnitGetTotalAbsorbs"))
     print("target exists=" .. tostring(UnitExists("target"))
         .. " " .. status("ComboFrame"))
-    if XPerl_HealPrediction_Amount then
-        print(status("UnitGetIncomingHeals") .. " incoming player=" .. XPerl_HealPrediction_Amount("player")
-            .. " target=" .. XPerl_HealPrediction_Amount("target"))
-    end
+    if XPerl_HealPrediction_Diagnostics then XPerl_HealPrediction_Diagnostics() end
     local ids = {}
     for id in pairs(unresolved) do ids[#ids + 1] = id end
     table.sort(ids)
