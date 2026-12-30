@@ -162,6 +162,9 @@ local function ParseDescription(text)
     text=text:gsub("|c%x%x%x%x%x%x%x%x",""):gsub("|r","")
         :gsub("\194\160"," "):gsub("\226\128\175"," "):gsub("–","-"):gsub("—","-")
     local function ParseLine(line)
+        -- Reborn returned "Восстанавливает $s1 ед. здоровья союзнику."
+        -- The digit is an unresolved spell-effect index, not HP.
+        if line:find("%$[%w]") then return 0 end
         local lower=line:lower()
         local direct=lower:find("heals",1,true) or lower:find("restores",1,true)
             or line:find("Исцеляет",1,true) or line:find("исцеляет",1,true)
@@ -516,25 +519,49 @@ local function HotPrediction(unit,guid,details)
     return total
 end
 
+local function DirectEstimate(id, guid, tooltipAmount)
+    local sample=learned[id]
+    if sample and sample.guid==guid then
+        local age=GetTime()-sample.time
+        if age<60 or (age<300 and (tooltipAmount<=0 or tooltipAmount<sample.amount*.25)) then
+            return sample.amount, "observed"
+        end
+    end
+    return tooltipAmount, tooltipAmount>0 and "tooltip" or "unavailable"
+end
+
 local function LocalAmount(guid)
     if not cast or not guid or guid ~= cast.guid or GetTime() > cast.ends then return 0 end
+    -- A preceding heal may reach the combat log after the next cast starts.
+    cast.amount,cast.source=DirectEstimate(cast.id,cast.guid,cast.tooltipAmount or 0)
     return cast.amount or 0
 end
 
 function XPerl_HealPrediction_Amount(unit)
     if not unit or not UnitExists(unit) then return 0, "none" end
-    local amount = Native(unit)
-    if amount > 0 then return amount, "native" end
-    -- Some clients return zero for all casters but support the player query.
-    amount = Native(unit, "player")
-    if amount > 0 then return amount, "native-player" end
     local guid = UnitGUID(unit)
+    local direct = LocalAmount(guid)
+    local native = Native(unit)
+    local own = Native(unit, "player")
+    -- Native/HealComm may report a partial or placeholder total during a
+    -- confirmed cast. Never let a smaller reported total suppress a known
+    -- own heal. Use the largest *alternative* total, not their sum.
+    if direct>0 then
+        local comm, commSource=HealComm(unit,guid)
+        local hot=HotPrediction(unit,guid)
+        local localTotal=direct+hot
+        if native>=localTotal and native>=own and native>=comm then return native,"native" end
+        if own>=localTotal and own>=comm then return own,"native-player" end
+        if comm>=localTotal then return comm,commSource end
+        return localTotal,hot>0 and "local-cast+hot" or "local-"..cast.source
+    end
+    -- Preserve the proven HoT/native path when no direct cast is pending.
+    if native>0 then return native, "native" end
+    if own>0 then return own, "native-player" end
     local comm, source = HealComm(unit, guid)
     if comm > 0 then return comm, source end
-    local direct = LocalAmount(guid)
     local hot = HotPrediction(unit,guid)
-    if hot > 0 then return direct+hot, direct>0 and "local-cast+hot" or "local-hot" end
-    if direct > 0 then return direct, "local-"..cast.source end
+    if hot > 0 then return hot, "local-hot" end
     return 0, "none"
 end
 
@@ -548,6 +575,13 @@ end
 
 local function FrameUnit(frame)
     return frame.partyid or (frame.GetAttribute and frame:GetAttribute("unit"))
+end
+
+local function TraceCastFrame(unit)
+    if not cast or not unit or UnitGUID(unit)~=cast.guid then return false end
+    -- A hidden target-of-target must not overwrite the player's trace.
+    if cast.guid==UnitGUID("player") then return unit=="player" end
+    return unit=="target" or unit=="focus"
 end
 
 function XPerl_HealPrediction_Prepare(stats)
@@ -586,6 +620,9 @@ function XPerl_HealPrediction_Update(frame)
         and (unit == "player" or unit == "target")
     local function skip(reason)
         frame._xpHealState = reason
+        if TraceCastFrame(unit) then
+            lastEvent.visual=unit.." "..reason
+        end
         Hide(tex)
     end
     if not (Enabled() or preview) then return skip("disabled") end
@@ -614,6 +651,9 @@ function XPerl_HealPrediction_Update(frame)
     end
     if not tex:IsShown() then tex:Show() end
     frame._xpHealState = ("shown %d (%s)"):format(math.floor(amount+.5),source)
+    if TraceCastFrame(unit) then
+        lastEvent.visual=unit.." "..frame._xpHealState.." HP="..current.."/"..maximum.." seconds="..("%.2f"):format(cast.ends-GetTime())
+    end
 end
 
 local primaryFrames = {player="XPerl_Player",target="XPerl_Target",focus="XPerl_Focus"}
@@ -684,7 +724,7 @@ function XPerl_HealPrediction_Diagnostics()
             end
         end
     end
-    for _,key in ipairs({"sent","start","cast","heal","periodic"}) do
+    for _,key in ipairs({"sent","start","cast","visual","stop","heal","periodic"}) do
         local e=lastEvent[key]
         if e then print(key.." "..e) end
     end
@@ -712,19 +752,12 @@ local function StartCast(unit, a, b, c, d)
     if not name or type(finish) ~= "number" or not id or finish/1000 <= GetTime() then return end
     if sent.name and sent.name ~= name then return end
     local tooltipAmount = TooltipAmount(id,name)
-    local amount, source = tooltipAmount, "tooltip"
-    local sample = learned[id]
-    -- A recent real, noncritical heal of this exact rank to this recipient
-    -- is better evidence than a localized, possibly static tooltip.
-    -- Prefer fresh measurements; extend the existing fallback window only
-    -- if the parsed description is unavailable or grossly underestimates it.
-    if sample and sample.guid==sent.guid then
-        local age=GetTime()-sample.time
-        if age<60 or (age<300 and (tooltipAmount<=0 or tooltipAmount<sample.amount*.25)) then
-            amount, source = sample.amount, "observed"
-        end
-    end
-    cast = {id=id, name=name, guid=sent.guid, ends=finish/1000, amount=amount, source=amount > 0 and source or "unavailable"}
+    local amount, source = DirectEstimate(id,sent.guid,tooltipAmount)
+    local line = type(d)=="number" and c or (type(b)=="number" and a)
+    cast = {id=id, name=name, guid=sent.guid, line=line, ends=finish/1000,
+        amount=amount, tooltipAmount=tooltipAmount, source=source}
+    lastEvent.visual=nil
+    lastEvent.stop=nil
     lastEvent.cast="id="..id.." "..name.." amount="..math.floor(amount+.5).." source="..cast.source
         .." parsed="..math.floor(tooltipAmount+.5).." tooltip="..tostring(tooltipText[id] or "unavailable")
     sent = nil
@@ -763,9 +796,13 @@ watch:SetScript("OnEvent", function(self,event,...)
         or event=="UNIT_SPELLCAST_FAILED" or event=="UNIT_SPELLCAST_INTERRUPTED") and unit=="player" then
         -- Keep a completed candidate briefly for the combat log, never for rendering.
         local eventID = type(d)=="number" and d or (type(b)=="number" and b)
+        local line=type(d)=="number" and c or (type(b)=="number" and a)
+        if cast and cast.line and line and line~=cast.line then return end
         if cast and eventID and eventID ~= cast.id then return end
         if cast and not eventID and type(a)=="string" and a~=cast.name then return end
         if cast then
+            lastEvent.stop=event.." id="..cast.id.." line="..tostring(line)
+                .." remaining="..("%.2f"):format(cast.ends-GetTime())
             if event=="UNIT_SPELLCAST_STOP" or event=="UNIT_SPELLCAST_SUCCEEDED" then
                 completed=cast; completed.completed=GetTime()
             else
@@ -803,7 +840,10 @@ watch:SetScript("OnEvent", function(self,event,...)
             end
         end
     elseif event=="PLAYER_EQUIPMENT_CHANGED" or event=="PLAYER_SPECIALIZATION_CHANGED" or event=="SPELLS_CHANGED" then
-        learned={}; hotLearned={}; hotDescriptions={}; hotSamples={}; auraDescriptions={}; hotAuraCache={}
+        -- SPELLS_CHANGED can be emitted without a stat change; exact-rank
+        -- combat-log observations remain usable for their bounded lifetime.
+        if event~="SPELLS_CHANGED" then learned={} end
+        hotLearned={}; hotDescriptions={}; hotSamples={}; auraDescriptions={}; hotAuraCache={}
         hotNames=nil; directNames=nil; tooltipText={}
     elseif event=="UNIT_AURA" and unit then
         local guid=UnitGUID(unit)

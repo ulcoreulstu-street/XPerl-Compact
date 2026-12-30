@@ -65,3 +65,10 @@ assert "XPerl_Compact_InitRoundedClassIcon" in code
 assert "XPerl_Compact_SetRoundedClassIcon" in code
 assert "self.typeFramePlayer.classTexture:Show()" not in code
 print("Target/focus: original square is hidden and combat icon has a separate initial anchor.")
+
+layout=options.find('.//x:Frame[@name="$parent_Layout"]',ns)
+assert len(options.findall('.//x:CheckButton[@name="$parent_SettingsMethod"]',ns))==1
+assert layout.find('.//x:CheckButton[@name="$parent_SettingsMethod"]',ns) is not None
+assert layout.find('.//x:Button[@name="$parent_Reset"]',ns) is not None
+assert options.find('.//x:Frame[@name="XPerl_Options_DropDown_LoadSettings"]',ns) is None
+print("Profiles: one sidebar for settings mode, reset, save/load and character list; old right dropdown removed.")

@@ -235,40 +235,133 @@ function XPerl_Profiles_Capture()
     }
 end
 
-local function DoApplyProfile(name)
+-- The left list is the single profile entry point. Character rows combine
+-- saved settings and saved coordinates; old layout-only entries stay intact.
+local function ValidCharacterConfig(config)
+    if type(config) ~= "table" then return false end
+    for _, key in ipairs({"player","pet","colour","target","targettarget","focus","party",
+        "partypet","raid","rangeFinder","highlight","highlightDebuffs","buffs","buffHelper","bar"}) do
+        if type(config[key]) ~= "table" then return false end
+    end
+    return true
+end
+
+function XPerl_Profiles_GetEntries()
+    local entries = {}
     local store = XPerl_Profiles_GetStore()
-    local snapshot = store and store.list[name]
-    if not IsValidSnapshot(snapshot) or not XPerlDB then return false end
+    if not store then return entries end
+    for name, snapshot in pairs(store.list) do
+        entries[name] = {kind="named", config=snapshot.config, positions=snapshot.positions}
+    end
+    local root = XPerlConfigNew
+    local allPositions = root.savedPositions or {}
+    local function addCharacter(realm, player)
+        local name = format("%s(%s)", realm, player)
+        if entries[name] then return end
+        local positions = type(allPositions[realm])=="table" and allPositions[realm][player]
+        if type(positions)~="table" or not next(positions) then positions=nil end
+        local config = type(root[realm])=="table" and root[realm][player]
+        local shared
+        if not ValidCharacterConfig(config) then
+            config = nil
+            if not XPerlConfigSavePerCharacter and ValidCharacterConfig(root.global) then
+                config=root.global; shared=true
+            end
+        end
+        if config or positions then
+            entries[name] = {kind="character", config=config, positions=positions, shared=shared}
+        end
+    end
+    for realm, list in pairs(allPositions) do
+        if type(list)=="table" then
+            for player, positions in pairs(list) do
+                if realm=="saved" then
+                    if not entries[player] and type(positions)=="table" then
+                        entries[player]={kind="legacy", positions=positions}
+                    end
+                else
+                    addCharacter(realm, player)
+                end
+            end
+        end
+    end
+    for realm, list in pairs(root) do
+        if realm~="global" and realm~="savedPositions" and realm~="profiles" and type(list)=="table" then
+            for player, config in pairs(list) do
+                if ValidCharacterConfig(config) then addCharacter(realm, player) end
+            end
+        end
+    end
+    return entries
+end
+
+function XPerl_Profiles_GetEntry(name)
+    return XPerl_Profiles_GetEntries()[name]
+end
+
+function XPerl_Profiles_CanSave(name)
+    name = (name or ""):match("^%s*(.-)%s*$")
+    return name and name~="" and name~="Line" and name:lower()~="current" and not name:match("^.+%(.+%)$")
+end
+
+function XPerl_Profiles_DeleteEntry(name)
+    local entry=XPerl_Profiles_GetEntry(name)
+    if not entry or entry.kind=="character" then return false end
+    if entry.kind=="named" then XPerl_Profiles_Delete(name) end
+    local saved=XPerlConfigNew.savedPositions and XPerlConfigNew.savedPositions.saved
+    if saved then saved[name]=nil end
+    return true
+end
+
+local function DoApplyProfile(name)
+    local entry = XPerl_Profiles_GetEntry(name)
+    if not entry or not XPerlDB then return false end
     if InCombatLockdown() then
         XPerl_OutOfCombatQueue[DoApplyProfile] = name
         return false
     end
     local realm, player = GetRealmPlayer()
-    local config = CopyTable(snapshot.config)
-    -- Replace, rather than merge: nil flags must also propagate.
-    if XPerlConfigSavePerCharacter then
-        XPerlConfigNew[realm] = XPerlConfigNew[realm] or {}
-        XPerlConfigNew[realm][player] = config
-    else
-        XPerlConfigNew.global = config
+    -- Snapshot first, so refreshing live frames cannot mutate the source.
+    local config=entry.config and CopyTable(entry.config)
+    local positions=entry.positions and CopyTable(entry.positions)
+    if not positions then
+        XPerl_Profiles_FlushPositions()
+        positions=CopyTable(XPerl_GetSavePositionTable(true) or {})
+    end
+    if config then
+        -- Replace, rather than merge: nil flags must also propagate.
+        if XPerlConfigSavePerCharacter then
+            XPerlConfigNew[realm] = XPerlConfigNew[realm] or {}
+            XPerlConfigNew[realm][player] = config
+        else
+            XPerlConfigNew.global = config
+        end
     end
     XPerlConfigNew.savedPositions = XPerlConfigNew.savedPositions or {}
     XPerlConfigNew.savedPositions[realm] = XPerlConfigNew.savedPositions[realm] or {}
-    XPerlConfigNew.savedPositions[realm][player] = CopyTable(snapshot.positions)
-    XPerl_GiveConfig()
-    if XPerl_HiddenDebuffs_EnsureConfig then XPerl_HiddenDebuffs_EnsureConfig(XPerlDB) end
-    XPerl_OptionActions()
-    if XPerl_Raid_ChangeAttributes then XPerl_Raid_ChangeAttributes() end
+    XPerlConfigNew.savedPositions[realm][player] = CopyTable(positions)
+    if config then
+        XPerl_GiveConfig()
+        if XPerl_HiddenDebuffs_EnsureConfig then XPerl_HiddenDebuffs_EnsureConfig(XPerlDB) end
+        if XPerl_StartupSpellRange then XPerl_StartupSpellRange() end
+        XPerl_OptionActions()
+        if XPerl_Raid_ChangeAttributes then XPerl_Raid_ChangeAttributes() end
+    end
+    XPerlConfigNew.savedPositions[realm][player] = positions
     if XPerl_RestoreAllPositions then XPerl_RestoreAllPositions() end
     if XPerl_Options_RefreshScalingSliders then XPerl_Options_RefreshScalingSliders() end
-    XPerl_Profiles_SetActive(name)
+    -- Only explicitly saved named profiles are linked for auto-apply.
+    XPerl_Profiles_SetActive(entry.kind=="named" and name or nil)
     if XPerl_Options and XPerl_Options:IsShown() then
         XPerl_Options:Hide()
         XPerl_Options:Show()
     end
     if XPerl_HiddenDebuffs_RefreshAll then XPerl_HiddenDebuffs_RefreshAll() end
     if XPerl_Notice then
-        XPerl_Notice(format(ProfileMsg("XPERL_CONF_PROFILES_APPLIED", "Profile applied: %s"), name))
+        local message = entry.config and entry.positions and ProfileMsg("XPERL_CONF_PROFILES_APPLIED","Profile applied: %s")
+            or entry.config and ProfileMsg("XPERL_CONF_PROFILES_CONFIG_ONLY","Settings only applied: %s")
+            or ProfileMsg("XPERL_CONF_PROFILES_POSITIONS_ONLY","Positions only applied: %s")
+        XPerl_Notice(format(message,name))
     end
     return true
 end
@@ -277,9 +370,15 @@ function XPerl_Profiles_Apply(name)
     return DoApplyProfile(name)
 end
 
+function XPerl_Profiles_ResetCurrent()
+    if InCombatLockdown() then return end
+    XPerl_Profiles_SetActive(nil)
+    XPerl_ResetDefaults()
+end
+
 function XPerl_Profiles_Save(name)
 	name = (name or ""):match("^%s*(.-)%s*$")
-	if (not name or name == "" or name == "Line" or name:match("^.+%(.+%)$")) then
+	if not XPerl_Profiles_CanSave(name) then
 		return
 	end
 

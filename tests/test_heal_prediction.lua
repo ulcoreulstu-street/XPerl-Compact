@@ -174,7 +174,7 @@ print("Reborn ranked direct casts: actual START ID 25233, seventh return cast ti
 
 -- Actual Reborn report: START ID 25233 was correctly recognized, but an
 -- unrelated "1" from the tooltip won over the observed 1354 HP heal.
-watch:OnEvent("SPELLS_CHANGED")
+watch:OnEvent("PLAYER_EQUIPMENT_CHANGED")
 config.bar.inverse=false; now=40; total=4305; current=2000
 local function flashStart(line,recipient)
     watch:OnEvent("UNIT_SPELLCAST_SENT","player","Быстрое исцеление","Уровень 8",recipient or "Impresoul",line)
@@ -231,3 +231,39 @@ flashStart(28)
 assert(XPerl_HealPrediction_Amount("player")==0)
 flashStop(28)
 print("Reborn 25233 report regression: rank header rejected, effect line parsed, measured 1354 overrides bogus 1, exact-recipient geometry and bounded sample age passed.")
+
+-- Actual alpha15 report: spell template "$s1", successful measured
+-- rank 9 cast, partial native/HealComm totals, and a queued same-spell stop.
+now=400; total=4549; current=2963
+watch:OnEvent("PLAYER_EQUIPMENT_CHANGED")
+function GetSpellInfo(id)
+    if id==25235 or id==2061 or id=="Быстрое исцеление" then return "Быстрое исцеление","Уровень 9" end
+end
+GetSpellDescription=function() return "Восстанавливает $s1 ед. здоровья союзнику." end
+spellTips[25235]={"Быстрое исцеление","Восстанавливает $s1 ед. здоровья союзнику."}
+local function rank9(line)
+    watch:OnEvent("UNIT_SPELLCAST_SENT","player","Быстрое исцеление","Уровень 9","Impresoul",line)
+    watch:OnEvent("UNIT_SPELLCAST_START","player","Быстрое исцеление","Уровень 9",line,25235)
+end
+local function rank9Stop(line)
+    watch:OnEvent("UNIT_SPELLCAST_STOP","player","Быстрое исцеление","Уровень 9",line,25235)
+end
+rank9(30)
+assert(XPerl_HealPrediction_Amount("player")==0 and not tex.shown)
+rank9Stop(30)
+watch:OnEvent("COMBAT_LOG_EVENT_UNFILTERED",now,"SPELL_HEAL",false,"self","Impresoul",0,0,"self","Impresoul",0,0,25235,"Быстрое исцеление",2,1447,0,0,nil)
+watch:OnEvent("SPELLS_CHANGED")
+UnitGetIncomingHeals=function() return 1 end
+LibStub=function() return {ALL_HEALS=1,GetHealAmount=function() return 357 end} end
+now=403; rank9(31)
+assert(XPerl_HealPrediction_Amount("player")==1447 and tex.shown)
+check(200*2963/4549,200*(2963+1447)/4549)
+rank9Stop(30) -- previous cast's delayed STOP cannot erase the new one
+assert(XPerl_HealPrediction_Amount("player")==1447 and tex.shown)
+UnitGetIncomingHeals=function() return 1500 end
+assert(XPerl_HealPrediction_Amount("player")==1500) -- no double-count
+UnitGetIncomingHeals=function() return 0 end
+LibStub=nil
+watch:OnEvent("UNIT_SPELLCAST_INTERRUPTED","player","Быстрое исцеление","Уровень 9",31,25235)
+assert(XPerl_HealPrediction_Amount("player")==0 and not tex.shown)
+print("Reborn alpha15 observed 1447: unresolved $s1 rejected, observed amount survives SPELLS_CHANGED, partial sources cannot mask it, delayed STOP ignored, interruption hides.")

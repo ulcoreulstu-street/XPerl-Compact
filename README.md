@@ -1,6 +1,6 @@
 # XPerl Compact Reborn
 
-Experimental **2.0.0-alpha15** port for WoW 5.4.8 (Interface 50400), Sirus Reborn. This branch is separate from the stable 3.3.5a edition on main.
+Experimental **2.0.0-alpha16** port for WoW 5.4.8 (Interface 50400), Sirus Reborn. This branch is separate from the stable 3.3.5a edition on main.
 
 Based on X-Perl 3.7.5 r860 and the Reborn compatibility Alpha 01 that Anton tested on build 18414. The Compact layer adapts portrait level badges, target class/combo layout, named account-wide profiles (full settings and frame positions), scale slider synchronization, and configurable buff/debuff filtering for ordinary unit frames. The 5.4.8 modules and native heal prediction are retained. Player aura filtering is intentionally disabled because the 5.4.8 player aura module uses secure headers. The WotLK-specific absorption API was replaced by native MoP getters in alpha06. HD model adjustments and experimental extended aura limits are not ported in this alpha.
 
@@ -8,7 +8,7 @@ Based on X-Perl 3.7.5 r860 and the Reborn compatibility Alpha 01 that Anton test
 
 Close Reborn, back up its WTF folder and move aside all existing XPerl and XPerlCompact folders from that client's Interface/AddOns. Copy all 16 XPerlCompact* directories to Interface/AddOns and enable the needed modules. Use /xperl for settings and /xpreborn for read-only diagnostics. Do not install alongside other X-Perl variants; the global frame identifiers overlap. Do not overwrite your stable 3.3.5a install or import its profile SavedVariables directly. Launcher update URLs remain disabled on this branch while testing.
 
-Create and save a named profile in the bottom-left profile list. Load that same name on another character to apply settings and positions. Existing legacy position-only list entries still load only positions. The bottom-right character settings copy remains available. Configuration can be shared or character-specific per the existing Individual Settings checkbox.
+All profile management is in the bottom-left sidebar. Save a named profile to capture complete settings and positions. Select another character there to copy both when available, then click Load. Character entries cannot be deleted; old position-only entries and settings-only entries carry a suffix and tooltip. With shared settings, applying a profile changes the account-wide configuration; enable Per character to keep edits local. The login checkbox only reapplies the last explicitly saved named profile. Reset restores current settings without removing saved named profiles.
 
 ## Appearance
 
@@ -55,3 +55,7 @@ The Reborn tester's Flash Heal 25233 cast was correctly identified, but the tool
 ### Alpha15: damage absorb placement
 
 In the HP overlay mode, the damage shield now begins at the current health boundary, using the shield amount divided by max HP for its proportional width. If health plus shield exceeds max HP, the excess is drawn back inside the existing health bar so a shield is still visible at full HP. The displayed width is capped at one bar, and inverse-health mode mirrors these coordinates. Independent absorb rows, heal-absorb display, existing colors/textures and incoming healing estimates are unchanged. Tests cover 801/4305 HP, health changes in combat, overflow, full health, inverse bars and scale changes.
+
+### Alpha16
+
+Profile management is consolidated into a single sidebar including the individual-settings toggle and reset. Character rows now copy both settings and frame positions; incomplete legacy rows are explicitly labeled. Direct incoming heals ignore unresolved spell-effect placeholders such as `$s1`, preserve short-lived same-rank observations across SPELLS_CHANGED, and prevent a smaller partial native/library total or a delayed STOP from an earlier cast masking a confirmed active heal. Direct local estimates need a real tooltip or a recent observed heal to the same recipient. Existing periodic-only behavior is retained. The `/xpreborn heal` report records the last actual cast's visual state and stop event even after the cast ends.

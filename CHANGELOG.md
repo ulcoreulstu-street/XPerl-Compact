@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.0.0-alpha16 — Unified profiles and direct heal rendering
+
+- Merge character settings and saved frame positions in the left profile list; remove the separate right dropdown and relocate the mode/reset controls.
+- Preserve named and legacy entries, protect character records from accidental deletion, label partial records and retain named-only login auto-apply.
+- Reject unresolved Reborn spell-description variables, use real exact-rank observations over partial incoming-heal totals, and distinguish cast lines when processing delayed stop events.
+- Keep the working HoT-only path and capture last-cast rendering/stop diagnostics.
+
 ## 2.0.0-alpha15 — Health-relative damage absorb overlay
 
 - Anchor the damage absorb HP overlay at the current health boundary instead of the fixed right edge.

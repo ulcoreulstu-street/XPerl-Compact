@@ -1692,7 +1692,9 @@
 				self.master.selection = self:GetID() + self.master.start - 1
 				self.master:FillList()
 			</OnClick>
-			<OnMouseWheel>
+			<OnEnter>XPerl_Options_ProfileRowTooltip(self)</OnEnter>
+            <OnLeave>GameTooltip:Hide()</OnLeave>
+            <OnMouseWheel>
 				if (delta > 0) then
 					self.master.scrollBar.bar:SetValue(self.master.scrollBar.bar:GetValue() - 2)
 				else
@@ -2817,25 +2819,8 @@
 						</Size>
 						<Scripts>
 							<OnTextChanged>
-								local me = format("%s(%s)", GetRealmName(), UnitName("player"))
-								local t = self:GetText()
-								if (t and t ~= "" and strlower(t) ~= strlower(me)) then
-									XPerl_Options_GetSibling("Save",self):Enable()
-								else
-									XPerl_Options_GetSibling("Save",self):Disable()
-								end
-								local curLayout = self:GetParent():GetLayout(t)
-								if (curLayout and strlower(t) ~= strlower(me)) then
-									XPerl_Options_GetSibling("Load",self):Enable()
-								else
-									XPerl_Options_GetSibling("Load",self):Disable()
-								end
-								if (curLayout and strlower(t) ~= strlower(me)) then
-									XPerl_Options_GetSibling("Delete",self):Enable()
-								else
-									XPerl_Options_GetSibling("Delete",self):Disable()
-								end
-							</OnTextChanged>
+                                XPerl_Options_ProfileButtons(self)
+                            </OnTextChanged>
 						</Scripts>
 					</EditBox>
 
@@ -2882,7 +2867,7 @@
  <Layers><Layer level="ARTWORK"><FontString name="$parentLabel" inherits="GameFontNormalSmall" text="XPERL_CONF_PROFILES_LOGIN"><Anchors><Anchor point="LEFT" relativePoint="RIGHT"/></Anchors></FontString></Layer></Layers>
  <Scripts><OnShow>self:SetChecked(XPerl_Profiles_GetAutoApply() and true or nil); self:SetHitRectInsets(0, -_G[self:GetName().."Label"]:GetStringWidth(), 0, 0)</OnShow>
  <OnClick>XPerl_Profiles_UpdateAutoApply(self:GetChecked())</OnClick>
- <OnEnter>GameTooltip:SetOwner(self, "ANCHOR_RIGHT"); GameTooltip:SetText(XPERL_CONF_PROFILES_AUTOAPPLY); GameTooltip:Show()</OnEnter>
+ <OnEnter>GameTooltip:SetOwner(self, "ANCHOR_RIGHT"); GameTooltip:SetText(XPERL_CONF_PROFILES_AUTOAPPLY_DESC,nil,nil,nil,nil,1); GameTooltip:Show()</OnEnter>
  <OnLeave>GameTooltip:Hide()</OnLeave></Scripts>
  </CheckButton>
  <Button name="$parent_Delete" inherits="XPerl_BasicButton" text="DELETE">
@@ -2921,7 +2906,39 @@
 						</Scripts>
 					</Button>
 
-					<Frame name="$parent_List">
+					<Button name="$parent_Reset" inherits="XPerlButtonTemplate">
+                        <Size><AbsDimension x="120" y="24"/></Size>
+                        <Anchors><Anchor point="BOTTOMLEFT"><Offset><AbsDimension x="4" y="6"/></Offset></Anchor></Anchors>
+                        <Scripts>
+                            <OnLoad>XPerl_Options_RegisterProtected(self); XPerl_OptionsSetMyText(self,"XPERL_CONF_RESET_DEFAULTS")</OnLoad>
+                            <OnClick>
+                                if not InCombatLockdown() then
+                                    XPerl_Options_Mask:Show()
+                                    XPerl_Popup(XPERL_CONF_CONFIRM_RESET, XPerl_Profiles_ResetCurrent)
+                                end
+                            </OnClick>
+                        </Scripts>
+                    </Button>
+                    <CheckButton name="$parent_SettingsMethod" inherits="XPerlCheckButtonTemplate">
+                        <Size><AbsDimension x="20" y="20"/></Size>
+                        <Anchors><Anchor point="BOTTOMLEFT" relativeTo="$parent_Reset" relativePoint="TOPLEFT"><Offset><AbsDimension x="0" y="1"/></Offset></Anchor></Anchors>
+                        
+                        <Scripts>
+                            <OnLoad>XPerl_OptionsSetMyText(self,"XPERL_CONF_PROFILES_PER_CHARACTER",true); XPerl_Options_RegisterProtected(self)</OnLoad>
+                            <OnShow>self:SetChecked(XPerlConfigSavePerCharacter)</OnShow>
+                            <OnClick>
+                                if InCombatLockdown() then self:SetChecked(XPerlConfigSavePerCharacter); return end
+                                XPerlConfigSavePerCharacter=self:GetChecked() and 1 or nil
+                                XPerl_SetMyGlobal()
+                                XPerl_OptionActions()
+                                XPerl_Options_RefreshScalingSliders()
+                                self:GetParent():FillList()
+                            </OnClick>
+                            <OnEnter>GameTooltip:SetOwner(self,"ANCHOR_RIGHT"); GameTooltip:SetText(XPERL_CONF_SAVEPERCHARACTER_DESC,nil,nil,nil,nil,1); GameTooltip:Show()</OnEnter>
+                            <OnLeave>GameTooltip:Hide()</OnLeave>
+                        </Scripts>
+                    </CheckButton>
+                    <Frame name="$parent_List">
 						<Anchors>
 							<Anchor point="TOPLEFT" relativeTo="$parent_AutoApply" relativePoint="BOTTOMLEFT">
 								<Offset>
@@ -2930,7 +2947,7 @@
 							</Anchor>
 							<Anchor point="BOTTOMRIGHT">
 								<Offset>
-									<AbsDimension x="-10" y="10"/>
+									<AbsDimension x="-10" y="54"/>
 								</Offset>
 							</Anchor>
 						</Anchors>
@@ -5707,94 +5724,7 @@ self:Disable()
 						</Scripts>
 					</CheckButton>
 
-					<CheckButton name="$parent_SettingsMethod" inherits="XPerlCheckButtonTemplate">
-						<Anchors>
-							<Anchor point="TOPLEFT" relativePoint="BOTTOMRIGHT">
-								<Offset><AbsDimension x="-200" y="215"/></Offset>
-							</Anchor>
-						</Anchors>
-						<Scripts>
-							<OnLoad>
-								XPerl_OptionsSetMyText(self, "XPERL_CONF_SAVEPERCHARACTER")
-							</OnLoad>
-							<OnClick>
-								XPerlConfigSavePerCharacter = self:GetChecked()
-								XPerl_SetMyGlobal()
-								XPerl_Options_DropDown_LoadSettings:Hide()
-								XPerl_Options_DropDown_LoadSettings:Show()
-							</OnClick>
-							<OnShow>
-								self:SetChecked(XPerlConfigSavePerCharacter)
-							</OnShow>
-						</Scripts>
-					</CheckButton>
 
-					<Button name="$parent_Reset" inherits="XPerlButtonTemplate">
-						<Size>
-							<AbsDimension x="110" y="24"/>
-						</Size>
-						<Anchors>
-							<Anchor point="TOPLEFT" relativeTo="$parent_SettingsMethod" relativePoint="BOTTOMLEFT">
-								<Offset>
-									<AbsDimension x="0" y="0" />
-								</Offset>
-							</Anchor>
-						</Anchors>
-						<Scripts>
-							<OnLoad>
-								XPerl_Options_RegisterProtected(self)
-								XPerl_OptionsSetMyText(self, "XPERL_CONF_RESET_DEFAULTS")
-							</OnLoad>
-							<OnClick>
-								XPerl_Options_Mask:Show()
-								XPerl_Popup(XPERL_CONF_CONFIRM_RESET, XPerl_ResetDefaults)
-							</OnClick>
-						</Scripts>
-					</Button>
-
-					<Frame name="XPerl_Options_DropDown_LoadSettings" inherits="UIDropDownMenuTemplate" enableMouse="true">
-						<Anchors>
-							<Anchor point="TOPLEFT" relativeTo="$parent_Reset" relativePoint="BOTTOMLEFT">
-								<Offset>
-									<AbsDimension x="-15" y="-18" />
-								</Offset>
-							</Anchor>
-						</Anchors>
-						<Layers>
-							<Layer level="BACKGROUND">
-								<FontString name="$parentLabel" inherits="GameFontNormalSmall" text="XPERL_CONF_LOAD_SETTINGS">
-									<Anchors>
-										<Anchor point="BOTTOMLEFT" relativePoint="TOPLEFT">
-											<Offset>
-												<AbsDimension x="21" y="3"/>
-											</Offset>
-										</Anchor>
-									</Anchors>
-								</FontString>
-							</Layer>
-						</Layers>
-						<Scripts>
-							<OnLoad>
-								XPerl_Options_RegisterProtected(_G[self:GetName().."Button"])
-								--XPerl_Options_LoadSettings_OnLoad(self)
-							</OnLoad>
-							<OnShow>
-								XPerl_Options_LoadSettings_OnLoad(self)
-								if (not XPerlConfigSavePerCharacter) then
-									self:Hide()
-								end
-							</OnShow>
-							<OnEnter>
-								GameTooltip:SetOwner(self, "ANCHOR_RIGHT", -15, 0)
-								GameTooltip:SetText(XPERL_CONF_LOAD_SETTINGS_DESC, nil, nil, nil, nil, 1)
-								_G[self:GetName().."Label"]:SetTextColor(HIGHLIGHT_FONT_COLOR.r, HIGHLIGHT_FONT_COLOR.g, HIGHLIGHT_FONT_COLOR.b)
-							</OnEnter>
-							<OnLeave>
-								_G[self:GetName().."Label"]:SetTextColor(NORMAL_FONT_COLOR.r, NORMAL_FONT_COLOR.g, NORMAL_FONT_COLOR.b)
-								GameTooltip:Hide()
-							</OnLeave>
-						</Scripts>
-					</Frame>
 				</Frames>
 			</Frame>
 

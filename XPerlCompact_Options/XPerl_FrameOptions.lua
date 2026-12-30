@@ -533,51 +533,6 @@ end
 
 -- Load settings menu
 local MyIndex = 0
-local function GetPlayerList()
-	local ret = {}
-	if (XPerlConfigNew) then
-		local me = GetRealmName().." / "..UnitName("player")
-		for realmName, realmConfig in pairs(XPerlConfigNew) do
-			if (type(realmConfig) == "table" and realmName ~= "global" and realmName ~= "savedPositions" and realmName ~= "profiles") then
-				for playerName, settings in pairs(realmConfig) do
-					local entry = realmName.." / "..playerName
-
-					tinsert(ret, {name = entry, config = settings})
-
-					if (entry == me) then
-						MyIndex = #ret
-					end
-				end
-			end
-		end
-	end
-	return ret
-end
-
--- XPerl_Options_LoadSettings_OnLoad
-function XPerl_Options_LoadSettings_OnLoad(self)
-	self.displayMode = "MENU"
-	UIDropDownMenu_Initialize(self, XPerl_Options_LoadSettings_Initialize)
-	UIDropDownMenu_SetWidth(self, 140)
-	if (MyIndex == 0) then
-		XPerl_Options_DropDown_LoadSettingsText:SetText("")
-	else
-		UIDropDownMenu_SetSelectedID(self, MyIndex, 1)
-	end
-end
-
--- XPerl_Options_LoadSettings_Initialize
-function XPerl_Options_LoadSettings_Initialize()
-	local list = GetPlayerList()
-
-	for i,entry in pairs(list) do
-		local info = UIDropDownMenu_CreateInfo()
-		info.text = entry.name
-		info.func = XPerl_Options_LoadSettings_OnClick
-		UIDropDownMenu_AddButton(info)
-	end
-end
-
 -- XPerl_Options_Anchor_OnLoad
 function XPerl_Options_Anchor_OnLoad(self)
 	self.displayMode = "MENU"
@@ -620,49 +575,6 @@ function XPerl_Options_Anchor_OnClick(self)
 
 	if (XPerl_RaidTitles) then
 		XPerl_RaidTitles()
-	end
-end
-
--- CopySelectedSettings
-local CopyFrom
-local function CopySelectedSettings()
-	--ChatFrame7:AddMessage("Copying settings from "..CopyFrom)
-	--UIDropDownMenu_SetSelectedID(XPerl_Options_DropDown_LoadSettings, self:GetID(), 1)
-
-	XPerlDB = XPerl_CopyTable(CopyFrom.config)
-
-	if (XPerlConfigSavePerCharacter) then
-		if (not XPerlConfigNew[GetRealmName()]) then
-			XPerlConfigNew[GetRealmName()] = {}
-		end
-
-		XPerlConfigNew[GetRealmName()][UnitName("player")] = XPerlDB
-	else
-		XPerlConfigNew.global = XPerlDB
-	end
-
-	XPerl_GiveConfig()
-
-	XPerl_StartupSpellRange()			-- Re-validate the spell range stuff
-
-	XPerl_Options:Hide()
-	XPerl_Options:Show()
-
-	XPerl_OptionActions()
-end
-
--- XPerl_Options_LoadSettings_OnClick
-function XPerl_Options_LoadSettings_OnClick(self)
-
-	local list = GetPlayerList()
-
-	if (self:GetID() ~= MyIndex) then
-		local entry = list[self:GetID()]
-
-		if (entry) then
-			CopyFrom = entry
-			XPerl_Popup(format("Copy settings from %s?", entry.name), CopySelectedSettings)
-		end
 	end
 end
 
@@ -823,6 +735,9 @@ function XPerl_Options_InCombatChange(inCombat)
 
 		end
 	end
+    if XPerl_Options_Layout_Name and XPerl_Options_ProfileButtons then
+        XPerl_Options_ProfileButtons(XPerl_Options_Layout_Name)
+    end
 end
 
 -- XPerl_Options_RegisterProtected
@@ -1363,106 +1278,62 @@ end
 -------------------------- LAYOUT STUFF ----------------------------
 --------------------------------------------------------------------
 
--- XPerl_Options_LayoutGetList
+-- All profile operations share the same list and storage API.
 function XPerl_Options_LayoutGetList(self)
-	local list = {}
-
-	if (XPerlConfigNew.savedPositions) then
-		for realmName,realmList in pairs(XPerlConfigNew.savedPositions) do
-			for playerName,frames in pairs(realmList) do
-				if (realmName == "saved") then
-					tinsert(list, playerName)
-				else
-					tinsert(list, format("%s(%s)", realmName, playerName))
-				end
-			end
-		end
-
-	end
-	local seen = {}
-	for _, name in ipairs(list) do seen[name] = true end
-	for _, name in ipairs(XPerl_Profiles_GetNameList()) do
-		if not seen[name] then tinsert(list, name) end
-	end
-	sort(list)
-	return list
+    local list, entries = {}, XPerl_Profiles_GetEntries()
+    for name in pairs(entries) do tinsert(list,name) end
+    sort(list)
+    return list, entries
 end
 
--- XPerl_Options_GetLayout
-function XPerl_Options_GetLayout(self, name)
-	local store = XPerl_Profiles_GetStore()
-	if store and store.list[name] then return store.list[name].positions end
-	if (XPerlConfigNew.savedPositions) then
-		for realmName,realmList in pairs(XPerlConfigNew.savedPositions) do
-			for playerName,frames in pairs(realmList) do
-				local find
-				if (realmName == "saved") then
-					find = playerName
-				else
-					find = format("%s(%s)", realmName, playerName)
-				end
-
-				if (name == find) then
-					return frames
-				end
-			end
-		end
-	end
+function XPerl_Options_GetLayout(self,name)
+    return XPerl_Profiles_GetEntry(name)
 end
 
+function XPerl_Options_ProfileButtons(self)
+    local name=self:GetText()
+    local entry=XPerl_Profiles_GetEntry(name)
+    local me=format("%s(%s)", GetRealmName(), UnitName("player"))
+    local combat=InCombatLockdown()
+    local function enable(sibling,value)
+        local button=XPerl_Options_GetSibling(sibling,self)
+        if button then
+            if value then button:Enable() else button:Disable() end
+        end
+    end
+    enable("Save", not combat and XPerl_Profiles_CanSave(name))
+    enable("Load", not combat and entry and name~=me)
+    enable("Delete", not combat and entry and entry.kind~="character")
+end
 
--- XPerl_Options_SaveFrameLayout
 function XPerl_Options_SaveFrameLayout(name)
     return XPerl_Profiles_Save(name)
 end
 
--- XPerl_Options_LoadFrameLayout
 function XPerl_Options_LoadFrameLayout(name)
-    if InCombatLockdown() then return end
-    local store = XPerl_Profiles_GetStore()
-    if store and store.list[name] then
-        return XPerl_Profiles_Apply(name)
-    end
-    local layout = XPerl_Options_GetLayout(nil, name)
-    if layout then
-        local realm, player = GetRealmName(), UnitName("player")
-        XPerlConfigNew.savedPositions = XPerlConfigNew.savedPositions or {}
-        XPerlConfigNew.savedPositions[realm] = XPerlConfigNew.savedPositions[realm] or {}
-        XPerlConfigNew.savedPositions[realm][player] = XPerl_CopyTable(layout)
-        XPerl_RestoreAllPositions()
-    end
+    return XPerl_Profiles_Apply(name)
 end
 
--- XPerl_Options_DeleteFrameLayout
 function XPerl_Options_DeleteFrameLayout(name)
-	if XPerl_Profiles_Delete(name) then
-		if XPerlConfigNew.savedPositions and XPerlConfigNew.savedPositions.saved then XPerlConfigNew.savedPositions.saved[name] = nil end
-		return true
-	end
-	local me = format("%s(%s)", GetRealmName(), UnitName("player"))
+    if InCombatLockdown() then return false end
+    return XPerl_Profiles_DeleteEntry(name)
+end
 
-	if (XPerlConfigNew.savedPositions) then
-		for realmName,realmList in pairs(XPerlConfigNew.savedPositions) do
-			for playerName,frames in pairs(realmList) do
-				local find
-				if (realmName == "saved") then
-					find = playerName
-				else
-					find = format("%s(%s)", realmName, playerName)
-				end
-
-				if (name ~= me and name == find) then
-					realmList[playerName] = nil
-					return true
-				end
-			end
-		end
-	end
+function XPerl_Options_ProfileRowTooltip(self)
+    local entry=XPerl_Profiles_GetEntry(self.raw)
+    if not entry then return end
+    GameTooltip:SetOwner(self,"ANCHOR_RIGHT")
+    GameTooltip:SetText(self.raw)
+    GameTooltip:AddLine(entry.config and entry.positions and XPERL_CONF_PROFILES_FULL
+        or entry.config and XPERL_CONF_PROFILES_CONFIG_ONLY_DESC
+        or XPERL_CONF_PROFILES_POSITIONS_ONLY_DESC,1,1,1,true)
+    if entry.shared then GameTooltip:AddLine(XPERL_CONF_PROFILES_SHARED,1,.8,0,true) end
+    GameTooltip:Show()
 end
 
 -- XPerl_Options_LayoutFill
 function XPerl_Options_LayoutFill(self, setName)
-	local list = XPerl_Options_LayoutGetList(self)
+	local list, entries = XPerl_Options_LayoutGetList(self)
     if type(setName) == "string" then
         for i, name in ipairs(list) do
             if name == setName then self.selection = i; break end
@@ -1497,13 +1368,11 @@ function XPerl_Options_LayoutFill(self, setName)
 
 		self.line[line].raw = list[i]
 
-		if list[i] == active then
- self.line[line]:SetText("|cff55ff88"..list[i].."|r")
- elseif (strsub(list[i], strlen(list[i])) == ")") then
-			self.line[line]:SetText("|cFF6060A0"..list[i])
-		else
-			self.line[line]:SetText(list[i])
-		end
+        local entry=entries[list[i]]
+        local suffix=not entry.config and XPERL_CONF_PROFILES_POS_SUFFIX
+            or not entry.positions and XPERL_CONF_PROFILES_CONFIG_SUFFIX or ""
+        local color=list[i]==active and "|cff55ff88" or entry.kind=="character" and "|cff9090c0" or ""
+        self.line[line]:SetText(color..list[i]..suffix..(color~="" and "|r" or ""))
 
 		self.line[line]:Show()
 
@@ -1535,6 +1404,7 @@ function XPerl_Options_LayoutFill(self, setName)
 	else
 		self.scrollBar:Hide()
 	end
+	XPerl_Options_ProfileButtons(XPerl_Options_Layout_Name)
 end
 
 ---------------------------------------------------------------------
