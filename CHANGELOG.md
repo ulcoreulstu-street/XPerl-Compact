@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.0.0-alpha15 — Health-relative damage absorb overlay
+
+- Anchor the damage absorb HP overlay at the current health boundary instead of the fixed right edge.
+- Fit overflow within the bar, retain visibility at full HP, mirror in inverse-health mode and follow width and HP changes without altering protected frame geometry.
+- Preserve the separate amount rows, heal-absorb overlay and alpha14 incoming-heal prediction.
+
 ## 2.0.0-alpha14 — Direct heal amount correction
 
 - Direct healing tooltip parsing now requires an actual healing clause and an explicit amount, preventing spell name/rank or cast time from being read as HP.

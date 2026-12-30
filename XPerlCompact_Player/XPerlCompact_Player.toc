@@ -1,5 +1,5 @@
 ﻿## Interface: 50400
-## Version: 2.0.0-alpha14
+## Version: 2.0.0-alpha15
 ## Title: XPerl Compact Reborn — Игрок
 ## Title-ruRU: XPerl Compact Reborn — Игрок
 ## Notes: Replaces the default player frame.

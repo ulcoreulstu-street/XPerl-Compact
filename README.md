@@ -1,6 +1,6 @@
 # XPerl Compact Reborn
 
-Experimental **2.0.0-alpha14** port for WoW 5.4.8 (Interface 50400), Sirus Reborn. This branch is separate from the stable 3.3.5a edition on main.
+Experimental **2.0.0-alpha15** port for WoW 5.4.8 (Interface 50400), Sirus Reborn. This branch is separate from the stable 3.3.5a edition on main.
 
 Based on X-Perl 3.7.5 r860 and the Reborn compatibility Alpha 01 that Anton tested on build 18414. The Compact layer adapts portrait level badges, target class/combo layout, named account-wide profiles (full settings and frame positions), scale slider synchronization, and configurable buff/debuff filtering for ordinary unit frames. The 5.4.8 modules and native heal prediction are retained. Player aura filtering is intentionally disabled because the 5.4.8 player aura module uses secure headers. The WotLK-specific absorption API was replaced by native MoP getters in alpha06. HD model adjustments and experimental extended aura limits are not ported in this alpha.
 
@@ -51,3 +51,7 @@ Reborn's rankful aura/cast diagnostics confirmed Renew 25221 (rank 11, 15 second
 ### Alpha14: direct-heal amount correction
 
 The Reborn tester's Flash Heal 25233 cast was correctly identified, but the tooltip parser returned 1 instead of the observed 1354 HP. Direct-heal descriptions must now contain an actual healing clause and an explicit amount rather than a rank/name/cast-time header. A recent noncritical measured heal from the same exact spell rank to the same recipient takes priority over a possibly inaccurate tooltip; as before, native/HealComm results take precedence. The measured fallback expires and is cleared on character spell/stat configuration events. If no readable tooltip or relevant measured heal exists, the first cast may have no estimate before it lands; the next matching cast can use the observed amount. The direct cast diagnostic prints both the estimate and the parsed tooltip. Alpha13 HoT prediction is unchanged.
+
+### Alpha15: damage absorb placement
+
+In the HP overlay mode, the damage shield now begins at the current health boundary, using the shield amount divided by max HP for its proportional width. If health plus shield exceeds max HP, the excess is drawn back inside the existing health bar so a shield is still visible at full HP. The displayed width is capped at one bar, and inverse-health mode mirrors these coordinates. Independent absorb rows, heal-absorb display, existing colors/textures and incoming healing estimates are unchanged. Tests cover 801/4305 HP, health changes in combat, overflow, full health, inverse bars and scale changes.

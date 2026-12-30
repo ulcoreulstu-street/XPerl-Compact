@@ -173,6 +173,34 @@ local function Amount(api, unit)
     return math.max(0, amount)
 end
 
+-- Anchor a damage shield at the filled health boundary (not at the
+-- fixed end of the health bar). Keep the whole proportional segment
+-- visible if HP + absorb exceeds max HP: fit its overflow back within
+-- the health bar. This also keeps shields visible at full health.
+-- Only the unprotected texture region moves, never the unit frame.
+local function PositionDamageOverlay(overlay, hp, unit, amount, maxHealth)
+    local width = hp:GetWidth()
+    local current = tonumber(UnitHealth(unit))
+    if not width or width <= 0 or not current or current ~= current or current <= 0 then
+        overlay:Hide()
+        return
+    end
+    current = math.min(current, maxHealth)
+    local shield = math.min(amount, maxHealth)
+    local left = width * math.min(current, maxHealth-shield) / maxHealth
+    local right = math.min(width, left + width * shield / maxHealth)
+    -- X-Perl inverse mode fills the missing portion, from left to right.
+    -- Mirror the segment so it still touches the displayed HP boundary.
+    if conf and conf.bar and conf.bar.inverse then left, right = width-right, width-left end
+    if overlay._xpLeft ~= left or overlay._xpRight ~= right then
+        overlay:ClearAllPoints()
+        overlay:SetPoint("TOPLEFT", hp, "TOPLEFT", left, 0)
+        overlay:SetPoint("BOTTOMRIGHT", hp, "BOTTOMLEFT", right, 0)
+        overlay._xpLeft, overlay._xpRight = left, right
+    end
+    overlay:Show()
+end
+
 function XPerl_Absorb_Update(frame)
     local state = frames[frame]
     if not state then return end
@@ -213,8 +241,15 @@ function XPerl_Absorb_Update(frame)
                     visual.row:Hide()
                 end
                 if c.overlay and amount > 0 then
-                    visual.overlay:SetWidth(math.max(0.01, frame.statsFrame.healthBar:GetWidth() * math.min(1, amount / maxHealth)))
-                    visual.overlay:Show()
+                    local hp = frame.statsFrame.healthBar
+                    if spec.key == "damage" then
+                        PositionDamageOverlay(visual.overlay, hp, unit, amount, maxHealth)
+                    else
+                        -- Heal-absorb is a different effect; preserve its
+                        -- existing display mode and placement.
+                        visual.overlay:SetWidth(math.max(0.01, hp:GetWidth() * math.min(1, amount / maxHealth)))
+                        visual.overlay:Show()
+                    end
                 else
                     visual.overlay:Hide()
                 end

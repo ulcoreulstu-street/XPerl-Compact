@@ -31,7 +31,13 @@ local function region(name, h)
     function r:SetJustifyH(...) end
     function r:SetJustifyV(...) end
     function r:SetTextColor(...) end
-    function r:CreateTexture(_,layer) local t=region(); self[layer]=t; return t end
+    function r:CreateTexture(_,layer)
+        local t=region()
+        self[layer]=t
+        self.textures=self.textures or {}
+        self.textures[#self.textures+1]=t
+        return t
+    end
     function r:CreateFontString()
         local label=region()
         if not self.label then self.label=label else self.sideLabel=label end
@@ -49,7 +55,9 @@ function CreateFrame(typ, name, parent)
 end
 local exists=true
 function UnitExists(unit) return exists end
-function UnitHealthMax(unit) return 2000 end
+local maxHP,currentHP=2000,2000
+function UnitHealthMax(unit) return maxHP end
+function UnitHealth(unit) return currentHP end
 local dmg, heal=500,250
 dofile("XPerlCompact/XPerl_Absorb.lua")
 local function unit(name)
@@ -159,3 +167,65 @@ for _, name in ipairs({"XPerl_Target","XPerl_Focus"}) do
 end
 print("Target/focus tab-switch regression: 100 repeated passes, scale rounding, oversized state, mana toggles and two rows passed.")
 print("Native absorbs: missing/throwing getters, two modes, layout, visibility, repeated settings, party/raid, combat guard passed.")
+
+
+-- Reborn screenshot regression: 801/4305 HP, with a shield near the right
+-- edge instead of immediately following the red health fill.
+local f=unit("XPerl_Player")
+XPerl_Player=f
+cfg.enable=1; cfg.separateBar=nil; cfg.overlay=1
+cfg.healAbsorb.enable=1; cfg.healAbsorb.separateBar=nil; cfg.healAbsorb.overlay=1
+config.bar.inverse=nil
+maxHP=4305; currentHP=801; heal=200
+-- Mock a 1,250 HP shield; the exact amount in the screenshot was unknown.
+dmg=1250
+UnitGetTotalAbsorbs=function() return dmg end
+assert(XPerl_Absorb_PrepareLayout(f)==0)
+XPerl_Absorb_LayoutRows(f)
+local hp=f.statsFrame.healthBar
+local shield,antiHeal=hp.textures[1],hp.textures[2]
+local function near(a,b) return math.abs(a-b)<.0001 end
+local function segment(l,r)
+    assert(shield.shown and #shield.points==2)
+    assert(shield.points[1][1]=="TOPLEFT" and shield.points[1][2]==hp and shield.points[1][3]=="TOPLEFT")
+    assert(shield.points[2][1]=="BOTTOMRIGHT" and shield.points[2][3]=="BOTTOMLEFT")
+    assert(near(shield.points[1][4],l) and near(shield.points[2][4],r))
+end
+segment(100*801/4305,100*(801+1250)/4305)
+assert(antiHeal.shown and antiHeal.points[1][1]=="TOPLEFT" and near(antiHeal.width,100*200/4305))
+-- The same shield must follow HP changes, including while in combat.
+combat=true; currentHP=1500
+XPerl_Absorb_Update(f)
+segment(100*1500/4305,100*(1500+1250)/4305)
+assert(f.statsFrame.height==40 and f.portraitFrame.height==62)
+currentHP=4000
+XPerl_Absorb_Update(f)
+segment(100*(4305-1250)/4305,100)
+-- Full HP: show a meaningful shield in the bar rather than hiding it.
+currentHP=maxHP
+XPerl_Absorb_Update(f)
+segment(100*(4305-1250)/4305,100)
+-- Absorb larger than max HP clamps to the full health bar.
+dmg=10000
+XPerl_Absorb_Update(f); segment(0,100)
+-- Geometry also follows an inverse/missing-health bar and a new width.
+dmg=1250; currentHP=801; config.bar.inverse=1
+XPerl_Absorb_Update(f)
+segment(100*(4305-801-1250)/4305,100*(4305-801)/4305)
+hp.width=160
+XPerl_Absorb_Update(f)
+segment(160*(4305-801-1250)/4305,160*(4305-801)/4305)
+currentHP=maxHP
+XPerl_Absorb_Update(f); segment(0,160*1250/4305)
+-- Dead, absent or zero shield must not leave stale overlay segments.
+currentHP=0; XPerl_Absorb_Update(f); assert(not shield.shown)
+currentHP=801; dmg=0; XPerl_Absorb_Update(f); assert(not shield.shown and antiHeal.shown)
+dmg=1250; hp.width=0; XPerl_Absorb_Update(f); assert(not shield.shown)
+hp.width=100; exists=false; XPerl_Absorb_Update(f); assert(not shield.shown and not antiHeal.shown)
+exists=true; combat=false; config.bar.inverse=nil
+-- Switching back to a separate row removes the moving overlay.
+cfg.separateBar=1; cfg.overlay=nil
+assert(XPerl_Absorb_PrepareLayout(f)==12)
+XPerl_Absorb_LayoutRows(f)
+assert(not shield.shown and antiHeal.shown)
+print("Damage absorb: low HP attachment, health/combat changes, overflow/full HP, clamp, inverse, width, hide and separate-mode regressions passed.")
