@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.0.0-alpha14 — Direct heal amount correction
+
+- Direct healing tooltip parsing now requires an actual healing clause and an explicit amount, preventing spell name/rank or cast time from being read as HP.
+- Prefer a fresh noncritical measured heal of the exact rank and recipient; retain the existing bounded fallback window for missing or grossly underestimated descriptions.
+- Report both the parsed direct tooltip amount and selected estimate in diagnostics.
+- Keep alpha13 periodic-heal calculation unchanged.
+
 ## 2.0.0-alpha13 — Ranked healing on Reborn
 
 - Handle ranked HoT IDs (including Renew 25221) and other localized ranks using spell-family metadata without mixing amounts between ranks.

@@ -1,5 +1,5 @@
 ﻿## Interface: 50400
-## Version: 2.0.0-alpha13
+## Version: 2.0.0-alpha14
 ## Title: XPerl Compact Reborn — Питомец игрока
 ## Title-ruRU: XPerl Compact Reborn — Питомец игрока
 ## Notes: Replaces the default player's pet frame.

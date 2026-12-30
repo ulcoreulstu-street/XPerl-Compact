@@ -1,5 +1,5 @@
 ﻿## Interface: 50400
-## Version: 2.0.0-alpha13
+## Version: 2.0.0-alpha14
 ## Title: XPerl Compact Reborn — Группа
 ## Title-ruRU: XPerl Compact Reborn — Группа
 ## Notes: Replaces the default party frames.

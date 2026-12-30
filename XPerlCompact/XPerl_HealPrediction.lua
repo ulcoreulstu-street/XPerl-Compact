@@ -154,32 +154,79 @@ local function SpellID(spell, rank)
     return match
 end
 
--- Only parse direct, known single-target spells, using the localized live
--- tooltip, not a hardcoded spell amount. Ignore costs, range, duration, and
--- descriptions containing a percentage, multiple unrelated numbers or ticks.
-local function ParseDescription(line)
-    if type(line) ~= "string" then return 0 end
-    line = line:gsub("|c%x%x%x%x%x%x%x%x",""):gsub("|r","")
+-- Parse an actual direct healing clause, never a bare number next to the
+-- spell name or rank (e.g. "Быстрое исцеление (Уровень 1)"). Spell tooltips
+-- on Reborn can contain such headers before the actual effect description.
+local function ParseDescription(text)
+    if type(text)~="string" then return 0 end
+    text=text:gsub("|c%x%x%x%x%x%x%x%x",""):gsub("|r","")
         :gsub("\194\160"," "):gsub("\226\128\175"," "):gsub("–","-"):gsub("—","-")
-    local lower = line:lower()
-    if not (lower:find("heals",1,true) or lower:find("healing",1,true)
-        or line:find("здоров",1,true) or line:find("Исцел",1,true) or line:find("исцел",1,true)) then return 0 end
-    if line:find("%%") or lower:find(" every ",1,true) or lower:find(" over ",1,true)
-        or line:find("кажд",1,true) or line:find(" в течение ",1,true) then return 0 end
-    -- Join locale thousands separators only when followed by exactly three digits.
-    repeat
-        local n, count = line:gsub("(%d)[ ,%.](%d%d%d)(%D)", "%1%2%3")
-        line = n
-        if count == 0 then break end
-    until false
-    line = line:gsub("(%d)[ ,%.](%d%d%d)$", "%1%2")
-    local a,b = line:match("(%d+)%s*%-%s*(%d+)")
-    if not a then a,b = line:match("(%d+)%s+to%s+(%d+)") end
-    if not a then a,b = line:match("(%d+)%s+до%s+(%d+)") end
-    local count = 0
-    for _ in line:gmatch("%d+") do count=count+1 end
-    if a and count == 2 then return (Number(a)+Number(b))/2 end
-    if count == 1 then return Number(line:match("%d+")) end
+    local function ParseLine(line)
+        local lower=line:lower()
+        local direct=lower:find("heals",1,true) or lower:find("restores",1,true)
+            or line:find("Исцеляет",1,true) or line:find("исцеляет",1,true)
+            or line:find("Исцелит",1,true) or line:find("исцелит",1,true)
+            or line:find("Восстанавливает",1,true) or line:find("восстанавливает",1,true)
+            or line:find("Восполняет",1,true) or line:find("восполняет",1,true)
+        local healingPhrase=direct or line:find("Исцеление цели",1,true)
+            or line:find("исцеление цели",1,true) or line:find("Исцеление на",1,true)
+            or line:find("исцеление на",1,true)
+        if not healingPhrase then return 0 end
+        if line:find("%%") or lower:find(" every ",1,true) or lower:find(" over ",1,true)
+            or line:find("кажд",1,true) or line:find("в течение",1,true) then return 0 end
+        -- Join locale thousands separators, including spaces and NBSP.
+        repeat
+            local n,count=line:gsub("(%d)[ ,%.](%d%d%d)(%D)","%1%2%3")
+            line=n
+            if count==0 then break end
+        until false
+        line=line:gsub("(%d)[ ,%.](%d%d%d)$","%1%2")
+        lower=line:lower()
+        local function TailAmount(prefix)
+            local a,b=prefix:match("(%d+)%s*%-%s*(%d+)%s*$")
+            if not a then a,b=prefix:match("(%d+)%s+to%s+(%d+)%s*$") end
+            if not a then a,b=prefix:match("(%d+)%s+до%s+(%d+)%s*$") end
+            if not a then a,b=prefix:match("(%d+)%s+and%s+(%d+)%s*$") end
+            if a and b then
+                if Number(a)>0 and Number(b)>=Number(a) then return (Number(a)+Number(b))/2 end
+                return 0
+            end
+            -- Do not interpret the fractional part of a decimal as HP.
+            if prefix:match("%d+[.,]%d+%s*$") then return 0 end
+            return Number(prefix:match("(%d+)%s*$"))
+        end
+        -- Match numbers directly attached to health units. Unrelated
+        -- numbers earlier in the sentence cannot win the parser.
+        local healthPatterns={"ед%.%s*здоровья","единиц%s+здоровья","единица%s+здоровья","единицы%s+здоровья","очков%s+здоровья",
+            "здоровья","health%f[%A]","hit%s+points%f[%A]","hp%f[%A]"}
+        for _,pattern in ipairs(healthPatterns) do
+            local from=1
+            while true do
+                local first,last=lower:find(pattern,from)
+                if not first then break end
+                local amount=TailAmount(lower:sub(1,first-1))
+                if amount>0 then return amount end
+                from=last+1
+            end
+        end
+        -- For real direct-heal sentences without a printed health unit,
+        -- accept only an explicitly introduced amount at the very end.
+        if direct then
+            local tail=lower:match(" for%s+([^\r\n]+)$") or lower:match(" на%s+([^\r\n]+)$")
+            if tail then
+                tail=tail:gsub("[%s%.!]+$","")
+                if tail:match("^%d+$") or tail:match("^%d+%s*%-%s*%d+$")
+                    or tail:match("^%d+%s+to%s+%d+$") or tail:match("^%d+%s+до%s+%d+$") then
+                    return TailAmount(tail)
+                end
+            end
+        end
+        return 0
+    end
+    for line in text:gmatch("[^\r\n]+") do
+        local amount=ParseLine(line)
+        if amount>0 then return amount end
+    end
     return 0
 end
 
@@ -240,6 +287,7 @@ end
 
 local function TooltipAmount(id,name)
     if not IsDirect(id,name) then return 0 end
+    tooltipText[id]=nil
     return Number(ReadTooltip(id, ParseDescription))
 end
 
@@ -663,14 +711,22 @@ local function StartCast(unit, a, b, c, d)
     local finish = type(v6) == "number" and v6 or (type(v5) == "number" and v5)
     if not name or type(finish) ~= "number" or not id or finish/1000 <= GetTime() then return end
     if sent.name and sent.name ~= name then return end
-    local amount, source = TooltipAmount(id,name), "tooltip"
+    local tooltipAmount = TooltipAmount(id,name)
+    local amount, source = tooltipAmount, "tooltip"
     local sample = learned[id]
-    if amount <= 0 and sample and sample.guid==sent.guid and GetTime()-sample.time < 300 then
-        amount, source = sample.amount, "observed"
+    -- A recent real, noncritical heal of this exact rank to this recipient
+    -- is better evidence than a localized, possibly static tooltip.
+    -- Prefer fresh measurements; extend the existing fallback window only
+    -- if the parsed description is unavailable or grossly underestimates it.
+    if sample and sample.guid==sent.guid then
+        local age=GetTime()-sample.time
+        if age<60 or (age<300 and (tooltipAmount<=0 or tooltipAmount<sample.amount*.25)) then
+            amount, source = sample.amount, "observed"
+        end
     end
     cast = {id=id, name=name, guid=sent.guid, ends=finish/1000, amount=amount, source=amount > 0 and source or "unavailable"}
     lastEvent.cast="id="..id.." "..name.." amount="..math.floor(amount+.5).." source="..cast.source
-        ..(amount<=0 and " tooltip="..tostring(tooltipText[id] or "unavailable") or "")
+        .." parsed="..math.floor(tooltipAmount+.5).." tooltip="..tostring(tooltipText[id] or "unavailable")
     sent = nil
     XPerl_HealPrediction_RefreshAll()
 end

@@ -1,11 +1,23 @@
 local config={highlight={HEAL=1}}
 function XPerl_RequestConfig(fn) fn(config) end
 local watch={}
+UIParent={}
+local spellTips={}
+local scanner={lines={}}
+function scanner:SetOwner() end
+function scanner:ClearLines() self.lines={} end
+function scanner:SetSpellByID(id) self.lines=spellTips[id] or {} end
+function scanner:SetHyperlink(link) self.lines=spellTips[tonumber(link:match("%d+"))] or {} end
+function scanner:NumLines() return #self.lines end
+function scanner:Hide() end
+for i=1,5 do
+    _G["XPerlHealPredictionScanTextLeft"..i]={GetText=function() return scanner.lines[i] end}
+end
 function watch:RegisterEvent() end
 function watch:SetScript(event,fn) self[event]=fn end
 function CreateFrame(kind, name, parent)
+    if kind=="GameTooltip" then return scanner end
     if not parent then return watch end
-    if kind=="GameTooltip" then return watch end
     local layer={level=0}
     function layer:SetAllPoints(obj) assert(obj==parent) end
     function layer:SetFrameLevel(v) self.level=v end
@@ -158,3 +170,64 @@ assert(XPerl_HealPrediction_Amount("player")==1345)
 watch:OnEvent("UNIT_SPELLCAST_SUCCEEDED","player","Быстрое исцеление","Уровень 8",19,25233)
 assert(XPerl_HealPrediction_Amount("player")==0)
 print("Reborn ranked direct casts: actual START ID 25233, seventh return cast time, tooltip, recipient, line ID, interrupted cast and observed 1345 fallback passed.")
+
+
+-- Actual Reborn report: START ID 25233 was correctly recognized, but an
+-- unrelated "1" from the tooltip won over the observed 1354 HP heal.
+watch:OnEvent("SPELLS_CHANGED")
+config.bar.inverse=false; now=40; total=4305; current=2000
+local function flashStart(line,recipient)
+    watch:OnEvent("UNIT_SPELLCAST_SENT","player","Быстрое исцеление","Уровень 8",recipient or "Impresoul",line)
+    watch:OnEvent("UNIT_SPELLCAST_START","player","Быстрое исцеление","Уровень 8",line,25233)
+end
+local function flashStop(line)
+    watch:OnEvent("UNIT_SPELLCAST_SUCCEEDED","player","Быстрое исцеление","Уровень 8",line,25233)
+end
+GetSpellDescription=function() return "Быстрое исцеление (Уровень 1)" end
+spellTips[25233]={"Быстрое исцеление","Быстрое исцеление: Уровень 1","1 сек. — применение","Исцеляет цель на 1 300–1 400 ед. здоровья."}
+flashStart(20)
+assert(XPerl_HealPrediction_Amount("player")==1350 and tex.shown)
+flashStop(20)
+-- A rank/name header alone cannot yield 1 HP, nor a cast time.
+spellTips[25233]={"Быстрое исцеление","Уровень 1","Быстрое исцеление: 1 сек."}
+flashStart(21)
+assert(XPerl_HealPrediction_Amount("player")==0 and not tex.shown)
+flashStop(21)
+-- Multiple lines in GetSpellDescription are handled separately.
+GetSpellDescription=function() return "Быстрое исцеление (Уровень 1)\nИсцеляет цель на 1 300–1 400 ед. здоровья." end
+flashStart(22)
+assert(XPerl_HealPrediction_Amount("player")==1350 and tex.shown)
+flashStop(22)
+-- Measured heal for this exact rank and recipient overrides a tiny parsed
+-- amount, even if the server actually returns a misleading healing clause.
+watch:OnEvent("COMBAT_LOG_EVENT_UNFILTERED",now,"SPELL_HEAL",false,"self","Impresoul",0,0,"self","Impresoul",0,0,25233,"Быстрое исцеление",2,1354,79,0,nil)
+GetSpellDescription=function() return "Исцеляет цель на 1 ед. здоровья." end
+now=42
+flashStart(23)
+assert(XPerl_HealPrediction_Amount("player")==1354 and tex.shown)
+check(200*2000/4305,200*(2000+1354)/4305)
+flashStop(23)
+-- A stale, implausible tooltip still loses to a measured sample during the
+-- five-minute fallback window, but never transfer target-specific samples.
+now=110
+flashStart(24)
+assert(XPerl_HealPrediction_Amount("player")==1354)
+flashStop(24)
+GetSpellDescription=function() return "Исцеляет цель на 1 200 до 1 400 ед. здоровья." end
+flashStart(25,"Friend")
+assert(XPerl_HealPrediction_Amount("target")==1300)
+flashStop(25)
+-- A credible tooltip with a recent sample chooses the sample; after the
+-- fresh window it chooses the credible tooltip again.
+now=45; flashStart(26)
+assert(XPerl_HealPrediction_Amount("player")==1354)
+flashStop(26)
+now=115; flashStart(27)
+assert(XPerl_HealPrediction_Amount("player")==1300)
+flashStop(27)
+-- Expired samples are not kept forever.
+now=350; GetSpellDescription=function() return "Быстрое исцеление (Уровень 1)" end
+flashStart(28)
+assert(XPerl_HealPrediction_Amount("player")==0)
+flashStop(28)
+print("Reborn 25233 report regression: rank header rejected, effect line parsed, measured 1354 overrides bogus 1, exact-recipient geometry and bounded sample age passed.")
