@@ -1,10 +1,31 @@
 -- Reborn heal prediction: native totals, optional HealComm, then a local
--- estimate for a confirmed single-target player cast. No guessed base values.
+-- estimate for a confirmed player cast or an active periodic healing aura.
+-- Healing amounts come from real tooltips or observed combat log ticks.
 local conf
 local tracked = setmetatable({}, {__mode = "k"})
 local sent, cast, completed, previewUntil
 local learned = {}
+local hotSamples, hotLearned, hotAuraCache, hotDescriptions = {}, {}, {}, {}
 local tooltip
+-- Base tick intervals are only a starting point until an actual tick
+-- interval is observed. No fixed healing amounts or fixed aura durations.
+-- Pure HoTs may additionally use their live tooltip before the first tick.
+local hotSpecs = {
+    [139]={period=3,tooltip=true},       -- Renew
+    [774]={period=3,tooltip=true},       -- Rejuvenation
+    [8936]={period=2},                   -- Regrowth
+    [33763]={period=1},                  -- Lifebloom
+    [48438]={period=1},                  -- Wild Growth (variable ticks)
+    [28880]={period=3},                  -- Gift of the Naaru (percent-based)
+    [61295]={period=3},                  -- Riptide
+    [114163]={period=3},                 -- Eternal Flame
+    [115151]={period=2,tooltip=true},    -- Renewing Mist
+    [124682]={period=1,tooltip=true},    -- Enveloping Mist
+}
+local function HotID(id)
+    if id==119611 then return 115151 end -- Renewing Mist aura/tick alias
+    return id
+end
 local directIDs = {
     [2050]=true, [2060]=true, [2061]=true, -- priest
     [635]=true, [82326]=true, [19750]=true, -- paladin
@@ -118,36 +139,231 @@ local function ParseDescription(line)
     return 0
 end
 
-local function TooltipAmount(id)
-    if not directIDs[id] then return 0 end
+local function ReadTooltip(id, parser)
+    local function valid(v)
+        return type(v)=="table" or (type(v)=="number" and v>0)
+    end
     local description = type(GetSpellDescription) == "function" and GetSpellDescription
         or (C_Spell and C_Spell.GetSpellDescription)
     if type(description) == "function" then
         local ok, line = pcall(description, id)
         if ok then
-            local amount = ParseDescription(line)
-            if amount > 0 then return amount end
+            local result = parser(line)
+            if valid(result) then return result end
         end
     end
     if not tooltip then
         local ok, tip = pcall(CreateFrame, "GameTooltip", "XPerlHealPredictionScan", UIParent, "GameTooltipTemplate")
         if ok and tip and tip.SetOwner then tooltip = tip end
     end
-    if not tooltip then return 0 end
-    local ok, amount = pcall(function()
+    if not tooltip then return nil end
+    local ok, result = pcall(function()
         tooltip:SetOwner(UIParent, "ANCHOR_NONE")
         tooltip:ClearLines()
         if tooltip.SetSpellByID then tooltip:SetSpellByID(id)
         else tooltip:SetHyperlink("spell:"..id) end
         for i=2,tooltip:NumLines() do
             local font = _G["XPerlHealPredictionScanTextLeft"..i]
-            local value = font and ParseDescription(font:GetText()) or 0
-            if value > 0 then return value end
+            local value = font and parser(font:GetText())
+            if valid(value) then return value end
         end
-        return 0
     end)
     tooltip:Hide()
-    return ok and Number(amount) or 0
+    return ok and result or nil
+end
+
+local function TooltipAmount(id)
+    if not directIDs[id] then return 0 end
+    return Number(ReadTooltip(id, ParseDescription))
+end
+
+-- Parse only a genuine periodic healing phrase on a known pure HoT.
+-- Accept a total over N seconds or a per-tick amount every N seconds,
+-- including localized Russian grouping separators. Ambiguous text is
+-- ignored; the combat log will establish a value after the first tick.
+local function ParseHotDescription(line)
+    if type(line)~="string" then return end
+    line=line:gsub("|c%x%x%x%x%x%x%x%x",""):gsub("|r","")
+        :gsub("\194\160"," "):gsub("\226\128\175"," "):gsub("–","-"):gsub("—","-")
+    local lower=line:lower()
+    if not (lower:find("heal",1,true) or line:find("здоров",1,true)
+        or line:find("Исцел",1,true) or line:find("исцел",1,true)) or line:find("%%") then return end
+    repeat
+        local n,count=line:gsub("(%d)[ ,%.](%d%d%d)(%D)","%1%2%3")
+        line=n
+        if count==0 then break end
+    until false
+    local function Locate(patterns)
+        for _,pattern in ipairs(patterns) do
+            local first,last,n=line:find(pattern)
+            if first then return first,last,Number(n) end
+        end
+    end
+    local function Amount(prefix)
+        local n=0
+        for _ in prefix:gmatch("%d+") do n=n+1 end
+        if n==1 then return Number(prefix:match("%d+")) end
+        if n==2 then
+            local a,b=prefix:match("(%d+)%s*%-%s*(%d+)")
+            if not a then a,b=prefix:match("(%d+)%s+to%s+(%d+)") end
+            if not a then a,b=prefix:match("(%d+)%s+до%s+(%d+)") end
+            if a then return (Number(a)+Number(b))/2 end
+        end
+        return 0
+    end
+    local tickStart,_,tick=Locate({"every%s+(%d+%.?%d*)%s+sec","каждые%s+(%d+%.?%d*)%s+сек","каждую%s+(%d+%.?%d*)%s+сек"})
+    if tickStart and tick>0 then
+        local value=Amount(line:sub(1,tickStart-1))
+        if value>0 then return {tick=value,period=tick} end
+        return
+    end
+    local start,finish,duration=Locate({"over%s+(%d+%.?%d*)%s+sec","for%s+(%d+%.?%d*)%s+sec",
+        "в течение%s+(%d+%.?%d*)%s+сек","В течение%s+(%d+%.?%d*)%s+сек","за%s+(%d+%.?%d*)%s+сек"})
+    if start and duration>0 then
+        local value=Amount(line:sub(1,start-1))
+        -- Some localized descriptions begin with the duration.
+        if value==0 then value=Amount(line:sub(finish+1)) end
+        if value>0 then return {total=value,duration=duration} end
+    end
+end
+
+local function HotDescription(id, now)
+    local spec=hotSpecs[id]
+    if not spec or not spec.tooltip then return end
+    local cached=hotDescriptions[id]
+    if cached and now-cached.time<60 then return cached.value end
+    local amount=ReadTooltip(id,ParseHotDescription)
+    hotDescriptions[id]={time=now,value=amount}
+    return amount
+end
+
+local function RegisterHotTick(guid,id,name,amount,absorbed,critical)
+    id=HotID(id)
+    if not guid or not id then return end
+    local now=GetTime()
+    local list=hotSamples[guid]
+    if not list then list={}; hotSamples[guid]=list end
+    local sample=list[id] or {}
+    local delta=sample.lastTick and now-sample.lastTick
+    local base=hotSpecs[id] and hotSpecs[id].period
+    if delta and delta>=0.3 and delta<=6
+        and (not base or (delta>=base*.3 and delta<=base*1.4)) then
+        sample.period=delta
+    elseif delta and delta>8 then
+        sample.period=nil
+    end
+    sample.lastTick=now
+    sample.name=name
+    if not critical and Number(absorbed)==0 and Number(amount)>0 then
+        sample.amount=Number(amount)
+        sample.amountTime=now
+        -- Useful immediately on a later application, while still preferring
+        -- the real target's recent observed ticks when available.
+        if hotSpecs[id] then hotLearned[id]={amount=sample.amount,time=now,period=sample.period} end
+    end
+    list[id]=sample
+end
+
+local function HotSampleFor(samples,id,name)
+    if samples[id] then return samples[id] end
+    local match
+    for _,sample in pairs(samples) do
+        if sample.name==name then
+            if match then return nil end
+            match=sample
+        end
+    end
+    return match
+end
+
+local function FindHotID(id,name)
+    if type(id)=="number" then return HotID(id) end
+    if type(GetSpellInfo)~="function" or not name then return end
+    local _,_,_,_,_,_,spellID=GetSpellInfo(name)
+    if type(spellID)=="number" then return HotID(spellID) end
+    for known in pairs(hotSpecs) do
+        if GetSpellInfo(known)==name then return known end
+    end
+end
+
+-- Query the real aura list, not X-Perl's filtered display icons. Cache by
+-- recipient GUID and invalidate on UNIT_AURA to keep raid updates cheap.
+local function ActiveHots(unit,guid,now)
+    if not guid or type(UnitBuff)~="function" then return {} end
+    local cached=hotAuraCache[guid]
+    if cached and now-cached.time<1 then return cached.list end
+    local list={}
+    local samples=hotSamples[guid] or {}
+    for i=1,80 do
+        local name,a2,a3,a4,a5,a6,a7,a8,a9,a10,a11=UnitBuff(unit,i,"PLAYER")
+        if not name then break end
+        local duration,expires,caster,id=a6,a7,a8,a11
+        -- Old MoP has rank; some Reborn APIs forward the rank-less tuple.
+        if type(a6)~="number" or type(a7)~="number" then
+            duration,expires,caster,id=a5,a6,a7,a10
+        end
+        id=FindHotID(id,name)
+        if id and (hotSpecs[id] or HotSampleFor(samples,id,name)) then
+            local same=type(caster)=="string" and UnitIsUnit and UnitIsUnit(caster,"player")
+            local own=caster=="player" or caster==true or caster==1 or same==true or same==1
+            -- The PLAYER filter is authoritative if the custom API omits
+            -- its caster field; never accept an explicitly different caster.
+            if (own or caster==nil) and type(duration)=="number" and duration>0
+                and type(expires)=="number" and expires>now then
+                list[id]={id=id,name=name,duration=duration,expires=expires}
+            end
+        end
+    end
+    hotAuraCache[guid]={time=now,list=list}
+    return list
+end
+
+local function ReadHaste()
+    local getter=GetSpellHaste or UnitSpellHaste
+    if type(getter)~="function" then return 0 end
+    local ok,value=pcall(getter,"player")
+    if not ok then ok,value=pcall(getter) end
+    return ok and Number(value) or 0
+end
+
+local function HotPrediction(unit,guid,details)
+    if not guid then return 0 end
+    local now=GetTime()
+    local samples=hotSamples[guid] or {}
+    local total=0
+    for id,aura in pairs(ActiveHots(unit,guid,now)) do
+        if aura.expires>now then
+            local sample=HotSampleFor(samples,id,aura.name)
+            local previous=hotLearned[id]
+            local desc=HotDescription(id,now)
+            local spec=hotSpecs[id]
+            local start=aura.expires-aura.duration
+            local activeSample=sample and sample.lastTick and sample.lastTick>=start-.2
+            local period=activeSample and sample.period
+                or (previous and now-previous.time<300 and previous.period)
+                or (desc and desc.period)
+                or (spec and spec.period/(1+ReadHaste()/100))
+            local amount,source
+            if sample and sample.amount and now-sample.amountTime<30 then
+                amount,source=sample.amount,"observed"
+            elseif desc and period and period>0 then
+                amount,source=desc.tick or (desc.total and desc.total/math.max(1,math.floor((desc.duration or aura.duration)/period+.5))),"tooltip"
+            elseif previous and now-previous.time<300 then
+                amount,source=previous.amount,"learned"
+            end
+            if amount and period and period>0 and amount>0 then
+                -- Count actual future ticks, never assume healing after the
+                -- aura expires. Before the first tick, infer phase from expiry.
+                local phase=activeSample and sample.lastTick or aura.expires
+                local nextTick=phase+(math.floor((now-phase)/period+.00001)+1)*period
+                local deadline=math.min(now+5,aura.expires)
+                local ticks=math.max(0,math.floor((deadline-nextTick+.08)/period)+1)
+                total=total+ticks*amount
+                if details then details[#details+1]=aura.name.." "..ticks.." x "..math.floor(amount+.5).." ("..source..")" end
+            elseif details then details[#details+1]=aura.name.." (waiting for tick data)" end
+        end
+    end
+    return total
 end
 
 local function LocalAmount(guid)
@@ -165,8 +381,10 @@ function XPerl_HealPrediction_Amount(unit)
     local guid = UnitGUID(unit)
     local comm, source = HealComm(unit, guid)
     if comm > 0 then return comm, source end
-    amount = LocalAmount(guid)
-    if amount > 0 then return amount, "local-"..cast.source end
+    local direct = LocalAmount(guid)
+    local hot = HotPrediction(unit,guid)
+    if hot > 0 then return direct+hot, direct>0 and "local-cast+hot" or "local-hot" end
+    if direct > 0 then return direct, "local-"..cast.source end
     return 0, "none"
 end
 
@@ -247,6 +465,9 @@ function XPerl_HealPrediction_Diagnostics()
         if UnitExists(u) then
             local amount, source = XPerl_HealPrediction_Amount(u)
             print(u.." native="..Native(u).." native player="..Native(u,"player").." result="..amount.." ("..source..")")
+            local details={}
+            local hot=HotPrediction(u,UnitGUID(u),details)
+            print(u.." local HoT="..math.floor(hot+.5).." ["..table.concat(details,", ").."]")
         end
     end
     if cast then print("Local cast id="..tostring(cast.id).." amount="..tostring(cast.amount).." source="..tostring(cast.source)) end
@@ -283,7 +504,7 @@ for _, event in ipairs({"UNIT_HEAL_PREDICTION", "PLAYER_TARGET_CHANGED", "PLAYER
     "PLAYER_ENTERING_WORLD", "PLAYER_REGEN_ENABLED", "PLAYER_REGEN_DISABLED", "UNIT_SPELLCAST_SENT",
     "UNIT_SPELLCAST_START", "UNIT_SPELLCAST_STOP", "UNIT_SPELLCAST_SUCCEEDED", "UNIT_SPELLCAST_FAILED",
     "UNIT_SPELLCAST_INTERRUPTED", "UNIT_SPELLCAST_DELAYED", "COMBAT_LOG_EVENT_UNFILTERED",
-    "PLAYER_EQUIPMENT_CHANGED", "PLAYER_SPECIALIZATION_CHANGED"}) do
+    "PLAYER_EQUIPMENT_CHANGED", "PLAYER_SPECIALIZATION_CHANGED", "UNIT_AURA"}) do
     pcall(watch.RegisterEvent, watch, event)
 end
 watch:SetScript("OnEvent", function(self,event,...)
@@ -326,6 +547,14 @@ watch:SetScript("OnEvent", function(self,event,...)
         if not subevent and CombatLogGetCurrentEventInfo then
             _, subevent, _, src, _, _, _, dst, _, _, _, id, _, _, amount, overheal, absorbed, critical = CombatLogGetCurrentEventInfo()
         end
+        if subevent=="SPELL_PERIODIC_HEAL" and Enabled() and type(id)=="number" and src==UnitGUID("player") then
+            -- The event's spell name is argument 13 in the MoP/modern log.
+            local spellName=select(13,...)
+            if not spellName and GetSpellInfo then spellName=GetSpellInfo(id) end
+            RegisterHotTick(dst,id,spellName,math.max(Number(amount),Number(overheal)),absorbed,critical==true or critical==1)
+            -- A new tick can establish a previously unknown custom HoT.
+            if dst then hotAuraCache[dst]=nil end
+        end
         if subevent=="SPELL_HEAL" and type(id)=="number" and src==UnitGUID("player")
             and not (critical==true or critical==1) and Number(absorbed)==0 and Number(amount)>0 then
             local candidate = cast or completed
@@ -335,7 +564,11 @@ watch:SetScript("OnEvent", function(self,event,...)
             end
         end
     elseif event=="PLAYER_EQUIPMENT_CHANGED" or event=="PLAYER_SPECIALIZATION_CHANGED" then
-        learned={}
+        learned={}; hotLearned={}; hotDescriptions={}
+    elseif event=="UNIT_AURA" and unit then
+        local guid=UnitGUID(unit)
+        if guid then hotAuraCache[guid]=nil end
+        if Enabled() then XPerl_HealPrediction_RefreshAll(unit) end
     elseif event=="UNIT_HEAL_PREDICTION" then
         if Enabled() then XPerl_HealPrediction_RefreshAll(unit) end
     elseif event=="PLAYER_REGEN_DISABLED" then
@@ -345,11 +578,20 @@ watch:SetScript("OnEvent", function(self,event,...)
         XPerl_HealPrediction_RefreshAll()
     end
 end)
-local elapsed, wasEnabled = 0, false
+local elapsed, wasEnabled, lastPrune = 0, false, 0
 watch:SetScript("OnUpdate", function(self, dt)
     elapsed = elapsed + dt
     if elapsed < 0.2 then return end
     elapsed = 0
+    local now=GetTime()
+    if now-lastPrune>=30 then
+        lastPrune=now
+        for guid,cache in pairs(hotAuraCache) do if now-cache.time>30 then hotAuraCache[guid]=nil end end
+        for guid,list in pairs(hotSamples) do
+            for id,sample in pairs(list) do if now-sample.lastTick>30 then list[id]=nil end end
+            if not next(list) then hotSamples[guid]=nil end
+        end
+    end
     if cast and GetTime() > cast.ends then
         completed=cast; completed.completed=GetTime(); cast=nil
     end

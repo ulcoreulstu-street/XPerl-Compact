@@ -1,5 +1,5 @@
 ﻿## Interface: 50400
-## Version: 2.0.0-alpha10
+## Version: 2.0.0-alpha11
 ## Title: XPerl Compact Reborn — Питомцы рейда
 ## Title-ruRU: XPerl Compact Reborn — Питомцы рейда
 ## Notes: X-Perl Raid pets

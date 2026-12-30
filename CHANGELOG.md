@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.0.0-alpha11 — Periodic heal prediction
+
+- Local five-second HoT estimates for own active healing auras, using localized pure-HoT tooltips and observed periodic combat-log ticks.
+- Account for aura expiry, removal, observed tick timing, recipient GUID and custom spell ID/name matching; do not double count native/HealComm data.
+- Expanded heal diagnostics show active local periodic healing and its estimated source.
+
 ## 2.0.0-alpha10 — Healing fallback and lighter options load
 
 - Separate saved prediction setting, native player-caster query, optional HealComm 4/3 and local direct-heal cast estimates from tooltips/observed heals.

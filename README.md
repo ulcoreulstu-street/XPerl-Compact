@@ -1,6 +1,6 @@
 # XPerl Compact Reborn
 
-Experimental **2.0.0-alpha10** port for WoW 5.4.8 (Interface 50400), Sirus Reborn. This branch is separate from the stable 3.3.5a edition on main.
+Experimental **2.0.0-alpha11** port for WoW 5.4.8 (Interface 50400), Sirus Reborn. This branch is separate from the stable 3.3.5a edition on main.
 
 Based on X-Perl 3.7.5 r860 and the Reborn compatibility Alpha 01 that Anton tested on build 18414. The Compact layer adapts portrait level badges, target class/combo layout, named account-wide profiles (full settings and frame positions), scale slider synchronization, and configurable buff/debuff filtering for ordinary unit frames. The 5.4.8 modules and native heal prediction are retained. Player aura filtering is intentionally disabled because the 5.4.8 player aura module uses secure headers. The WotLK-specific absorption API was replaced by native MoP getters in alpha06. HD model adjustments and experimental extended aura limits are not ported in this alpha.
 
@@ -16,7 +16,7 @@ The own-class icon defaults to off. Earlier Reborn profiles receive this default
 
 ## Testing
 
-From the repository root, run `texlua tests/test_startup.lua all`, `texlua tests/test_startup.lua mixed`, `texlua tests/test_startup.lua none` and `texlua tests/test_profiles.lua`. Run `python3 tests/test_option_modules.py` to check addon IDs and simulate player-buff panel visibility. Run `texlua tests/test_compact_layout.lua` and `python3 tests/test_compact_xml.py` for the compact frame geometry and transparent counters. Run `texlua tests/test_absorb.lua` to test both absorb modes and missing APIs. Run `texlua tests/test_heal_prediction.lua` and `texlua tests/test_minimap.lua` for incoming-heal overlays and launcher callbacks. Run `texlua tests/test_targettarget_auras.lua` to exercise all aura visibility combinations and re-enabling on target-family frames. These use mocked WoW API calls; they do not replace in-client tests. Check login, target swapping, focus, group/raid, combat, scale, profiles across fresh characters, and aura filtering in Reborn before promotion to a public release.
+From the repository root, run `texlua tests/test_startup.lua all`, `texlua tests/test_startup.lua mixed`, `texlua tests/test_startup.lua none` and `texlua tests/test_profiles.lua`. Run `python3 tests/test_option_modules.py` to check addon IDs and simulate player-buff panel visibility. Run `texlua tests/test_compact_layout.lua` and `python3 tests/test_compact_xml.py` for the compact frame geometry and transparent counters. Run `texlua tests/test_absorb.lua` to test both absorb modes and missing APIs. Run `texlua tests/test_heal_prediction.lua`, `texlua tests/test_hot_prediction.lua` and `texlua tests/test_minimap.lua` for incoming-heal overlays and launcher callbacks. Run `texlua tests/test_targettarget_auras.lua` to exercise all aura visibility combinations and re-enabling on target-family frames. These use mocked WoW API calls; they do not replace in-client tests. Check login, target swapping, focus, group/raid, combat, scale, profiles across fresh characters, and aura filtering in Reborn before promotion to a public release.
 
 ## Credits and license
 
@@ -36,3 +36,6 @@ Independent counter hit buttons, side-aligned absorb values, visible incoming-he
 
 ### Alpha10
 Heal prediction uses a separate saved setting like 3.3.5a. Native incoming totals, the native player-caster query and optional compatible HealComm 4/3 take precedence. If those omit a confirmed single-target player cast, a live direct-heal spell tooltip or recent observed noncritical heal supplies a local estimate; heals by others without a data source cannot be predicted. Use `/xpreborn heal` during a cast to inspect data sources or `/xpreborn healtest` out of combat on an injured unit to display a five-second explicitly diagnostic segment. Configuration loads in a dedicated delayed update after entering the world or clicking the launcher, and opens in a separate update; hidden checkbox label layout is deferred.
+
+### Alpha11
+When the native incoming-heals API and compatible HealComm return no amount, active own HoTs also contribute to the next-five-second local estimate. Renew and other supported pure periodic heals use localized spell descriptions if readable, then observed noncritical combat-log ticks and their timing. Known tick intervals are approximate before observation; custom auras can be recognized from matching observed ticks. Actual aura lifetime and removal cap the prediction; native/HealComm results remain authoritative and are never added to the local estimate. `/xpreborn heal` now prints active local HoT names, estimated tick counts, amounts and source.

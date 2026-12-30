@@ -1074,7 +1074,7 @@ XPERL_CONF_HIDENDEBUFFS_ADDED_BUFF		= "|cFF33FF33[XPerl]|r Hidden buff: %s"
 
 XPERL_CONF_HEALPREDICTION				= "Heal Prediction"
 XPERL_CONF_HEALPREDICTION_ENABLE		= "Enable"
-XPERL_CONF_HEALPREDICTION_DESC			= "Show incoming heals on health bars; estimate own direct casts if client data is unavailable."
+XPERL_CONF_HEALPREDICTION_DESC			= "Show incoming heals on health bars; estimate own direct casts and active HoTs over the next five seconds if client data is unavailable."
 XPERL_CONF_ABSORB						= "Absorbs"
 XPERL_CONF_ABSORB_ENABLE				= "Enable"
 XPERL_CONF_ABSORB_ENABLE_DESC			= "Show damage absorb on unit frames (5.4.8 API)"
