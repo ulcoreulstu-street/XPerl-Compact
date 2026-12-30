@@ -219,7 +219,7 @@ end
 local mainPanel, otherPanel = makePanel(),makePanel()
 local unit={FlashFrames={mainPanel,otherPanel}, partyid="player"}
 XPerl_Compact_UseThinBorder(unit)
-assert(unit.edgeFile:find("XPerl_Curse",1,true) and unit.edgeSize==16 and unit.edgeInsets==4)
+assert(unit.edgeFile:find("XPerl_CrispEdge",1,true) and unit.edgeSize==16 and unit.edgeInsets==4)
 assert(mainPanel.bd.edgeFile==unit.edgeFile and otherPanel.bd.edgeFile==unit.edgeFile)
 assert(mainPanel.bd.bgFile=="flat-bg" and mainPanel.bd.insets.right==4 and mainPanel.bd.tileSize==32)
 assert(mainPanel.bg[1]==0.27 and mainPanel.bg[4]==0.65 and mainPanel.edge[1]==0.7 and mainPanel.edge[4]==0.9)
@@ -246,12 +246,22 @@ local standard={FlashFrames={makePanel()}}
 XPerl_CheckDebuffs(standard,"party1",true)
 assert(standard.FlashFrames[1].bd.edgeSize==16)
 XPerl_CheckDebuffs(unit,"player",false)
-assert(mainPanel.bd.edgeFile:find("XPerl_Curse",1,true) and mainPanel.bd.edgeSize==16)
+assert(mainPanel.bd.edgeFile:find("XPerl_CrispEdge",1,true) and mainPanel.bd.edgeSize==16)
 assert(mainPanel.edge[3]==1)
 hasAura=false
 XPerl_CheckDebuffs(unit,"player",false)
 assert(mainPanel.bd.edgeFile==unit.edgeFile and mainPanel.bd.edgeSize==16 and mainPanel.bd.insets.left==4)
 assert(mainPanel.bg[1]==0.27 and mainPanel.edge[1]==0.7)
 XPerl_CheckDebuffs(standard,"party1",true)
-assert(standard.FlashFrames[1].bd.edgeSize==16 and standard.FlashFrames[1].bd.insets.left==5)
+assert(standard.FlashFrames[1].bd.edgeSize==16 and standard.FlashFrames[1].bd.insets.left==4)
 print("Compact appearance: one-time class-icon default, optional re-enable, inset geometry, independent picker colors and normal/debuff border transitions passed.")
+
+local small={FlashFrames={makePanel()},edgeFile="Interface\\Addons\\XPerlCompact\\Images\\XPerl_CrispEdgeSmall",edgeSize=10,edgeInsets=2}
+hasAura=true
+XPerl_CheckDebuffs(small,"raid1",false)
+assert(small.FlashFrames[1].bd.edgeFile==small.edgeFile and small.FlashFrames[1].bd.edgeSize==10)
+assert(small.FlashFrames[1].edge[3]==1 and small.FlashFrames[1].bd.insets.left==2)
+hasAura=false
+XPerl_CheckDebuffs(small,"raid1",false)
+assert(small.FlashFrames[1].bd.edgeFile==small.edgeFile and small.FlashFrames[1].edge[1]==0.7)
+print("Crisp edges: normal/small atlas survives debuff colouring with original dimensions.")

@@ -294,7 +294,7 @@ function XPerl_RaidPet_Single_OnLoad(self)
 	XPerl_RegisterClickCastFrame(self)
 	XPerl_RegisterHighlight(self.highlight, 2)
 
-	self.edgeFile = "Interface\\Addons\\XPerlCompact\\Images\\XPerl_ThinEdge"
+	self.edgeFile = "Interface\\Addons\\XPerlCompact\\Images\\XPerl_CrispEdgeSmall"
 	self.edgeSize = 10
 	self.edgeInsets = 2
 

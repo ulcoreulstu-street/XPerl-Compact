@@ -1,5 +1,5 @@
 ﻿## Interface: 50400
-## Version: 2.0.0-alpha16
+## Version: 2.0.0-alpha17
 ## Title: XPerl Compact Reborn — Питомец группы
 ## Title-ruRU: XPerl Compact Reborn — Питомец группы
 ## Notes: Replaces the default party's pet frames.

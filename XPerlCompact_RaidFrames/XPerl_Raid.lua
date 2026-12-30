@@ -606,7 +606,7 @@ function XPerl_Raid_Single_OnLoad(self)
 	XPerl_SetChildMembers(self)
 	self:RegisterForClicks("AnyUp")
 
-	self.edgeFile = "Interface\\Addons\\XPerlCompact\\Images\\XPerl_ThinEdge"
+	self.edgeFile = "Interface\\Addons\\XPerlCompact\\Images\\XPerl_CrispEdgeSmall"
 	self.edgeSize = 10
 	self.edgeInsets = 2
 

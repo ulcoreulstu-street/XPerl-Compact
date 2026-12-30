@@ -89,7 +89,7 @@
 					<Anchor point="TOPLEFT"/>
 				</Anchors>
 				<!--Backdrop bgFile="Interface\AddOns\XPerlCompact\Images\XPerl_FrameBack" edgeFile="Interface\Tooltips\UI-Tooltip-Border" tile="true"-->
-				<Backdrop bgFile="Interface\AddOns\XPerlCompact\Images\XPerl_FrameBack" edgeFile="Interface\Addons\XPerlCompact\Images\XPerl_ThinEdge" tile="true">
+				<Backdrop bgFile="Interface\AddOns\XPerlCompact\Images\XPerl_FrameBack" edgeFile="Interface\Addons\XPerlCompact\Images\XPerl_CrispEdgeSmall" tile="true">
 					<EdgeSize>
 						<AbsValue val="10"/>
 					</EdgeSize>
@@ -156,7 +156,7 @@
 						</Offset>
 					</Anchor>
 				</Anchors>
-				<Backdrop bgFile="Interface\AddOns\XPerlCompact\Images\XPerl_FrameBack" edgeFile="Interface\Addons\XPerlCompact\Images\XPerl_ThinEdge" tile="true">
+				<Backdrop bgFile="Interface\AddOns\XPerlCompact\Images\XPerl_FrameBack" edgeFile="Interface\Addons\XPerlCompact\Images\XPerl_CrispEdgeSmall" tile="true">
 					<EdgeSize>
 						<AbsValue val="10"/>
 					</EdgeSize>
@@ -324,7 +324,7 @@
 				<Anchors>
 					<Anchor point="TOPLEFT" relativePoint="BOTTOMLEFT" relativeTo="$parentTitle"/>
 				</Anchors>
-				<Backdrop bgFile="Interface\AddOns\XPerlCompact\Images\XPerl_FrameBack" edgeFile="Interface\Addons\XPerlCompact\Images\XPerl_ThinEdge" tile="true">
+				<Backdrop bgFile="Interface\AddOns\XPerlCompact\Images\XPerl_FrameBack" edgeFile="Interface\Addons\XPerlCompact\Images\XPerl_CrispEdgeSmall" tile="true">
 					<EdgeSize>
 						<AbsValue val="10"/>
 					</EdgeSize>

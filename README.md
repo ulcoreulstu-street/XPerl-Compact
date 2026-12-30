@@ -1,6 +1,6 @@
 # XPerl Compact Reborn
 
-Experimental **2.0.0-alpha16** port for WoW 5.4.8 (Interface 50400), Sirus Reborn. This branch is separate from the stable 3.3.5a edition on main.
+Experimental **2.0.0-alpha17** port for WoW 5.4.8 (Interface 50400), Sirus Reborn. This branch is separate from the stable 3.3.5a edition on main.
 
 Based on X-Perl 3.7.5 r860 and the Reborn compatibility Alpha 01 that Anton tested on build 18414. The Compact layer adapts portrait level badges, target class/combo layout, named account-wide profiles (full settings and frame positions), scale slider synchronization, and configurable buff/debuff filtering for ordinary unit frames. The 5.4.8 modules and native heal prediction are retained. Player aura filtering is intentionally disabled because the 5.4.8 player aura module uses secure headers. The WotLK-specific absorption API was replaced by native MoP getters in alpha06. HD model adjustments and experimental extended aura limits are not ported in this alpha.
 
@@ -12,7 +12,7 @@ All profile management is in the bottom-left sidebar. Save a named profile to ca
 
 ## Appearance
 
-The own-class icon defaults to off. Earlier Reborn profiles receive this default once when activated; turn the Player tab class-icon checkbox back on if desired. The target/focus icons remain independent. Player, target and focus use the original X-Perl rounded BLP contour, retaining color, transparency and debuff highlighting.
+The own-class icon defaults to off. Earlier Reborn profiles receive this default once when activated; turn the Player tab class-icon checkbox back on if desired. The target/focus icons remain independent. Unit frames use dedicated high-resolution, rounded, single-stroke BLP contours, retaining color, transparency and debuff highlighting.
 
 ## Testing
 
@@ -59,3 +59,7 @@ In the HP overlay mode, the damage shield now begins at the current health bound
 ### Alpha16
 
 Profile management is consolidated into a single sidebar including the individual-settings toggle and reset. Character rows now copy both settings and frame positions; incomplete legacy rows are explicitly labeled. Direct incoming heals ignore unresolved spell-effect placeholders such as `$s1`, preserve short-lived same-rank observations across SPELLS_CHANGED, and prevent a smaller partial native/library total or a delayed STOP from an earlier cast masking a confirmed active heal. Direct local estimates need a real tooltip or a recent observed heal to the same recipient. Existing periodic-only behavior is retained. The `/xpreborn heal` report records the last actual cast's visual state and stop event even after the cast ends.
+
+### Alpha17
+
+Replaces fuzzy legacy unit-frame edges with original 512×64 alpha-only rounded BLP2 atlases. Standard and small raid/pet styles retain their established frame dimensions and use a single narrow stroke. Debuff and combat coloring still use the configured colors; no changes to profile or healing logic.

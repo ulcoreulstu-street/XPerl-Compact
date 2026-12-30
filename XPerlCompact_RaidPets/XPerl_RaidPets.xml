@@ -21,7 +21,7 @@
 			<Attribute name="initial-height" type="number" value="30"/>
 		</Attributes>
 
-		<Backdrop bgFile="Interface\AddOns\XPerlCompact\Images\XPerl_FrameBack" edgeFile="Interface\Addons\XPerlCompact\Images\XPerl_ThinEdge" tile="true">
+		<Backdrop bgFile="Interface\AddOns\XPerlCompact\Images\XPerl_FrameBack" edgeFile="Interface\Addons\XPerlCompact\Images\XPerl_CrispEdgeSmall" tile="true">
 			<EdgeSize>
 				<AbsValue val="10"/>
 			</EdgeSize>

@@ -1578,7 +1578,7 @@ function XPerl_Player_InitDK(self)
 		MakeMoveable(self.runes)
 
 		local bgDef = {bgFile = "Interface\\Addons\\XPerlCompact\\Images\\XPerl_FrameBack",
-				edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
+				edgeFile = "Interface\\Addons\\XPerlCompact\\Images\\XPerl_CrispEdge",
 				tile = true, tileSize = 32, edgeSize = 12,
 				insets = { left = 3, right = 3, top = 3, bottom = 3 }
 			}

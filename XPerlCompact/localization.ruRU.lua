@@ -5,7 +5,7 @@
 if (GetLocale() == "ruRU") then
 	XPerl_ProductName = "|cFFD00000XPerl Compact|r Reborn"
 XPerl_Description	    = XPerl_ProductName.." от "..XPerl_Author
-XPerl_Version		    = XPerl_Description.." - 2.0.0-alpha16"
+XPerl_Version		    = XPerl_Description.." - 2.0.0-alpha17"
 XPERL_LongDescription	= "Фреймы Игроков заменяются на новый вид Игроков, Питомцев, Группы, Цели, Целей Цели, Фокуса, Рейда"
 
 	XPERL_MINIMAP_HELP1		= "|c00FFFFFFЛевый rклик|r - опции  (а также |c0000FF00перемещение фреймов|r)"

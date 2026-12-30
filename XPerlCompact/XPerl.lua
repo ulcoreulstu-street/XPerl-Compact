@@ -1616,10 +1616,9 @@ end
 local bgDef = {bgFile = "Interface\\Addons\\XPerlCompact\\Images\\XPerl_FrameBack",
 	       edgeFile = "",
 	       tile = true, tileSize = 32, edgeSize = 16,
-	       insets = { left = 5, right = 5, top = 5, bottom = 5 }
+	       insets = { left = 4, right = 4, top = 4, bottom = 4 }
 		}
-local normalEdge = "Interface\\Tooltips\\UI-Tooltip-Border"
-local curseEdge = "Interface\\Addons\\XPerlCompact\\Images\\XPerl_Curse"
+local normalEdge = "Interface\\Addons\\XPerlCompact\\Images\\XPerl_CrispEdge"
 
 -- XPerl_CheckDebuffs
 local Curses = setmetatable({}, {__mode = "k"})		-- 2.2.6 - Now re-using static table to save garbage memory creation
@@ -1635,10 +1634,10 @@ function XPerl_CheckDebuffs(self, unit, resetBorders)
 		self.forcedColour = nil
 		bgDef.edgeFile = self.edgeFile or normalEdge
 		bgDef.edgeSize = self.edgeSize or 16
-		bgDef.insets.left = self.edgeInsets or 5
-		bgDef.insets.top = self.edgeInsets or 5
-		bgDef.insets.right = self.edgeInsets or 5
-		bgDef.insets.bottom = self.edgeInsets or 5
+		bgDef.insets.left = self.edgeInsets or 4
+		bgDef.insets.top = self.edgeInsets or 4
+		bgDef.insets.right = self.edgeInsets or 4
+		bgDef.insets.bottom = self.edgeInsets or 4
 		for i, f in pairs(self.FlashFrames) do
 			f:SetBackdrop(bgDef)
 			f:SetBackdropColor(conf.colour.frame.r, conf.colour.frame.g, conf.colour.frame.b, conf.colour.frame.a)
@@ -1696,13 +1695,13 @@ function XPerl_CheckDebuffs(self, unit, resetBorders)
 	end
 
 	bgDef.edgeSize = self.edgeSize or 16
-	bgDef.insets.left = self.edgeInsets or 5
-	bgDef.insets.top = self.edgeInsets or 5
-	bgDef.insets.right = self.edgeInsets or 5
-	bgDef.insets.bottom = self.edgeInsets or 5
+	bgDef.insets.left = self.edgeInsets or 4
+	bgDef.insets.top = self.edgeInsets or 4
+	bgDef.insets.right = self.edgeInsets or 4
+	bgDef.insets.bottom = self.edgeInsets or 4
 	if (show and conf.highlightDebuffs.frame) then
 		self.forcedColour = borderColour
-		bgDef.edgeFile = curseEdge
+		bgDef.edgeFile = self.edgeFile or normalEdge
 	else
 		self.forcedColour = nil
 		bgDef.edgeFile = self.edgeFile or normalEdge

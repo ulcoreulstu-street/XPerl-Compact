@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.0.0-alpha17 — Crisp rounded unit-frame borders
+
+- Original high-resolution, single-stroke rounded BLP2 border textures for unit frames.
+- Thin standard and small raid borders with crisp alpha coverage; preserve frame geometry, tint, transparency and combat/debuff colors.
+- No profile, healing or aura behavior changes.
+
 ## 2.0.0-alpha16 — Unified profiles and direct heal rendering
 
 - Merge character settings and saved frame positions in the left profile list; remove the separate right dropdown and relocate the mode/reset controls.
