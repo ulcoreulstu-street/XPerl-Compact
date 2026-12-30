@@ -1,6 +1,6 @@
 # XPerl Compact Reborn
 
-Experimental **2.0.0-alpha12** port for WoW 5.4.8 (Interface 50400), Sirus Reborn. This branch is separate from the stable 3.3.5a edition on main.
+Experimental **2.0.0-alpha13** port for WoW 5.4.8 (Interface 50400), Sirus Reborn. This branch is separate from the stable 3.3.5a edition on main.
 
 Based on X-Perl 3.7.5 r860 and the Reborn compatibility Alpha 01 that Anton tested on build 18414. The Compact layer adapts portrait level badges, target class/combo layout, named account-wide profiles (full settings and frame positions), scale slider synchronization, and configurable buff/debuff filtering for ordinary unit frames. The 5.4.8 modules and native heal prediction are retained. Player aura filtering is intentionally disabled because the 5.4.8 player aura module uses secure headers. The WotLK-specific absorption API was replaced by native MoP getters in alpha06. HD model adjustments and experimental extended aura limits are not ported in this alpha.
 
@@ -43,3 +43,7 @@ When the native incoming-heals API and compatible HealComm return no amount, act
 ### Alpha12 diagnostic overlay
 
 Healing is rendered on a dedicated non-interactive layer anchored to the actual health bar. Use `/xpreborn heal on` to enable prediction in the current profile without opening its settings. `/xpreborn healtest` displays only an artificial blue segment, for 10 seconds while injured and out of combat; it does not change HP or report artificial healing as incoming data. `/xpreborn heal` prints the real estimate, rendering state, visible aura tuples and latest player cast/heal events. These diagnostics distinguish a rendering problem from missing client healing data.
+
+### Alpha13: ranked Sirus healing
+
+Reborn's rankful aura/cast diagnostics confirmed Renew 25221 (rank 11, 15 seconds) and direct healing ID 25233. Exact-rank spell descriptions and, if needed, the active aura tooltip provide estimates. A known HoT with no readable tooltip needs only one measured noncritical tick before the estimate can appear; a repeated application may use the recent observed sample. Different spell ranks retain separate caches. For direct casts, the explicit START spell ID supersedes any name-based lookup; the SENT recipient and line ID bind the estimate. Native incoming-heal totals and compatible HealComm still take precedence. Local estimates are not guarantees of actual future healing and do not predict unknown remote casters. Use `/xpreborn heal` to inspect the real source after any preview expires.

@@ -1,5 +1,5 @@
 ﻿## Interface: 50400
-## Version: 2.0.0-alpha12
+## Version: 2.0.0-alpha13
 ## Title: XPerl Compact Reborn — Рейдовые фреймы
 ## Title-ruRU: XPerl Compact Reborn — Рейдовые фреймы
 ## Notes: X-Perl Raid frames

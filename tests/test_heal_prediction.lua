@@ -120,3 +120,41 @@ XPerl_HealPrediction_RefreshAll("player")
 assert(tex.shown and math.abs(tex.points[1][4]-130)<.001 and math.abs(tex.points[2][4]-150)<.001)
 assert(hp._healPredictionLayer:GetFrameLevel()==5)
 print("Prediction: independent overlay and optional old widget, explicit scale and inverted HP passed.")
+
+
+-- Reborn's rankful SENT has name, rank, recipient, line ID. Its START
+-- supplies the real rank spell ID; GetSpellInfo's seventh value could be
+-- cast time instead of an ID. Use the exact START ID, not the base spell.
+watch:OnEvent("SPELLS_CHANGED")
+config.bar.inverse=false
+UnitGetIncomingHeals=function() return 0 end
+function GetSpellInfo(id)
+    if id==2061 or id=="Быстрое исцеление" then return "Быстрое исцеление","Уровень 1",nil,nil,nil,nil,1500 end
+    if id==25233 then return "Быстрое исцеление","Уровень 8",nil,nil,nil,nil,1500 end
+end
+function UnitCastingInfo() return "Быстрое исцеление","Уровень 8","Быстрое исцеление","icon",now*1000,(now+1.5)*1000 end
+function GetSpellDescription(id)
+    if id==25233 then return "Исцеляет цель на 1 300–1 400 ед. здоровья." end
+    if id==2061 then return "Исцеляет цель на 90 ед. здоровья." end
+end
+now=30; total=4305; current=2000
+watch:OnEvent("UNIT_SPELLCAST_SENT","player","Быстрое исцеление","Уровень 8","Impresoul",16)
+watch:OnEvent("UNIT_SPELLCAST_START","player","Быстрое исцеление","Уровень 8",16,25233)
+assert(XPerl_HealPrediction_Amount("player")==1350 and tex.shown)
+watch:OnEvent("UNIT_SPELLCAST_INTERRUPTED","player","Быстрое исцеление","Уровень 8",16,25233)
+assert(XPerl_HealPrediction_Amount("player")==0 and not tex.shown)
+-- Wrong line ID must not attach a stale SENT recipient to a different cast.
+watch:OnEvent("UNIT_SPELLCAST_SENT","player","Быстрое исцеление","Уровень 8","Friend",17)
+watch:OnEvent("UNIT_SPELLCAST_START","player","Быстрое исцеление","Уровень 8",18,25233)
+assert(XPerl_HealPrediction_Amount("target")==0)
+-- Even if the first cast was missed, the measured actual rank heals may
+-- be used on the next confirmed cast to the same recipient.
+GetSpellDescription=function() return nil end
+watch:OnEvent("COMBAT_LOG_EVENT_UNFILTERED",now,"SPELL_HEAL",false,"self","Impresoul",0,0,"self","Impresoul",0,0,25233,"Быстрое исцеление",2,1345,657,0,nil)
+now=33
+watch:OnEvent("UNIT_SPELLCAST_SENT","player","Быстрое исцеление","Уровень 8","Impresoul",19)
+watch:OnEvent("UNIT_SPELLCAST_START","player","Быстрое исцеление","Уровень 8",19,25233)
+assert(XPerl_HealPrediction_Amount("player")==1345)
+watch:OnEvent("UNIT_SPELLCAST_SUCCEEDED","player","Быстрое исцеление","Уровень 8",19,25233)
+assert(XPerl_HealPrediction_Amount("player")==0)
+print("Reborn ranked direct casts: actual START ID 25233, seventh return cast time, tooltip, recipient, line ID, interrupted cast and observed 1345 fallback passed.")

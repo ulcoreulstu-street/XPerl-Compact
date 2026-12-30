@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.0.0-alpha13 — Ranked healing on Reborn
+
+- Handle ranked HoT IDs (including Renew 25221) and other localized ranks using spell-family metadata without mixing amounts between ranks.
+- Read the exact rank spell tooltip and fall back to the active aura tooltip; if neither has a usable amount, the first actual tick of a known HoT establishes the estimate.
+- Ranked cast events use the authoritative START ID and SENT recipient/line ID, rather than a guessed base spell ID; retain exact-rank observed direct heals for the same recipient.
+- Diagnostics include actual aura IDs, ranks, unavailable tooltip text and last cast estimate.
+
 ## 2.0.0-alpha12 — Independent incoming-heal overlay
 
 - Explicit mouse-transparent overlay above the health bar, independent of the legacy expectedHealth widget; fixed anchors and native texture path.
