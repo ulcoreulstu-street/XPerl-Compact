@@ -1,5 +1,5 @@
 ﻿## Interface: 50400
-## Version: 2.0.0-alpha17
+## Version: 2.0.0
 ## Title: XPerl Compact Reborn — Питомец группы
 ## Title-ruRU: XPerl Compact Reborn — Питомец группы
 ## Notes: Replaces the default party's pet frames.
@@ -9,6 +9,8 @@
 ## Notes-zhTW: 整合顯示原有隊員寵物框架.
 ## Author: Ulcore@ (original: Zek)
 ## X-License: GNU GPL v3, 29 June 2007
+## X-Sirus-Category: 16
+## X-Sirus-Update: https://github.com/ulcoreulstu-street/XPerl-Compact/tree/reborn/XPerlCompact_PartyPet
 ## RequiredDeps: XPerlCompact, XPerlCompact_Party
 ## OptionalDeps: XPerlCompact_ArcaneBar
 XPerl_Party_Pet.xml

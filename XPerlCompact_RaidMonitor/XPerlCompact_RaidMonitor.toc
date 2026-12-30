@@ -1,5 +1,5 @@
 ﻿## Interface: 50400
-## Version: 2.0.0-alpha17
+## Version: 2.0.0
 ## Title: XPerl Compact Reborn — Монитор рейда
 ## Title-ruRU: XPerl Compact Reborn — Монитор рейда
 ## Notes: Provides a casting monitor and mana status window.
@@ -9,6 +9,8 @@
 ## Notes-zhTW: 提供施法進度以及法力狀態治療監控視窗.
 ## Author: Ulcore@ (original: Zek)
 ## X-License: GNU GPL v3, 29 June 2007
+## X-Sirus-Category: 16
+## X-Sirus-Update: https://github.com/ulcoreulstu-street/XPerl-Compact/tree/reborn/XPerlCompact_RaidMonitor
 ## SavedVariablesPerCharacter: XPerlRaidMonConfig
 ## RequiredDeps: XPerlCompact
 ## DefaultState: Disabled

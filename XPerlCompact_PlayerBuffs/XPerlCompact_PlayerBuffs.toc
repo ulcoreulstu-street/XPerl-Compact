@@ -1,5 +1,5 @@
 ﻿## Interface: 50400
-## Version: 2.0.0-alpha17
+## Version: 2.0.0
 ## Title: XPerl Compact Reborn — Бафы игрока
 ## Title-ruRU: XPerl Compact Reborn — Бафы игрока
 ## Notes: Gives buff icons on the X-Perl player frame.
@@ -9,6 +9,8 @@
 ## Notes-zhTW: 給予 X-Perl 玩家框架增益狀態圖標功能.
 ## Author: Ulcore@ (original: Zek)
 ## X-License: GNU GPL v3, 29 June 2007
+## X-Sirus-Category: 16
+## X-Sirus-Update: https://github.com/ulcoreulstu-street/XPerl-Compact/tree/reborn/XPerlCompact_PlayerBuffs
 ## RequiredDeps: XPerlCompact_Player
 XPerl_PlayerBuffs.lua
 XPerl_PlayerBuffs.xml

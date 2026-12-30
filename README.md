@@ -1,14 +1,26 @@
 # XPerl Compact Reborn
 
-Experimental **2.0.0-alpha17** port for WoW 5.4.8 (Interface 50400), Sirus Reborn. This branch is separate from the stable 3.3.5a edition on main.
+**2.0.0** for WoW 5.4.8 (Interface 50400), Sirus Reborn. The stable Reborn branch is `reborn`; the stable 3.3.5a edition remains on `main`. Development continues separately on `feature/reborn-5.4.8`.
 
-Based on X-Perl 3.7.5 r860 and the Reborn compatibility Alpha 01 that Anton tested on build 18414. The Compact layer adapts portrait level badges, target class/combo layout, named account-wide profiles (full settings and frame positions), scale slider synchronization, and configurable buff/debuff filtering for ordinary unit frames. The 5.4.8 modules and native heal prediction are retained. Player aura filtering is intentionally disabled because the 5.4.8 player aura module uses secure headers. The WotLK-specific absorption API was replaced by native MoP getters in alpha06. HD model adjustments and experimental extended aura limits are not ported in this alpha.
+Based on X-Perl 3.7.5 r860 and the Reborn compatibility Alpha 01 that Anton tested on build 18414. The Compact layer adapts portrait level badges, target class/combo layout, named account-wide profiles (full settings and frame positions), scale slider synchronization, and configurable buff/debuff filtering for ordinary unit frames. The 5.4.8 modules and native heal prediction are retained. Player aura filtering is intentionally disabled because the 5.4.8 player aura module uses secure headers. The WotLK-specific absorption API was replaced by native MoP getters in alpha06. HD model adjustments and experimental extended aura limits are not included in this release.
 
 ## Installation
 
-Close Reborn, back up its WTF folder and move aside all existing XPerl and XPerlCompact folders from that client's Interface/AddOns. Copy all 16 XPerlCompact* directories to Interface/AddOns and enable the needed modules. Use /xperl for settings and /xpreborn for read-only diagnostics. Do not install alongside other X-Perl variants; the global frame identifiers overlap. Do not overwrite your stable 3.3.5a install or import its profile SavedVariables directly. Launcher update URLs remain disabled on this branch while testing.
+Close Reborn, back up its WTF folder and move aside all existing XPerl and XPerlCompact folders from that client's Interface/AddOns. Copy all 16 XPerlCompact* directories to Interface/AddOns and enable the needed modules. Use /xperl for settings and /xpreborn for read-only diagnostics. Do not install alongside other X-Perl variants; the global frame identifiers overlap. Do not overwrite your stable 3.3.5a install or import its profile SavedVariables directly. The release enables Sirus Launcher update metadata on all 16 modules. Install this release manually once if upgrading from alphas that intentionally omitted the metadata; subsequent launcher updates should use the `reborn` branch.
 
 All profile management is in the bottom-left sidebar. Save a named profile to capture complete settings and positions. Select another character there to copy both when available, then click Load. Character entries cannot be deleted; old position-only entries and settings-only entries carry a suffix and tooltip. With shared settings, applying a profile changes the account-wide configuration; enable Per character to keep edits local. The login checkbox only reapplies the last explicitly saved named profile. Reset restores current settings without removing saved named profiles.
+
+## Sirus Launcher (WoW 5.4.8)
+
+Every module declares `Interface: 50400`, `Version: 2.0.0`, `X-Sirus-Category: 16` and its own directory URL:
+
+```ini
+## X-Sirus-Update: https://github.com/ulcoreulstu-street/XPerl-Compact/tree/reborn/XPerlCompact
+```
+
+The core website link also points to [reborn](https://github.com/ulcoreulstu-street/XPerl-Compact/tree/reborn). The launcher must be pointed at the Reborn client's AddOns directory, not the 3.3.5a client. Do not reuse the same AddOns folders across clients. A fresh launcher scan in the Reborn UI is required to confirm detection; this repository cannot validate the launcher runtime. If a module is not recognized, install the release zip manually and report the launcher version and displayed URL.
+
+Release discipline: publish future tested changes to `reborn` only after incrementing the version consistently in all 16 TOCs and in the version strings. Keep development work on `feature/reborn-5.4.8`, and keep 3.3.5a on `main`.
 
 ## Appearance
 
@@ -16,7 +28,7 @@ The own-class icon defaults to off. Earlier Reborn profiles receive this default
 
 ## Testing
 
-From the repository root, run `texlua tests/test_startup.lua all`, `texlua tests/test_startup.lua mixed`, `texlua tests/test_startup.lua none` and `texlua tests/test_profiles.lua`. Run `python3 tests/test_option_modules.py` to check addon IDs and simulate player-buff panel visibility. Run `texlua tests/test_compact_layout.lua` and `python3 tests/test_compact_xml.py` for the compact frame geometry and transparent counters. Run `texlua tests/test_absorb.lua` to test both absorb modes and missing APIs. Run `texlua tests/test_heal_prediction.lua`, `texlua tests/test_hot_prediction.lua` and `texlua tests/test_minimap.lua` for incoming-heal overlays and launcher callbacks. Run `texlua tests/test_targettarget_auras.lua` to exercise all aura visibility combinations and re-enabling on target-family frames. These use mocked WoW API calls; they do not replace in-client tests. Check login, target swapping, focus, group/raid, combat, scale, profiles across fresh characters, and aura filtering in Reborn before promotion to a public release.
+From the repository root, run `texlua tests/test_startup.lua all`, `texlua tests/test_startup.lua mixed`, `texlua tests/test_startup.lua none` and `texlua tests/test_profiles.lua`. Run `python3 tests/test_option_modules.py` to check addon IDs and simulate player-buff panel visibility. Run `texlua tests/test_compact_layout.lua` and `python3 tests/test_compact_xml.py` for the compact frame geometry and transparent counters. Run `texlua tests/test_absorb.lua` to test both absorb modes and missing APIs. Run `texlua tests/test_heal_prediction.lua`, `texlua tests/test_hot_prediction.lua` and `texlua tests/test_minimap.lua` for incoming-heal overlays and launcher callbacks. Run `texlua tests/test_targettarget_auras.lua` to exercise all aura visibility combinations and re-enabling on target-family frames. These use mocked WoW API calls; they do not replace in-client tests. Check login, target swapping, focus, group/raid, combat, scale, profiles across fresh characters, and aura filtering in Reborn when testing further updates. All 2.0.0 changes from alpha17 are release metadata/documentation only.
 
 ## Credits and license
 

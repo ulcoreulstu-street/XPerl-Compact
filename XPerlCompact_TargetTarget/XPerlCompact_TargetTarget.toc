@@ -1,5 +1,5 @@
 ﻿## Interface: 50400
-## Version: 2.0.0-alpha17
+## Version: 2.0.0
 ## Title: XPerl Compact Reborn — Цель цели
 ## Title-ruRU: XPerl Compact Reborn — Цель цели
 ## Notes: Replaces the default Target of Target frame.
@@ -9,5 +9,7 @@
 ## Notes-zhTW: 顯示目標的目標框架.
 ## Author: Ulcore@ (original: Zek)
 ## X-License: GNU GPL v3, 29 June 2007
+## X-Sirus-Category: 16
+## X-Sirus-Update: https://github.com/ulcoreulstu-street/XPerl-Compact/tree/reborn/XPerlCompact_TargetTarget
 ## RequiredDeps: XPerlCompact, XPerlCompact_Target
 XPerl_TargetTarget.xml

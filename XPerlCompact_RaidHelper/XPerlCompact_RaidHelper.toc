@@ -1,5 +1,5 @@
 ﻿## Interface: 50400
-## Version: 2.0.0-alpha17
+## Version: 2.0.0
 ## Title: XPerl Compact Reborn — Помощник рейда
 ## Title-ruRU: XPerl Compact Reborn — Помощник рейда
 ## Notes: Replaces CTRA MT Targets window with extra functionality, and provides assists frame.
@@ -9,6 +9,8 @@
 ## Notes-zhTW: 整合 CTRA MT目標視窗另增加額外功能, 以及提供協助框架.
 ## Author: Ulcore@ (original: Zek)
 ## X-License: GNU GPL v3, 29 June 2007
+## X-Sirus-Category: 16
+## X-Sirus-Update: https://github.com/ulcoreulstu-street/XPerl-Compact/tree/reborn/XPerlCompact_RaidHelper
 ## SavedVariablesPerCharacter: XPerlConfigHelper, XPerl_MainTanks
 ## RequiredDeps: XPerlCompact
 XPerl_RaidHelper.xml

@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.0.0 — First Reborn release branch
+
+- Promote the tested alpha17 code to the dedicated `reborn` release branch for Interface 50400.
+- Set consistent version 2.0.0 and per-module Sirus Launcher update URLs to `tree/reborn/<module>`.
+- No gameplay, profile, layout or healing code changes. Launcher recognition must be confirmed in the Reborn client.
+
 ## 2.0.0-alpha17 — Crisp rounded unit-frame borders
 
 - Original high-resolution, single-stroke rounded BLP2 border textures for unit frames.

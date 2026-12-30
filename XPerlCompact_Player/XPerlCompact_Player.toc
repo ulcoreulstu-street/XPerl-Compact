@@ -1,5 +1,5 @@
 ﻿## Interface: 50400
-## Version: 2.0.0-alpha17
+## Version: 2.0.0
 ## Title: XPerl Compact Reborn — Игрок
 ## Title-ruRU: XPerl Compact Reborn — Игрок
 ## Notes: Replaces the default player frame.
@@ -9,6 +9,8 @@
 ## Notes-zhTW: 提供顯示玩家頭像相關功能.
 ## Author: Ulcore@ (original: Zek)
 ## X-License: GNU GPL v3, 29 June 2007
+## X-Sirus-Category: 16
+## X-Sirus-Update: https://github.com/ulcoreulstu-street/XPerl-Compact/tree/reborn/XPerlCompact_Player
 ## RequiredDeps: XPerlCompact
 ## OptionalDeps: XPerlCompact_ArcaneBar
 XPerl_Player.xml

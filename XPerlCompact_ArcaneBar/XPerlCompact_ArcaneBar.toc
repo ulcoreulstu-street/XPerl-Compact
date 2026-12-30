@@ -1,5 +1,5 @@
 ﻿## Interface: 50400
-## Version: 2.0.0-alpha17
+## Version: 2.0.0
 ## Title: XPerl Compact Reborn — Полоса применения
 ## Title-ruRU: XPerl Compact Reborn — Полоса применения
 ## Notes: Gives player, pet, target, focus and party frames a casting bar.
@@ -9,5 +9,7 @@
 ## Notes-zhTW: 給予玩家, 寵物, 目標, focus 以及隊伍框架施法條進度顯示.
 ## Author: Ulcore@ (original: Zek)
 ## X-License: GNU GPL v3, 29 June 2007
+## X-Sirus-Category: 16
+## X-Sirus-Update: https://github.com/ulcoreulstu-street/XPerl-Compact/tree/reborn/XPerlCompact_ArcaneBar
 ## RequiredDeps: XPerlCompact
 XPerl_ArcaneBar.xml
