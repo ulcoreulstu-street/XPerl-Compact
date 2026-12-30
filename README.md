@@ -1,6 +1,6 @@
 # XPerl Compact Reborn
 
-Experimental **2.0.0-alpha11** port for WoW 5.4.8 (Interface 50400), Sirus Reborn. This branch is separate from the stable 3.3.5a edition on main.
+Experimental **2.0.0-alpha12** port for WoW 5.4.8 (Interface 50400), Sirus Reborn. This branch is separate from the stable 3.3.5a edition on main.
 
 Based on X-Perl 3.7.5 r860 and the Reborn compatibility Alpha 01 that Anton tested on build 18414. The Compact layer adapts portrait level badges, target class/combo layout, named account-wide profiles (full settings and frame positions), scale slider synchronization, and configurable buff/debuff filtering for ordinary unit frames. The 5.4.8 modules and native heal prediction are retained. Player aura filtering is intentionally disabled because the 5.4.8 player aura module uses secure headers. The WotLK-specific absorption API was replaced by native MoP getters in alpha06. HD model adjustments and experimental extended aura limits are not ported in this alpha.
 
@@ -32,10 +32,14 @@ Reapply absolute native health/portrait heights instead of inferring from render
 Target and focus class icons use softly trimmed corner geometry; the combat swords have a separate name-bar slot and no longer overlap the class icon.
 
 ### Alpha09
-Independent counter hit buttons, side-aligned absorb values, visible incoming-heal segments and robust launcher callbacks. Heal prediction uses the native client API or a compatible already-loaded LibHealComm-4.0, never estimated spell amounts.
+Independent counter hit buttons, side-aligned absorb values, visible incoming-heal segments and robust launcher callbacks. Heal prediction uses the native client API or a compatible already-loaded LibHealComm-4.0, at that stage without estimating spell amounts.
 
 ### Alpha10
-Heal prediction uses a separate saved setting like 3.3.5a. Native incoming totals, the native player-caster query and optional compatible HealComm 4/3 take precedence. If those omit a confirmed single-target player cast, a live direct-heal spell tooltip or recent observed noncritical heal supplies a local estimate; heals by others without a data source cannot be predicted. Use `/xpreborn heal` during a cast to inspect data sources or `/xpreborn healtest` out of combat on an injured unit to display a five-second explicitly diagnostic segment. Configuration loads in a dedicated delayed update after entering the world or clicking the launcher, and opens in a separate update; hidden checkbox label layout is deferred.
+Heal prediction uses a separate saved setting like 3.3.5a. Native incoming totals, the native player-caster query and optional compatible HealComm 4/3 take precedence. If those omit a confirmed single-target player cast, a live direct-heal spell tooltip or recent observed noncritical heal supplies a local estimate; heals by others without a data source cannot be predicted. Use `/xpreborn heal` during a cast to inspect data sources or `/xpreborn healtest` out of combat on an injured unit to display an explicitly diagnostic segment. Configuration loads in a dedicated delayed update after entering the world or clicking the launcher, and opens in a separate update; hidden checkbox label layout is deferred.
 
 ### Alpha11
 When the native incoming-heals API and compatible HealComm return no amount, active own HoTs also contribute to the next-five-second local estimate. Renew and other supported pure periodic heals use localized spell descriptions if readable, then observed noncritical combat-log ticks and their timing. Known tick intervals are approximate before observation; custom auras can be recognized from matching observed ticks. Actual aura lifetime and removal cap the prediction; native/HealComm results remain authoritative and are never added to the local estimate. `/xpreborn heal` now prints active local HoT names, estimated tick counts, amounts and source.
+
+### Alpha12 diagnostic overlay
+
+Healing is rendered on a dedicated non-interactive layer anchored to the actual health bar. Use `/xpreborn heal on` to enable prediction in the current profile without opening its settings. `/xpreborn healtest` displays only an artificial blue segment, for 10 seconds while injured and out of combat; it does not change HP or report artificial healing as incoming data. `/xpreborn heal` prints the real estimate, rendering state, visible aura tuples and latest player cast/heal events. These diagnostics distinguish a rendering problem from missing client healing data.

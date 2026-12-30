@@ -31,9 +31,10 @@ end
 SLASH_XPERLREBORN1 = "/xpreborn"
 SlashCmdList["XPERLREBORN"] = function(msg)
     if msg == "healtest" and XPerl_HealPrediction_Test then XPerl_HealPrediction_Test(); return end
+    if msg == "heal on" and XPerl_HealPrediction_Enable then XPerl_HealPrediction_Enable(); return end
     if msg == "heal" and XPerl_HealPrediction_Diagnostics then XPerl_HealPrediction_Diagnostics(); return end
     local version, build, _, toc = GetBuildInfo()
-    print("XPerl Compact Reborn 2.0.0-alpha11 | client " .. tostring(version)
+    print("XPerl Compact Reborn 2.0.0-alpha12 | client " .. tostring(version)
         .. " build " .. tostring(build) .. " TOC " .. tostring(toc))
     print(status("XPerl_Highlight") .. " " .. status("XPerl_DefaultRangeSpells")
         .. " " .. status("XPerlDB"))

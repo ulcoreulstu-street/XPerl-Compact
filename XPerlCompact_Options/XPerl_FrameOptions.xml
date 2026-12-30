@@ -3752,7 +3752,7 @@
  <Scripts><OnLoad>
  XPerl_OptionsSetMyText(self, "XPERL_CONF_HEALPREDICTION", true)
  </OnLoad>
- <OnShow>self:SetChecked(XPerlDB and XPerlDB.healPrediction == 1)</OnShow>
+ <OnShow>self:SetChecked(XPerlDB and (XPerlDB.healPrediction == 1 or XPerlDB.healPrediction == true))</OnShow>
  <OnClick>
  if XPerlDB then XPerlDB.healPrediction = (self:GetChecked() == true or self:GetChecked() == 1) and 1 or 0 end
  XPerl_HealPrediction_RefreshAll()

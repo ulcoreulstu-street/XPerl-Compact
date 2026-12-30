@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.0.0-alpha12 — Independent incoming-heal overlay
+
+- Explicit mouse-transparent overlay above the health bar, independent of the legacy expectedHealth widget; fixed anchors and native texture path.
+- Register primary frames independently of health events, support inverted bars and boolean settings; check HELPFUL auras when PLAYER filtering returns no usable aura.
+- Ten-second preview and expanded diagnostic report of actual visual state, raw buffs, spellcast events and observed local healing.
+
 ## 2.0.0-alpha11 — Periodic heal prediction
 
 - Local five-second HoT estimates for own active healing auras, using localized pure-HoT tooltips and observed periodic combat-log ticks.

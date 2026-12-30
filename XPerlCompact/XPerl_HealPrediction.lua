@@ -7,6 +7,7 @@ local sent, cast, completed, previewUntil
 local learned = {}
 local hotSamples, hotLearned, hotAuraCache, hotDescriptions = {}, {}, {}, {}
 local tooltip
+local lastEvent = {}
 -- Base tick intervals are only a starting point until an actual tick
 -- interval is observed. No fixed healing amounts or fixed aura durations.
 -- Pure HoTs may additionally use their live tooltip before the first tick.
@@ -40,7 +41,7 @@ local function Number(value)
 end
 
 local function Enabled()
-    return conf and conf.healPrediction == 1
+    return conf and (conf.healPrediction == 1 or conf.healPrediction == true)
 end
 
 local function Native(unit, caster)
@@ -294,8 +295,9 @@ local function ActiveHots(unit,guid,now)
     if cached and now-cached.time<1 then return cached.list end
     local list={}
     local samples=hotSamples[guid] or {}
+    local function scan(filter)
     for i=1,80 do
-        local name,a2,a3,a4,a5,a6,a7,a8,a9,a10,a11=UnitBuff(unit,i,"PLAYER")
+        local name,a2,a3,a4,a5,a6,a7,a8,a9,a10,a11=UnitBuff(unit,i,filter)
         if not name then break end
         local duration,expires,caster,id=a6,a7,a8,a11
         -- Old MoP has rank; some Reborn APIs forward the rank-less tuple.
@@ -308,12 +310,15 @@ local function ActiveHots(unit,guid,now)
             local own=caster=="player" or caster==true or caster==1 or same==true or same==1
             -- The PLAYER filter is authoritative if the custom API omits
             -- its caster field; never accept an explicitly different caster.
-            if (own or caster==nil) and type(duration)=="number" and duration>0
+            if (own or (caster==nil and (filter=="PLAYER" or HotSampleFor(samples,id,name)))) and type(duration)=="number" and duration>0
                 and type(expires)=="number" and expires>now then
                 list[id]={id=id,name=name,duration=duration,expires=expires}
             end
         end
     end
+    end
+    scan("PLAYER")
+    if not next(list) then scan("HELPFUL") end
     hotAuraCache[guid]={time=now,list=list}
     return list
 end
@@ -388,77 +393,132 @@ function XPerl_HealPrediction_Amount(unit)
     return 0, "none"
 end
 
--- The texture belongs to the actual health bar and is above the fill,
--- but below the numeric health text. Never change the frame dimensions.
-function XPerl_HealPrediction_Prepare(stats)
+-- An independent, mouse-transparent frame avoids StatusBar texture
+-- ordering/clipping differences in the Reborn renderer. Its anchors never
+-- change in combat; only the texture region is moved to the missing HP.
+local function HealthBar(stats)
     if not stats then return end
-    local hp = stats.healthBar or (stats:GetName() and _G[stats:GetName().."healthBar"])
-    if not hp or hp._healPrediction then return end
-    local tex = hp:CreateTexture(nil, "ARTWORK")
-    tex:SetDrawLayer("ARTWORK", 5)
-    tex:SetTexture(0.15, 0.95, 0.70, 0.78)
+    return stats.healthBar or (stats.GetName and stats:GetName() and _G[stats:GetName().."healthBar"])
+end
+
+local function FrameUnit(frame)
+    return frame.partyid or (frame.GetAttribute and frame:GetAttribute("unit"))
+end
+
+function XPerl_HealPrediction_Prepare(stats)
+    local hp = HealthBar(stats)
+    if not hp then return end
+    local owner = stats.GetParent and stats:GetParent()
+    if owner then tracked[owner] = true end
+    if hp._healPrediction or InCombatLockdown() then return end
+    local layer = CreateFrame("Frame", nil, hp)
+    layer:SetAllPoints(hp)
+    layer:SetFrameLevel(hp:GetFrameLevel()+1)
+    layer:EnableMouse(false)
+    local tex = layer:CreateTexture(nil, "ARTWORK")
+    tex:SetTexture("Interface\\TargetingFrame\\UI-StatusBar")
+    tex:SetVertexColor(0.27, 0.75, 1, 0.65)
     tex:Hide()
-    hp._healPrediction = tex
+    hp._healPrediction, hp._healPredictionLayer = tex, layer
 end
 
 local function Hide(tex)
-    if tex._xpShown then tex:Hide(); tex._xpShown = nil end
+    if tex:IsShown() then tex:Hide() end
 end
 
 function XPerl_HealPrediction_Update(frame)
-    local stats = frame and frame.statsFrame
-    local hp = stats and stats.healthBar
-    if not hp or not stats.expectedHealth then return end
+    if not frame then return end
+    local stats = frame.statsFrame
+    local hp = HealthBar(stats)
     tracked[frame] = true
-    if stats.expectedHealth:IsShown() then stats.expectedHealth:Hide() end
-    if not hp._healPrediction then
-        if InCombatLockdown() then return end
-        XPerl_HealPrediction_Prepare(stats)
-    end
+    if not hp then frame._xpHealState = "no health bar"; return end
+    if stats.expectedHealth and stats.expectedHealth:IsShown() then stats.expectedHealth:Hide() end
+    if not hp._healPrediction then XPerl_HealPrediction_Prepare(stats) end
     local tex = hp._healPrediction
-    if not tex then return end
-    local unit = frame.partyid or (frame.GetAttribute and frame:GetAttribute("unit"))
+    if not tex then frame._xpHealState = "no texture"; return end
+    local unit = FrameUnit(frame)
     local preview = previewUntil and GetTime() < previewUntil and not InCombatLockdown()
-    if not ((Enabled() or preview) and frame:IsVisible()
-        and hp:IsVisible() and unit and UnitExists(unit) and not UnitIsDeadOrGhost(unit)) then
+        and (unit == "player" or unit == "target")
+    local function skip(reason)
+        frame._xpHealState = reason
         Hide(tex)
-        return
     end
+    if not (Enabled() or preview) then return skip("disabled") end
+    if not frame:IsVisible() or not hp:IsVisible() then return skip("hidden frame") end
+    if not unit or not UnitExists(unit) or UnitIsDeadOrGhost(unit) then return skip("no living unit") end
     local maximum, current = Number(UnitHealthMax(unit)), Number(UnitHealth(unit))
     local width = hp:GetWidth()
-    if maximum <= 0 or current >= maximum or not width or width <= 0 then Hide(tex); return end
-    local amount = 0
-    if Enabled() then amount = XPerl_HealPrediction_Amount(unit) end
-    if preview and (unit == "player" or unit == "target") then amount = (maximum-current)*0.65 end
+    if maximum <= 0 or current >= maximum or not width or width <= 0 then return skip("full HP or no width") end
+    local amount, source = 0, "none"
+    if Enabled() then amount, source = XPerl_HealPrediction_Amount(unit) end
+    if preview then amount, source = (maximum-current)*0.65, "TEST" end
     amount = math.min(amount, maximum-current)
-    if amount <= 0 then Hide(tex); return end
+    if amount <= 0 then return skip("no incoming heal") end
     local left, right = width * current / maximum, width * (current + amount) / maximum
+    if conf and conf.bar and conf.bar.inverse then left, right = width-right, width-left end
     if tex._xpLeft ~= left or tex._xpRight ~= right then
         tex:ClearAllPoints()
         tex:SetPoint("TOPLEFT", hp, "TOPLEFT", left, 0)
         tex:SetPoint("BOTTOMRIGHT", hp, "BOTTOMLEFT", right, 0)
         tex._xpLeft, tex._xpRight = left, right
     end
-    if not tex._xpShown then tex:Show(); tex._xpShown = true end
+    -- Reborn can change sibling levels during settings/layout changes.
+    local layer=hp._healPredictionLayer
+    if not InCombatLockdown() and layer:GetFrameLevel() ~= hp:GetFrameLevel()+1 then
+        layer:SetFrameLevel(hp:GetFrameLevel()+1)
+    end
+    if not tex:IsShown() then tex:Show() end
+    frame._xpHealState = ("shown %d (%s)"):format(math.floor(amount+.5),source)
+end
+
+local primaryFrames = {player="XPerl_Player",target="XPerl_Target",focus="XPerl_Focus"}
+local function SeedFrames()
+    for _,name in pairs(primaryFrames) do
+        local frame = _G[name]
+        if frame and frame.statsFrame then tracked[frame] = true end
+    end
 end
 
 function XPerl_HealPrediction_RefreshAll(unit)
+    SeedFrames()
     for frame in pairs(tracked) do
-        if not unit or frame.partyid == unit or (frame.partyid and UnitIsUnit and UnitIsUnit(frame.partyid, unit)) then
+        local id=FrameUnit(frame)
+        if not unit or id==unit or (id and UnitIsUnit and UnitIsUnit(id, unit)) then
             XPerl_HealPrediction_Update(frame)
         end
     end
 end
 
+local function VisualStatus(unit)
+    local frame = _G[primaryFrames[unit]]
+    local hp=frame and HealthBar(frame.statsFrame)
+    local tex=hp and hp._healPrediction
+    print(unit.." visual="..tostring(frame and frame._xpHealState or "unregistered")
+        .." tex="..tostring(tex and tex:IsShown()).." layer="..tostring(hp and hp._healPredictionLayer and hp._healPredictionLayer:IsVisible())
+        .." HP="..tostring(UnitHealth(unit)).."/"..tostring(UnitHealthMax(unit))
+        .." width="..tostring(hp and math.floor(hp:GetWidth()+.5)))
+end
+
 function XPerl_HealPrediction_Test()
     if InCombatLockdown() then print("Heal prediction test: leave combat first."); return end
-    previewUntil = GetTime() + 5
+    previewUntil = GetTime() + 10
     XPerl_HealPrediction_RefreshAll()
-    print("Heal prediction TEST ONLY: 5 sec, injured player/target. No real healing estimate.")
+    print("Heal prediction TEST ONLY: 10 sec, injured player/target. No real healing estimate.")
+    if UnitExists("player") then VisualStatus("player") end
+    if UnitExists("target") then VisualStatus("target") end
+end
+
+function XPerl_HealPrediction_Enable()
+    if not conf then print("Heal prediction settings not loaded yet."); return end
+    conf.healPrediction = 1
+    XPerl_HealPrediction_RefreshAll()
+    print("Heal prediction enabled for the current configuration.")
 end
 
 function XPerl_HealPrediction_Diagnostics()
-    print("Heal prediction="..tostring(Enabled()).." native API="..type(UnitGetIncomingHeals)
+    XPerl_HealPrediction_RefreshAll()
+    print("Heal prediction="..tostring(Enabled()).." setting="..tostring(conf and conf.healPrediction)
+        .." native API="..type(UnitGetIncomingHeals)
         .." HealComm4="..tostring(LibStub and LibStub("LibHealComm-4.0",true) ~= nil)
         .." HealComm3="..tostring(LibStub and LibStub("LibHealComm-3.0",true) ~= nil))
     for _,u in ipairs({"player","target"}) do
@@ -468,7 +528,20 @@ function XPerl_HealPrediction_Diagnostics()
             local details={}
             local hot=HotPrediction(u,UnitGUID(u),details)
             print(u.." local HoT="..math.floor(hot+.5).." ["..table.concat(details,", ").."]")
+            VisualStatus(u)
+            if type(UnitBuff)=="function" then
+                for i=1,10 do
+                    local name,_,_,_,_,a6,a7,a8,_,a10,a11=UnitBuff(u,i,"HELPFUL")
+                    if not name then break end
+                    print(u.." aura "..i.." "..name.." | "..tostring(a6)..","..tostring(a7)..","..tostring(a8)
+                        .." | ID "..tostring(a10)..","..tostring(a11))
+                end
+            end
         end
+    end
+    for _,key in ipairs({"sent","start","heal","periodic"}) do
+        local e=lastEvent[key]
+        if e then print(key.." "..e) end
     end
     if cast then print("Local cast id="..tostring(cast.id).." amount="..tostring(cast.amount).." source="..tostring(cast.source)) end
 end
@@ -510,6 +583,7 @@ end
 watch:SetScript("OnEvent", function(self,event,...)
     local unit,a,b,c,d = ...
     if event == "UNIT_SPELLCAST_SENT" and unit == "player" then
+        lastEvent.sent=table.concat({tostring(a),tostring(b),tostring(c),tostring(d)}, " | ")
         if not Enabled() then sent=nil; return end
         local name, target, id
         if type(b)=="string" and type(c)=="number" then -- modern forwarded form
@@ -520,6 +594,7 @@ watch:SetScript("OnEvent", function(self,event,...)
         local guid = Recipient(target)
         sent = guid and {guid=guid,id=id,name=name,time=GetTime()} or nil
     elseif event == "UNIT_SPELLCAST_START" then
+        if unit=="player" then lastEvent.start=table.concat({tostring(a),tostring(b),tostring(c),tostring(d)}, " | ") end
         if Enabled() and UnitCastingInfo then StartCast(unit,a,b,c,d) end
     elseif event == "UNIT_SPELLCAST_DELAYED" and unit == "player" and cast and UnitCastingInfo then
         local name, _, _, v4, v5, v6 = UnitCastingInfo("player")
@@ -546,6 +621,11 @@ watch:SetScript("OnEvent", function(self,event,...)
         -- Reborn may also expose the retail combat-log getter.
         if not subevent and CombatLogGetCurrentEventInfo then
             _, subevent, _, src, _, _, _, dst, _, _, _, id, _, _, amount, overheal, absorbed, critical = CombatLogGetCurrentEventInfo()
+        end
+        if (subevent=="SPELL_HEAL" or subevent=="SPELL_PERIODIC_HEAL") and src==UnitGUID("player") then
+            local key=subevent=="SPELL_HEAL" and "heal" or "periodic"
+            lastEvent[key]="id="..tostring(id).." amount="..tostring(amount).." overheal="..tostring(overheal)
+                .." absorbed="..tostring(absorbed).." crit="..tostring(critical)
         end
         if subevent=="SPELL_PERIODIC_HEAL" and Enabled() and type(id)=="number" and src==UnitGUID("player") then
             -- The event's spell name is argument 13 in the MoP/modern log.

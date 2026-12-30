@@ -4,7 +4,18 @@ function XPerl_RequestConfig(fn) fn(cfg) end
 local watch={}
 function watch:RegisterEvent() end
 function watch:SetScript(k,fn) self[k]=fn end
-function CreateFrame() return watch end
+function CreateFrame(kind, name, parent)
+    if not parent then return watch end
+    if kind=="GameTooltip" then return watch end
+    local layer={level=0}
+    function layer:SetAllPoints(obj) assert(obj==parent) end
+    function layer:SetFrameLevel(v) self.level=v end
+    function layer:GetFrameLevel() return self.level end
+    function layer:EnableMouse(v) assert(v==false) end
+    function layer:IsVisible() return parent:IsVisible() end
+    function layer:CreateTexture() return parent:CreateTexture() end
+    return layer
+end
 local now, hpValue = 0,600
 function GetTime() return now end
 function UnitExists(u) return u=="player" or u=="target" end
@@ -20,8 +31,10 @@ function GetSpellInfo(id) if id==139 or id=="Renew" then return "Renew",nil,nil,
 local desc={}
 function GetSpellDescription(id) return desc[id] end
 local buffs={}
+local noPlayerFilter=false
 function UnitBuff(unit,i,filter)
-    assert(filter=="PLAYER")
+    assert(filter=="PLAYER" or filter=="HELPFUL")
+    if noPlayerFilter and filter=="PLAYER" then return end
     local b=buffs[unit] and buffs[unit][i]
     if not b then return end
     if b.modern then return b.name,"icon",1,nil,b.duration,b.expires,b.caster,false,false,b.id end
@@ -29,12 +42,15 @@ function UnitBuff(unit,i,filter)
 end
 local tex={points={}}
 function tex:SetDrawLayer() end
-function tex:SetTexture() end
+function tex:SetTexture(path) assert(path=="Interface\\TargetingFrame\\UI-StatusBar") end
+function tex:SetVertexColor(r,g,b,a) assert(b==1 and a>0) end
+function tex:IsShown() return self.shown end
 function tex:Show() self.shown=true end
 function tex:Hide() self.shown=false end
 function tex:ClearAllPoints() self.points={} end
 function tex:SetPoint(...) table.insert(self.points,{...}) end
 local bar={}
+function bar:GetFrameLevel() return 4 end
 function bar:GetWidth() return 200 end
 function bar:IsVisible() return true end
 function bar:CreateTexture() return tex end
@@ -102,3 +118,9 @@ UnitGetIncomingHeals=function() return 0 end
 cfg.healPrediction=0; XPerl_HealPrediction_RefreshAll()
 assert(not tex.shown and hpValue==600)
 print("HoTs: localized tooltip, remaining ticks, observed amount/cadence, removal, foreign caster, custom aura aliases, rank-less API and no double counting passed.")
+
+-- Sirus may return no data for PLAYER while HELPFUL supplies caster.
+cfg.healPrediction=1; now=100; noPlayerFilter=true; setBuff("player",774,"Rejuvenation",12,112,"player",true)
+result("player",450); assert(tex.shown)
+setBuff("player",774,"Rejuvenation",12,112,"party1",true); result("player",0)
+print("HoTs: missing PLAYER filter fallback and foreign-caster rejection passed.")

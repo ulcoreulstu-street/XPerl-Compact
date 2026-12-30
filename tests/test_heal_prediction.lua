@@ -3,7 +3,18 @@ function XPerl_RequestConfig(fn) fn(config) end
 local watch={}
 function watch:RegisterEvent() end
 function watch:SetScript(event,fn) self[event]=fn end
-function CreateFrame() return watch end
+function CreateFrame(kind, name, parent)
+    if not parent then return watch end
+    if kind=="GameTooltip" then return watch end
+    local layer={level=0}
+    function layer:SetAllPoints(obj) assert(obj==parent) end
+    function layer:SetFrameLevel(v) self.level=v end
+    function layer:GetFrameLevel() return self.level end
+    function layer:EnableMouse(v) assert(v==false) end
+    function layer:IsVisible() return parent:IsVisible() end
+    function layer:CreateTexture() return parent:CreateTexture() end
+    return layer
+end
 function InCombatLockdown() return false end
 local incoming,current,total,exists,dead=300,600,1000,true,false
 function UnitGetIncomingHeals() return incoming end
@@ -16,12 +27,15 @@ local now=0
 function GetTime() return now end
 local tex={points={}}
 function tex:SetDrawLayer(layer,n) assert(layer=="ARTWORK" and n==5) end
-function tex:SetTexture() end
+function tex:SetTexture(path) assert(path=="Interface\\TargetingFrame\\UI-StatusBar") end
+function tex:SetVertexColor(r,g,b,a) assert(b==1 and a>0) end
+function tex:IsShown() return self.shown end
 function tex:Show() self.shown=true end
 function tex:Hide() self.shown=false end
 function tex:ClearAllPoints() self.points={} end
 function tex:SetPoint(...) table.insert(self.points,{...}) end
 local hp={width=200}
+function hp:GetFrameLevel() return 4 end
 function hp:GetWidth() return self.width end
 function hp:IsVisible() return true end
 function hp:CreateTexture() return tex end
@@ -95,5 +109,14 @@ assert(XPerl_HealPrediction_Amount("target")==0 and not tex.shown)
 -- Explicit preview never alters reported incoming health.
 XPerl_HealPrediction_Test()
 assert(tex.shown and XPerl_HealPrediction_Amount("target")==0)
-now=11; watch:OnUpdate(.25); assert(not tex.shown)
+now=16; watch:OnUpdate(.25); assert(not tex.shown)
 print("Prediction: explicit independent setting, per-caster API, HealComm3, Russian tooltip, learned value, cast targeting/cancellation/success and test-only preview passed.")
+
+-- Seed an actual player frame with no old expectedHealth widget; boolean
+-- profile settings and an inverse bar are valid, too.
+frame.partyid="player"; frame.statsFrame.expectedHealth=nil; XPerl_Player=frame
+config.healPrediction=true; config.bar={inverse=true}; UnitGetIncomingHeals=function() return 200 end
+XPerl_HealPrediction_RefreshAll("player")
+assert(tex.shown and math.abs(tex.points[1][4]-130)<.001 and math.abs(tex.points[2][4]-150)<.001)
+assert(hp._healPredictionLayer:GetFrameLevel()==5)
+print("Prediction: independent overlay and optional old widget, explicit scale and inverted HP passed.")
