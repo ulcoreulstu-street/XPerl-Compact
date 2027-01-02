@@ -65,8 +65,7 @@ XPerl_Roster = {}
 -- MEMBERS_PER_RAID_GROUP = 5
 
 local localGroups = LOCALIZED_CLASS_NAMES_MALE
-local WoWclassCount = 0
-for k,v in pairs(localGroups) do WoWclassCount = WoWclassCount + 1 end
+local WoWclassCount = 11 -- physical raid panel slots defined in XML
 
 local resSpells = {
 	[XPerl_RebornSpellKey(2006)] = true,			-- Resurrection
@@ -107,7 +106,7 @@ function XPerl_Raid_OnLoad(self)
 
 	for i = 1,WoWclassCount do
 		--_G["XPerl_Raid_Grp"..i]:UnregisterEvent("UNIT_NAME_UPDATE")
-		tinsert(raidHeaders, _G[XPERL_RAIDGRP_PREFIX..i])
+		raidHeaders[i] = _G[XPERL_RAIDGRP_PREFIX..i]
 	end
 
 	self.time = 0
@@ -117,14 +116,15 @@ function XPerl_Raid_OnLoad(self)
 	--Disable the creation of blizz CompactRaidFrameX, theres an issue with taint due to dropdown with more 7 items
 	--From http://www.wowinterface.com/forums/showpost.php?p=261589&postcount=5
 	
-	if (rconf.enable and CompactUnitFrameProfiles) then
+	if (rconf and XPerl_Raid_Enabled(rconf.enable) and CompactUnitFrameProfiles) then
 		--CompactRaidFrameManager:SetParent(self)
 		CompactUnitFrameProfiles:UnregisterAllEvents()--This disables the creation of the blizzard raid frames
 	end
 	
 	XPerl_RegisterOptionChanger(function()
 		if (raidLoaded) then
-			XPerl_RaidTitles()
+			XPerl_Raid_ChangeAttributes()
+			XPerl_Raid_Position()
 		end
 
 		XPerl_Raid_Set_Bits(XPerl_Raid_Frame)
@@ -954,9 +954,7 @@ end
 function XPerl_Raid_OnUpdate(self, elapsed)
 	if (rosterUpdated) then
 		rosterUpdated = nil
-		if (not InCombatLockdown()) then
-			XPerl_Raid_Position(self)
-		end
+		XPerl_ProtectedCall(XPerl_Raid_Position, self)
 		if (XPerl_Custom) then
 			XPerl_Custom:UpdateUnits()
 		end
@@ -1135,33 +1133,52 @@ function XPerl_Raid_UpdateDisplay(self)
 	end
 end
 
--- HideShowRaid
+-- Panel visibility is shared by actual secure headers and editable previews.
+local function ByClass()
+    return XPerl_Raid_Enabled(rconf.sortByClass)
+end
+
+local function ByRole()
+    return not ByClass() and XPerl_Raid_Enabled(rconf.sortByRole)
+end
+
+function XPerl_Raid_IsPanelEnabled(i)
+    if not rconf then return false end
+    if ByClass() then
+        local class = rconf.class and rconf.class[i]
+        return class and XPerl_Raid_Enabled(class.enable)
+    end
+    if not (rconf.group and XPerl_Raid_Enabled(rconf.group[i])) then return false end
+    for _, class in pairs(rconf.class or {}) do
+        if XPerl_Raid_Enabled(class.enable) then return true end
+    end
+    return false
+end
+
+local function RaidEnabled(preview)
+    if not rconf or not XPerl_Raid_Enabled(rconf.enable) then return false end
+    if preview then return true end
+    if select(2, IsInInstance()) == "pvp" and XPerl_Raid_Enabled(rconf.notInBG) then return false end
+    if IsInRaid() and XPerl_Party_SingleGroup and XPerl_Raid_Enabled(conf.party.smallRaid) and fullyInitiallized and XPerl_Party_SingleGroup() then return false end
+    return true
+end
+
 function XPerl_Raid_HideShowRaid()
-	local singleGroup
-	if (XPerl_Party_SingleGroup) then
-		if (conf.party.smallRaid and fullyInitiallized) then
-			singleGroup = XPerl_Party_SingleGroup()
-		end
-	end
-
-	local enable = rconf.enable
-	if (enable) then
-		if (select(2, IsInInstance()) == "pvp") then
-			enable = not rconf.notInBG
-		end
-	end
-
-	for i = 1,WoWclassCount do
-		if (rconf.group[i] == 1 and enable and (i < 11 or rconf.sortByClass) and not singleGroup) then
-			if (not raidHeaders[i]:IsShown()) then
-				raidHeaders[i]:Show()
-			end
-		else
-			if (raidHeaders[i]:IsShown()) then
-				raidHeaders[i]:Hide()
-			end
-		end
-	end
+    if InCombatLockdown() then
+        XPerl_OutOfCombatQueue[XPerl_Raid_HideShowRaid] = false
+        return
+    end
+    local enable = RaidEnabled()
+    for i = 1,WoWclassCount do
+        local header = raidHeaders[i]
+        if header then
+            if enable and XPerl_Raid_IsPanelEnabled(i) then
+                if not header:IsShown() then header:Show() end
+            else
+                if header:IsShown() then header:Hide() end
+            end
+        end
+    end
 end
 
 -------------------
@@ -1222,6 +1239,7 @@ end
 
 -- XPerl_Raid_Events:PLAYER_ENTERING_WORLDsmall()
 function XPerl_Raid_Events:PLAYER_ENTERING_WORLDsmall()
+	XPerl_ProtectedCall(XPerl_Raid_Position)
 	-- Force a re-draw. Events not processed for anything that happens during
 	-- the small time you zone. Some display anomolies can occur from this
 	XPerl_Raid_UpdateDisplayAll()
@@ -1252,7 +1270,7 @@ function XPerl_Raid_Events:PLAYER_ENTERING_WORLD()
 	--self:UnregisterEvent("PLAYER_ENTERING_WORLD")
 
 	XPerl_Raid_ChangeAttributes()
-	XPerl_RaidTitles()
+	XPerl_Raid_Position()
 
 	raidLoaded = true
 	rosterUpdated = nil
@@ -1669,6 +1687,7 @@ end
 -- SetRaidRoster
 function SetRaidRoster()
 	local NewRoster = new()
+	local roleCount = 0
 
 	del(RaidPositions)
 	RaidPositions = new()
@@ -1687,16 +1706,25 @@ function SetRaidRoster()
 				myGroup = group
 			end
 
-			if (rconf.sortByClass) then
-				for j = 1,WoWclassCount do
-					if (rconf.class[j].name == fileName and rconf.class[j].enable) then
-						RaidGroupCounts[j] = RaidGroupCounts[j] + 1
-						break
-					end
-				end
-			else
-				RaidGroupCounts[group] = RaidGroupCounts[group] + 1
-			end
+            local enabledClass
+            for j = 1,WoWclassCount do
+                local class = rconf.class[j]
+                if class and class.name == fileName and XPerl_Raid_Enabled(class.enable) then
+                    enabledClass = j
+                    break
+                end
+            end
+            if enabledClass then
+                if ByClass() then
+                    RaidGroupCounts[enabledClass] = RaidGroupCounts[enabledClass] + 1
+                elseif ByRole() then
+                    roleCount = roleCount + 1
+                    local panel = math.ceil(roleCount / 5)
+                    if RaidGroupCounts[panel] then RaidGroupCounts[panel] = RaidGroupCounts[panel] + 1 end
+                elseif RaidGroupCounts[group] then
+                    RaidGroupCounts[group] = RaidGroupCounts[group] + 1
+                end
+            end
 
 			local r = XPerl_Roster[name]
 			if (r) then
@@ -1727,53 +1755,64 @@ end
 
 -- XPerl_Raid_Position
 function XPerl_Raid_Position(self)
+	if InCombatLockdown() then
+		XPerl_OutOfCombatQueue[XPerl_Raid_Position] = false
+		return
+	end
 	SetRaidRoster()
 	XPerl_RaidTitles()
-	--Removed the useless InCombatLockdown() shit.
-	--if (conf.party.smallRaid and fullyInitiallized) and not InCombatLockdown()) then
-	if (conf.party.smallRaid and fullyInitiallized) then
-		XPerl_Raid_HideShowRaid()
-	end
+	XPerl_Raid_HideShowRaid()
 end
 
 --------------------
 -- Click Handlers --
 --------------------
 
--- XPerl_ScaleRaid
+-- Scale each block independently while retaining the frame's screen position.
 function XPerl_ScaleRaid()
-	for frame = 1,WoWclassCount do
-		local f = _G["XPerl_Raid_Title"..frame]
-		if (f) then
-			f:SetScale(rconf.scale)
-		end
-	end
+    if InCombatLockdown() then
+        XPerl_OutOfCombatQueue[XPerl_ScaleRaid] = false
+        return
+    end
+    local primary = rconf.scale or 0.8
+    local extra = rconf.scaleExtra or primary
+    for i = 1,WoWclassCount do
+        local f = _G["XPerl_Raid_Title"..i]
+        local scale = i <= 5 and primary or extra
+        if f and f:GetScale() ~= scale then
+            local old = f:GetScale()
+            local left, top = f:GetLeft(), f:GetTop()
+            f:SetScale(scale)
+            if left and top then
+                f:ClearAllPoints()
+                f:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", left * old / scale, top * old / scale)
+            end
+        end
+    end
 end
 
 -- XPerl_RaidTitles
 function XPerl_RaidTitles()
-	local singleGroup
-	if (XPerl_Party_SingleGroup) then
-		if (conf.party.smallRaid and fullyInitiallized) then
-			singleGroup = XPerl_Party_SingleGroup()
-		end
-	end
-
+    if InCombatLockdown() then
+        XPerl_OutOfCombatQueue[XPerl_RaidTitles] = false
+        return
+    end
+    local enable = RaidEnabled(XPerlLocked == 0)
 	local c
 	for i = 1,WoWclassCount do
-		local confClass = rconf.class[i].name
+		local confClass = rconf.class[i] and rconf.class[i].name
 		local frame = _G["XPerl_Raid_Title"..i]
 		local titleFrame = frame.text
 		local virtualFrame = frame.virtual
 
-		if (not rconf.sortByClass and myGroup == i) then
+		if (not ByClass() and not ByRole() and myGroup == i) then
 			c = HIGHLIGHT_FONT_COLOR
 		else
 			c = NORMAL_FONT_COLOR
 		end
 		titleFrame:SetTextColor(c.r, c.g, c.b)
 
-		if (rconf.sortByClass) then
+		if (ByClass() and confClass) then
 			if (LOCALIZED_CLASS_NAMES_MALE[confClass]) then
 				titleFrame:SetText(LOCALIZED_CLASS_NAMES_MALE[confClass])
 			else
@@ -1783,15 +1822,8 @@ function XPerl_RaidTitles()
 			titleFrame:SetFormattedText(XPERL_RAID_GROUP, i)
 		end
 
-		local enable = rconf.enable
-		if (enable) then
-			if (select(2, IsInInstance()) == "pvp") then
-				enable = not rconf.notInBG
-			end
-		end
-
-		if (XPerlLocked == 0 or (RaidGroupCounts[i] > 0 and enable and rconf.group[i] and not singleGroup)) then
-			if (XPerlLocked == 0 or rconf.titles) then
+        if enable and XPerl_Raid_IsPanelEnabled(i) and (XPerlLocked == 0 or RaidGroupCounts[i] > 0) then
+			if (XPerlLocked == 0 or XPerl_Raid_Enabled(rconf.titles)) then
 				if (not titleFrame:IsShown()) then
 					titleFrame:Show()
 				end
@@ -1802,26 +1834,26 @@ function XPerl_RaidTitles()
 			end
 
 			if (XPerlLocked == 0) then
-				local rows = conf.sortByClass and RaidGroupCounts[i] or 5
+				local rows = ByClass() and math.max(1, RaidGroupCounts[i]) or 5
 				virtualFrame:ClearAllPoints()
 				if (rconf.anchor == "TOP") then
 					virtualFrame:SetPoint("TOPLEFT", frame, "BOTTOMLEFT", 0, 0)
-					virtualFrame:SetHeight(((rconf.mana or 0) * 5 + 38 + XPerl_Absorb_RaidExtra()) * rows + (rconf.spacing * (rows - 1)))
+					virtualFrame:SetHeight(((XPerl_Raid_Enabled(rconf.mana) and 5 or 0) + 38 + XPerl_Absorb_RaidExtra()) * rows + (rconf.spacing * (rows - 1)))
 					virtualFrame:SetWidth(80)
 
 				elseif (rconf.anchor == "LEFT") then
 					virtualFrame:SetPoint("TOPLEFT", frame, "BOTTOMLEFT", 0, 0)
-					virtualFrame:SetHeight((rconf.mana or 0) * 5 + 38 + XPerl_Absorb_RaidExtra())
+					virtualFrame:SetHeight((XPerl_Raid_Enabled(rconf.mana) and 5 or 0) + 38 + XPerl_Absorb_RaidExtra())
 					virtualFrame:SetWidth(80 * rows + (rconf.spacing * (rows - 1)))
 
 				elseif (rconf.anchor == "BOTTOM") then
 					virtualFrame:SetPoint("BOTTOMLEFT", frame, "TOPLEFT", 0, 0)
-					virtualFrame:SetHeight(((rconf.mana or 0) * 5 + 38 + XPerl_Absorb_RaidExtra()) * rows + (rconf.spacing * (rows - 1)))
+					virtualFrame:SetHeight(((XPerl_Raid_Enabled(rconf.mana) and 5 or 0) + 38 + XPerl_Absorb_RaidExtra()) * rows + (rconf.spacing * (rows - 1)))
 					virtualFrame:SetWidth(80)
 
 				elseif (rconf.anchor == "RIGHT") then
 					virtualFrame:SetPoint("TOPRIGHT", frame, "BOTTOMRIGHT", 0, 0)
-					virtualFrame:SetHeight((rconf.mana or 0) * 5 + 38 + XPerl_Absorb_RaidExtra())
+					virtualFrame:SetHeight((XPerl_Raid_Enabled(rconf.mana) and 5 or 0) + 38 + XPerl_Absorb_RaidExtra())
 					virtualFrame:SetWidth(80 * rows + (rconf.spacing * (rows - 1)))
 				end
 
@@ -1852,7 +1884,7 @@ end
 function XPerl_EnableRaidMouse()
 	for i = 1,WoWclassCount do
 		local frame = _G["XPerl_Raid_Title"..i]
-		if (XPerlLocked == 0) then
+		if (XPerlLocked == 0 and RaidEnabled(true) and XPerl_Raid_IsPanelEnabled(i)) then
 			frame:EnableMouse(true)
 		else
 			frame:EnableMouse(false)
@@ -1926,15 +1958,12 @@ end
 function XPerl_ToggleRaidSort(New)
 	if (not XPerl_Options or not XPerl_Options:IsShown()) then
 		if (not InCombatLockdown()) then
-			if (New) then
-				conf.sortByClass = New == 1
-			else
-				if (conf.sortByClass) then
-					conf.sortByClass = nil
-				else
-					conf.sortByClass = 1
-				end
-			end
+            if New ~= nil then
+                rconf.sortByClass = New == 1
+            else
+                rconf.sortByClass = not ByClass()
+            end
+            rconf.sortByRole = false
 			XPerl_Raid_ChangeAttributes()
 			XPerl_Raid_Position()
 			XPerl_Raid_Set_Bits(XPerl_Raid_Frame)
@@ -2125,7 +2154,7 @@ local function SetMainHeaderAttributes(self)
 
 	self:Hide()
 
-	if (rconf.sortAlpha) then
+	if (XPerl_Raid_Enabled(rconf.sortAlpha)) then
 		self:SetAttribute("sortMethod", "NAME")
 	else
 		self:SetAttribute("sortMethod", nil)
@@ -2182,59 +2211,45 @@ function XPerl_Raid_ChangeAttributes()
 	
 	end
 
-	local function GroupFilter(n)
-		if (rconf.sortByClass) then
-			if (not rconf.class[n]) then
-				rconf.class = DefaultRaidClasses()
-			end
-			if (rconf.class[n].enable) then
-				return rconf.class[n].name
-			end
-			return ""
-		else
-			local f
-			if (rconf.group[n]) then
-				f = tostring(n)
-			end
+    if type(rconf.class) ~= "table" then rconf.class = DefaultRaidClasses() end
+    for i = 1,WoWclassCount do
+        if not rconf.class[i] then
+            rconf.class = DefaultRaidClasses()
+            break
+        end
+    end
+    local classes = {}
+    for i = 1,WoWclassCount do
+        local class = rconf.class[i]
+        if XPerl_Raid_Enabled(class.enable) then
+            classes[#classes + 1] = class.name
+        end
+    end
+    local classFilter = table.concat(classes, ",")
+    local function GroupFilter(n)
+        if not XPerl_Raid_IsPanelEnabled(n) then return "" end
+        if ByClass() then return rconf.class[n].name end
+        if classFilter == "" then return "" end
+        return tostring(n)..","..classFilter
+    end
 
-			for i = 1,WoWclassCount do
-				if (not rconf.class[i]) then
-					invalid = true
-				end
-			end
-			if (invalid) then
-				rconf.class = DefaultRaidClasses()
-			end
-
-			for i = 1,WoWclassCount do
-				
-				if (rconf.class[i].enable) then
-					if (not f) then
-						f = rconf.class[i].name
-					else
-						f = f..","..rconf.class[i].name
-					end
-				end
-			end
-			return f
-		end
-	end
-
-	for i = 1,rconf.sortByClass and WoWclassCount or 11 do
+	for i = 1,WoWclassCount do
 		local groupHeader = raidHeaders[i]
 
 		-- Hide this when we change attributes, so the whole re-calc is only done once, instead of for every attribute change
 		groupHeader:Hide()
 		
-		if rconf.sortByRole then
+		if ByRole() then
 			groupHeader:SetAttribute("groupBy", "ASSIGNEDROLE")
 			groupHeader:SetAttribute("groupingOrder", "TANK,HEALER,DAMAGER,NONE")
 			groupHeader:SetAttribute("startingIndex", (i-1)*5+1)
 			groupHeader:SetAttribute("unitsPerColumn", 5)
 			groupHeader:SetAttribute("strictFiltering", nil)
-			groupHeader:SetAttribute("groupFilter", nil)
+			groupHeader:SetAttribute("groupFilter", classFilter)
+			groupHeader:SetAttribute("maxColumns", 1)
 		else
-			groupHeader:SetAttribute("strictFiltering", not rconf.sortByClass)
+			groupHeader:SetAttribute("strictFiltering", not ByClass())
+			groupHeader:SetAttribute("maxColumns", nil)
 			groupHeader:SetAttribute("groupFilter", GroupFilter(i))
 			groupHeader:SetAttribute("groupBy", nil)
 			groupHeader:SetAttribute("groupingOrder", nil)

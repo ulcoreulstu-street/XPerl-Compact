@@ -22,6 +22,10 @@ The core website link also points to [reborn](https://github.com/ulcoreulstu-str
 
 Release discipline: publish future tested changes to `reborn` only after incrementing the version consistently in all 16 TOCs and in the version strings. Keep development work on `feature/reborn-5.4.8`, and keep 3.3.5a on `main`.
 
+## Raid layout
+
+In the Raid settings, set scales for panels 1–5 and 6–11 independently. Existing profiles inherit their former scale for both blocks. Group toggles hide the corresponding actual headers and edit-mode previews; Only 1–5 is a shortcut for group or role mode (class filters stay independent). In class sort mode, choose enabled classes instead. Alignment and gap controls use enabled panels and support mixed scales. Run `texlua tests/test_raid_layout.lua` for mock regression checks.
+
 ## Appearance
 
 The own-class icon defaults to off. Earlier Reborn profiles receive this default once when activated; turn the Player tab class-icon checkbox back on if desired. The target/focus icons remain independent. Unit frames use dedicated high-resolution, rounded, single-stroke BLP contours, retaining color, transparency and debuff highlighting.

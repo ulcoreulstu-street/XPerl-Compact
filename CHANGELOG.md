@@ -5,6 +5,8 @@
 - Load per-character RaidHelper settings on its own ADDON_LOADED; start assist counters after PLAYER_LOGIN, including late-load and missing-event fallbacks.
 - Wait for initialization before computing counters, and preserve existing settings and assist window dimensions.
 - Regression tests cover early frame updates, fresh/malformed/saved settings, late loading and login without ADDON_LOADED.
+- Add independent raid scales for panels 1–5 and 6–11, keep old profiles at their previous scale, and align enabled panels in screen coordinates.
+- Fix numeric/boolean group visibility, secure header filters and edit-mode previews; add an Only 1–5 group preset.
 - Candidate build; in-client Reborn testing is required before promotion to stable.
 
 ## 2.0.0 — First Reborn release branch

@@ -109,6 +109,33 @@ function XPerl_Compact_InitPlayerClassIcon(config)
     end
 end
 
+-- Raid panel flags have historically been stored as both numbers and booleans.
+function XPerl_Raid_Enabled(value)
+    return value == true or value == 1
+end
+
+function XPerl_Compact_InitRaidLayout(config)
+    local raid = config and config.raid
+    if not raid then return end
+    if type(raid.scale) ~= "number" then raid.scale = 0.8 end
+    if type(raid.scaleExtra) ~= "number" then raid.scaleExtra = raid.scale end
+    if type(raid.group) ~= "table" then
+        raid.group = {1,1,1,1,1,1,1,1,1,1,1}
+    end
+    for i = 1,11 do
+        raid.group[i] = XPerl_Raid_Enabled(raid.group[i])
+    end
+    raid.sortByClass = XPerl_Raid_Enabled(raid.sortByClass)
+    raid.sortByRole = not raid.sortByClass and XPerl_Raid_Enabled(raid.sortByRole)
+    raid.sortAlpha = XPerl_Raid_Enabled(raid.sortAlpha)
+    raid.enable = XPerl_Raid_Enabled(raid.enable)
+    raid.notInBG = XPerl_Raid_Enabled(raid.notInBG)
+    raid.titles = XPerl_Raid_Enabled(raid.titles)
+    for _, class in pairs(raid.class or {}) do
+        class.enable = XPerl_Raid_Enabled(class.enable)
+    end
+end
+
 -- Reborn uses the MoP texture API, so do not depend on the newer
 -- MaskTexture API. Seven contiguous strips sample the original class cell
 -- at identical proportions, trimming only the four outside corners.

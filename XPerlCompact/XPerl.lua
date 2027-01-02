@@ -939,15 +939,15 @@ function XPerl_MinimapMenu_Initialize(self, level)
 			UIDropDownMenu_AddButton(info, level)
 
 			info = UIDropDownMenu_CreateInfo()
-			info.checked = XPerlDB.raid.sortByClass == 1
+			info.checked = not XPerl_Raid_Enabled(XPerlDB.raid.sortByClass)
 			info.text = XPERL_MINIMENU_RAIDSORT_GROUP
-			info.func = function() XPerl_ToggleRaidSort(1) end
+			info.func = function() XPerl_ToggleRaidSort(0) end
 			UIDropDownMenu_AddButton(info, level)
 
 			info = UIDropDownMenu_CreateInfo()
-			info.checked = XPerlDB.raid.sortByClass == nil
+			info.checked = XPerl_Raid_Enabled(XPerlDB.raid.sortByClass)
 			info.text = XPERL_MINIMENU_RAIDSORT_CLASS
-			info.func = function() XPerl_ToggleRaidSort(0) end
+			info.func = function() XPerl_ToggleRaidSort(1) end
 			UIDropDownMenu_AddButton(info, level)
 		end
 		return

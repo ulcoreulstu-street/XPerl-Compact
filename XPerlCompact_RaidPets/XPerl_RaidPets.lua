@@ -393,8 +393,8 @@ function XPerl_RaidPets_Align()
 		local counts = XPerl_RaidGroupCounts()
 		local lastUsed = 0
 		if (counts) then
-			for i = 1,9 do
-				if (counts[i] > 0) then
+			for i = 1,11 do
+				if (counts[i] and counts[i] > 0) and (not XPerl_Raid_IsPanelEnabled or XPerl_Raid_IsPanelEnabled(i)) then
 					lastUsed = i
 				end
 			end

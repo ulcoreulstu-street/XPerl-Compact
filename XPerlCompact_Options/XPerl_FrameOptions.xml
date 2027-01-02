@@ -2465,6 +2465,14 @@
 					<Anchor point="TOPLEFT" relativeTo="XPerl_Options_Area_Align"/>
 					<Anchor point="BOTTOMRIGHT" relativeTo="XPerl_Options_Area_Align"/>
 				</Anchors>
+                <Scripts>
+                    <OnShow>
+                        XPerl_Options_Area_Align:SetPoint("BOTTOMRIGHT", XPerl_Options, "TOPLEFT", 158, -318)
+                    </OnShow>
+                    <OnHide>
+                        XPerl_Options_Area_Align:SetPoint("BOTTOMRIGHT", XPerl_Options, "TOPLEFT", 158, -280)
+                    </OnHide>
+                </Scripts>
 				<Frames>
 					<Frame name="$parent_Title">
 						<Size>
@@ -2715,7 +2723,7 @@
 						<Scripts>
 							<OnLoad>
 								self:SetChecked(false)
-								XPerl_OptionsSetMyText(self, "XPERL_CONF_ALIGN_RAID_FIRST4")
+								XPerl_OptionsSetMyText(self, "XPERL_CONF_ALIGN_RAID_FIRST5")
 							</OnLoad>
 							<OnClick>
 								XPerl_Options.raidAlign = "first4"
@@ -2733,7 +2741,7 @@
 						<Scripts>
 							<OnLoad>
 								self:SetChecked(false)
-								XPerl_OptionsSetMyText(self, "XPERL_CONF_ALIGN_RAID_LAST4")
+								XPerl_OptionsSetMyText(self, "XPERL_CONF_ALIGN_RAID_EXTRA")
 							</OnLoad>
 							<OnClick>
 								XPerl_Options.raidAlign = "last4"
@@ -2746,7 +2754,7 @@
 						<Anchors>
 							<Anchor point="TOPLEFT" relativePoint="BOTTOMLEFT">
 								<Offset>
-									<AbsDimension x="5" y="30" />
+									<AbsDimension x="5" y="68" />
 								</Offset>
 							</Anchor>
 						</Anchors>
@@ -2755,7 +2763,25 @@
 								self.configBase = "XPerlDB.raid"
 								self.configIndex = "scale"
 								self.configClick = XPerl_Raid_OptionActions
-								XPerl_OptionsSetMyText(self, "XPERL_CONF_RAID_SCALE")
+								XPerl_OptionsSetMyText(self, "XPERL_CONF_RAID_SCALE_FIRST")
+								XPerl_Options_RegisterScalingSlider(self)
+							</OnLoad>
+						</Scripts>
+					</Slider>
+					<Slider name="$parent_ScaleExtra" inherits="XPerlSlider">
+						<Anchors>
+							<Anchor point="TOPLEFT" relativePoint="BOTTOMLEFT">
+								<Offset>
+									<AbsDimension x="5" y="30" />
+								</Offset>
+							</Anchor>
+						</Anchors>
+						<Scripts>
+							<OnLoad>
+								self.configBase = "XPerlDB.raid"
+								self.configIndex = "scaleExtra"
+								self.configClick = XPerl_Raid_OptionActions
+								XPerl_OptionsSetMyText(self, "XPERL_CONF_RAID_SCALE_EXTRA")
 								XPerl_Options_RegisterScalingSlider(self)
 							</OnLoad>
 						</Scripts>
@@ -12057,7 +12083,25 @@ self:Disable()
 								</Scripts>
 							</Button>
 
-							<CheckButton name="$parent_ByClass" inherits="XPerlCheckButtonTemplate">
+							<Button name="$parent_FirstFive" inherits="XPerlButtonTemplate">
+                                <Size><AbsDimension x="70" y="24"/></Size>
+                                <Anchors>
+                                    <Anchor point="TOPLEFT" relativeTo="$parent_None" relativePoint="TOPRIGHT">
+                                        <Offset><AbsDimension x="6" y="0"/></Offset>
+                                    </Anchor>
+                                </Anchors>
+                                <Scripts>
+                                    <OnLoad>
+                                        XPerl_OptionsSetMyText(self, "XPERL_CONF_RAID_FIRSTFIVE")
+                                        XPerl_Options_RegisterProtected(self)
+                                    </OnLoad>
+                                    <OnClick>
+                                        XPerl_Options_RaidFirstFive(self)
+                                    </OnClick>
+                                </Scripts>
+                            </Button>
+
+                            <CheckButton name="$parent_ByClass" inherits="XPerlCheckButtonTemplate">
 								<Anchors>
 									<Anchor point="TOPLEFT" relativeTo="$parent_All" relativePoint="BOTTOMLEFT">
 										<Offset><AbsDimension x="-3" y="0"/></Offset>
@@ -12071,7 +12115,7 @@ self:Disable()
 										self.configClick = function() XPerl_Raid_ChangeAttributes() XPerl_Raid_OptionActions() end
 										XPerl_Options_RegisterProtected(self)
 										self.Validate = function()
-											XPerl_Options_EnableCheck(_G[self:GetParent():GetName().."_sortByRole"], not XPerlDB.raid.sortByClass)
+											XPerl_Options_EnableCheck(_G[self:GetParent():GetName().."_sortByRole"], not XPerl_Raid_Enabled(XPerlDB.raid.sortByClass))
 										end
 									</OnLoad>
 								</Scripts>
@@ -12091,7 +12135,7 @@ self:Disable()
 										self.configClick = function() XPerl_Raid_ChangeAttributes() XPerl_Raid_OptionActions() end
 										XPerl_Options_RegisterProtected(self)
 										self.Validate = function()
-											XPerl_Options_EnableCheck(_G[self:GetParent():GetName().."_ByClass"], not XPerlDB.raid.sortByRole)
+											XPerl_Options_EnableCheck(_G[self:GetParent():GetName().."_ByClass"], not XPerl_Raid_Enabled(XPerlDB.raid.sortByRole))
 										end
 									</OnLoad>
 									

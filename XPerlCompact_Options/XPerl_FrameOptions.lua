@@ -271,6 +271,10 @@ end
 
 -- XPerl_Raid_OptionActions
 function XPerl_Raid_OptionActions()
+	if InCombatLockdown() then
+		XPerl_OutOfCombatQueue[XPerl_Raid_OptionActions] = false
+		return
+	end
 	if (XPerl_Raid_Position) then
 		XPerl_Raid_Position()
 		XPerl_Raid_Set_Bits(XPerl_Raid_Frame)
@@ -434,6 +438,7 @@ end
 
 -- XPerl_Options_SetIndex
 function XPerl_Options_SetIndex(self, new)
+	if self.configBase == "XPerlDB.raid.group" then new = XPerl_Raid_Enabled(new) end
 	if (type(self.configBase) == "string") then
 		local val = GetTable(self)
 		if val then
@@ -941,10 +946,10 @@ end
 -- XPerl_Options_RaidSelectAll
 function XPerl_Options_RaidSelectAll(self, enable)
 
-	local val
+	enable = XPerl_Raid_Enabled(enable)
 	local prefix = self:GetParent():GetName().."_"
 
-	for i = 1,WoWclassCount do
+	for i = 1,11 do
 		local f = _G[prefix.."Grp"..i]
 		if (f) then
 			f:SetChecked(enable)
@@ -960,6 +965,20 @@ function XPerl_Options_RaidSelectAll(self, enable)
 
 	XPerl_Raid_ChangeAttributes()
 	XPerl_Raid_OptionActions()
+end
+
+-- Set only raid panel visibility, leaving class filters and scales unchanged.
+function XPerl_Options_RaidFirstFive(self)
+    if InCombatLockdown() then return end
+    local prefix = self:GetParent():GetName().."_"
+    for i = 1,11 do
+        local enabled = i <= 5
+        XPerlDB.raid.group[i] = enabled
+        local button = _G[prefix.."Grp"..i]
+        if button then button:SetChecked(enabled) end
+    end
+    XPerl_Raid_ChangeAttributes()
+    XPerl_Raid_OptionActions()
 end
 
 -- XPerl_Options_SetupStatsFrames
@@ -1057,221 +1076,89 @@ end
 
 
 
--- Moving stuff
-function XPerl_Player_GetGap()
-	if (XPerl_Player and XPerl_Target) then
-		local pr = XPerl_Player.statsFrame:GetRight()
-		local ps = XPerl_Player:GetEffectiveScale()
-		if (pr and ps) then
-			local playerLeft = pr * ps
-			local tl = XPerl_Target:GetLeft()
-			local ts = XPerl_Target:GetEffectiveScale()
-			if (tl and ts) then
-				local targetLeft = tl * ts
-				local a = targetLeft - playerLeft
-				return floor(floor((a + 0.01) * 100) / 100 + 4)
-			end
-		end
-	end
-	return 0
-end
-
--- XPerl_Player_SetGap
-function XPerl_Player_SetGap(newGap)
-	if (type(newGap) == "number") then
-		newGap = newGap - 4
-
-		local function SetChildGap(self, other)
-			if (self and other) then
-				local top = other:GetTop()
-				local left
-
-				if (self == XPerl_Player) then
-					left = ((self.statsFrame:GetRight() * self:GetEffectiveScale()) + newGap) / other:GetEffectiveScale()
-				else
-					left = ((self:GetRight() * self:GetEffectiveScale()) + newGap) / other:GetEffectiveScale()
-				end
-
-				if (self == XPerl_Target or self == XPerl_TargetTarget or self == XPerl_Focus) then
-					if (self.levelFrame and self.levelFrame:IsShown()) then
-						left = left + self.levelFrame:GetWidth()
-					end
-				end
-
-				other:ClearAllPoints()
-				other:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", left, top)
-				other:SetUserPlaced(true)
-				XPerl_SavePosition(other)
-			end
-		end
-
-		SetChildGap(XPerl_Player, XPerl_Target)
-		SetChildGap(XPerl_Target, XPerl_TargetTarget)
-		SetChildGap(XPerl_TargetTarget, XPerl_TargetTargetTarget)
-		SetChildGap(XPerl_Focus, XPerl_FocusTarget)
-		SetChildGap(XPerl_Player_Pet, XPerl_PetTarget)
-
-		if (XPerl_Player) then
-			XPerl_SavePosition(XPerl_Player)
-		end
-	end
-end
-
--- XPerl_Player_AlignTop
-function XPerl_Player_AlignTop()
-
-	-- We set this for 1 reason, so that all the related frames scale in the same direction should the user do that...
-	if (XPerl_Player) then
-		XPerl_Player:ClearAllPoints()
-		XPerl_Player:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", XPerl_Player:GetLeft() or 5, XPerl_Player:GetTop() or 948)
-		XPerl_Player:SetUserPlaced(true)
-	end
-
-	local function AlignChildTop(self, other)
-		if (self and other) then
-			local top = self:GetTop() * self:GetEffectiveScale()
-			local otherLeft = other:GetLeft() or 220
-			local selfLeft = self:GetLeft() or 5
-
-			if (otherLeft == nil) then
-				otherLeft = selfLeft + 200
-			end
-
-			other:ClearAllPoints()
-			local newTop = top / other:GetEffectiveScale()
-			other:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", otherLeft, newTop)
-			other:SetUserPlaced(true)
-			XPerl_SavePosition(other)
-		end
-	end
-
-	AlignChildTop(XPerl_Player, XPerl_Target)
-	AlignChildTop(XPerl_Target, XPerl_TargetTarget)
-	AlignChildTop(XPerl_TargetTarget, XPerl_TargetTargetTarget)
-	AlignChildTop(XPerl_Focus, XPerl_FocusTarget)
-	AlignChildTop(XPerl_Player_Pet, XPerl_PetTarget)
-end
-
--- Moving stuff
-function XPerl_Raid_GetGap()
-	if (XPerl_Raid_Grp2) then
-		if (XPerlDB.raid.anchor == "TOP" or XPerlDB.raid.anchor == "BOTTOM") then
-			return floor((floor(((XPerl_Raid_Grp2:GetLeft() or 0) - (XPerl_Raid_Grp1:GetRight() or XPerl_Raid_Grp2:GetLeft() or 80) + 0.01) * 100) / 100))
-		else
-			return floor((floor(((XPerl_Raid_Grp1:GetTop() or XPerl_Raid_Grp2:GetTop() or 200) - (XPerl_Raid_Grp2:GetBottom() or 200) + 0.01) * 100) / 100) - 46)
-		end
-	end
-	return (0)
-end
-
--- InterestingFrames
+-- Raid alignment works in UIParent coordinates, not in each frame's local scale.
 local function InterestingFrames()
-	local interest = XPerl_Options.raidAlign
-	local ret = {}
-
-	if (interest == "all") then
-		for i = 1,WoWclassCount do
-			tinsert(ret, _G["XPerl_Raid_Title"..i])
-		end
-	elseif (interest == "odd") then
-		for i = 1,WoWclassCount,2 do
-			tinsert(ret, _G["XPerl_Raid_Title"..i])
-		end
-	elseif (interest == "even") then
-		for i = 2,WoWclassCount,2 do
-			tinsert(ret, _G["XPerl_Raid_Title"..i])
-		end
-	elseif (interest == "first4") then
-		for i = 1,4 do
-			tinsert(ret, _G["XPerl_Raid_Title"..i])
-		end
-	elseif (interest == "last4") then
-		for i = 5,WoWclassCount do
-			tinsert(ret, _G["XPerl_Raid_Title"..i])
-		end
-	end
-	return ret
+    local interest = XPerl_Options.raidAlign
+    local ret = {}
+    for i = 1,11 do
+        local match = interest == "all" or (interest == "odd" and i % 2 == 1)
+            or (interest == "even" and i % 2 == 0)
+            or (interest == "first4" and i <= 5)
+            or (interest == "last4" and i > 5)
+        local f = _G["XPerl_Raid_Title"..i]
+        if match and f and (not XPerl_Raid_IsPanelEnabled or XPerl_Raid_IsPanelEnabled(i)) then
+            ret[#ret + 1] = f
+        end
+    end
+    return ret
 end
 
--- XPerl_Raid_SetGap
+local function RaidScreenPosition(frame)
+    local scale = frame:GetEffectiveScale() / UIParent:GetEffectiveScale()
+    local left, top = frame:GetLeft(), frame:GetTop()
+    if not left or not top then return end
+    return left * scale, top * scale, scale
+end
+
+local function PositionRaidTitle(frame, left, top, scale)
+    frame:ClearAllPoints()
+    frame:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", left / scale, top / scale)
+    frame:SetUserPlaced(true)
+    XPerl_SavePosition(frame)
+end
+
+function XPerl_Raid_GetGap()
+    local frames = InterestingFrames()
+    if #frames < 2 then return 0 end
+    local x1, y1, s1 = RaidScreenPosition(frames[1])
+    local x2, y2 = RaidScreenPosition(frames[2])
+    if not x1 or not x2 then return 0 end
+    if XPerlDB.raid.anchor == "TOP" or XPerlDB.raid.anchor == "BOTTOM" then
+        return floor(x2 - x1 - frames[1]:GetWidth() * s1 + 0.5)
+    end
+    return floor(y1 - y2 - 46 * s1 + 0.5)
+end
+
 function XPerl_Raid_SetGap(newGap)
-	if (type(newGap) == "number") then
-		local frames = InterestingFrames()
-
-		if (XPerlDB.raid.anchor == "TOP" or XPerlDB.raid.anchor == "BOTTOM") then
-			local framePrev
-
-			for i,frame in pairs(frames) do
-				if (framePrev and frame) then
-					local right = framePrev:GetRight()
-					local top = frame:GetTop()
-
-					frame:ClearAllPoints()
-					frame:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", right + newGap, top)
-					frame:SetUserPlaced(true)
-					XPerl_SavePosition(frame)
-				end
-
-				framePrev = frame
-			end
-		else
-			local framePrev
-
-			for i,frame in pairs(frames) do
-				if (framePrev and frame) then
-					local bottom = framePrev:GetBottom()
-					local left = frame:GetLeft()
-
-					frame:ClearAllPoints()
-					frame:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", left, bottom + newGap - 26)
-					frame:SetUserPlaced(true)
-					XPerl_SavePosition(frame)
-				end
-
-				framePrev = frame
-			end
-		end
-	end
+    if type(newGap) ~= "number" or InCombatLockdown() then return end
+    local frames = InterestingFrames()
+    for i = 2,#frames do
+        local prev, frame = frames[i-1], frames[i]
+        local px, py, ps = RaidScreenPosition(prev)
+        local x, y, scale = RaidScreenPosition(frame)
+        if px and x then
+            if XPerlDB.raid.anchor == "TOP" or XPerlDB.raid.anchor == "BOTTOM" then
+                x = px + prev:GetWidth() * ps + newGap
+            else
+                y = py - 46 * ps - newGap
+            end
+            PositionRaidTitle(frame, x, y, scale)
+        end
+    end
 end
 
--- XPerl_Raid_AlignTop
 function XPerl_Raid_AlignTop()
-	if (not XPerl_Raid_Grp1) then
-		return
-	end
-
-	local frames = InterestingFrames()
-
-	local top = frames[1]:GetTop()
-
-	for i,frame in pairs(frames) do
-		local left = frame:GetLeft()
-
-		frame:ClearAllPoints()
-		frame:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", left, top)
-		frame:SetUserPlaced(true)
-		XPerl_SavePosition(frame)
-	end
+    if InCombatLockdown() then return end
+    local frames = InterestingFrames()
+    if not frames[1] then return end
+    local _, top = RaidScreenPosition(frames[1])
+    if not top then return end
+    for _, frame in ipairs(frames) do
+        local left, _, scale = RaidScreenPosition(frame)
+        if left then PositionRaidTitle(frame, left, top, scale) end
+    end
 end
 
--- XPerl_Raid_AlignLeft
 function XPerl_Raid_AlignLeft()
-	if (not XPerl_Raid_Grp1) then
-		return
-	end
-
-	local frames = InterestingFrames()
-
-	local left = frames[1]:GetLeft()
-
-	for i,frame in pairs(frames) do
-		local top = frame:GetTop()
-
-		frame:ClearAllPoints()
-		frame:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", left, top)
-		frame:SetUserPlaced(true)
-		XPerl_SavePosition(frame)
-	end
+    if InCombatLockdown() then return end
+    local frames = InterestingFrames()
+    if not frames[1] then return end
+    local left = RaidScreenPosition(frames[1])
+    if not left then return end
+    for _, frame in ipairs(frames) do
+        local x, top, scale = RaidScreenPosition(frame)
+        if x then PositionRaidTitle(frame, left, top, scale) end
+    end
 end
 
 --------------------------------------------------------------------
@@ -2310,7 +2197,7 @@ local function XPerl_Raid_ConfigDefault(default)
 --		sortByClass		= nil,
 		sortByRole 		= 0,
 --		sortAlpha		= nil,
-		group = {1, 1, 1, 1, 1, 1, 1, 1, 1,1},
+		group = {1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1},
 		class = {
 			{enable = 1, name = "WARRIOR"},
 			{enable = 1, name = "ROGUE"},
@@ -2329,6 +2216,7 @@ local function XPerl_Raid_ConfigDefault(default)
 		precisionPercent = 1,
 		precisionManaPercent = 1,
 		scale			= 0.8,
+		scaleExtra		= 0.8,
 		spacing			= 0,
 		buffs = {
 --			enable		= nil,

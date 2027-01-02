@@ -112,6 +112,7 @@ end
 local function GiveConfig()
 	conf = CurrentConfig()
 	XPerl_Compact_InitPlayerClassIcon(conf)
+	XPerl_Compact_InitRaidLayout(conf)
 	XPerlDB = conf
 
 	for k,v in pairs(ConfigRequesters) do
