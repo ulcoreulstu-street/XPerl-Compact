@@ -566,7 +566,8 @@ end
 
 -- OnEvent
 function XPerl_OnEvent(self, event, ...)
-	Events[event](self, ...)
+	local handler = Events[event]
+	if handler then handler(self, ...) end
 end
 
 -- XPerl_GetUnit
@@ -658,9 +659,23 @@ end
 -- Override this so that we get the MT list if there's only us in the raid with a CTRA version registered
 local old_CT_RA_IsSendingWithVersion
 
--- VARIABLES_LOADED
-function Events:VARIABLES_LOADED()
-	self:UnregisterEvent("VARIABLES_LOADED")
+-- Load the per-character data only after this addon has loaded its SavedVariables.
+function Events:ADDON_LOADED(addon)
+	if addon ~= "XPerlCompact_RaidHelper" then return end
+	self:UnregisterEvent("ADDON_LOADED")
+	XPerl_InitRaidHelperConfig()
+	conf = XPerlConfigHelper
+	if IsLoggedIn and IsLoggedIn() then
+		Events.PLAYER_LOGIN(self)
+	end
+end
+
+-- Start once, after all unit frame modules have loaded.
+function Events:PLAYER_LOGIN()
+	self:UnregisterEvent("PLAYER_LOGIN")
+	self:UnregisterEvent("ADDON_LOADED")
+	XPerl_InitRaidHelperConfig()
+	conf = XPerlConfigHelper
 
 
 	if (CT_RA_IsSendingWithVersion) then
@@ -687,7 +702,7 @@ function Events:VARIABLES_LOADED()
 	XPerl_RegisterOptionChanger(XPerl_SetFrameSizes)
 	XPerl_SetFrameSizes()
 
-	Events.VARIABLES_LOADED = nil
+	Events.PLAYER_LOGIN = nil
 end
 
 -- Registration
@@ -715,6 +730,7 @@ end
 
 -- XPerl_HelperCheck_OnUpdate
 function XPerl_HelperCheck_OnUpdate(self)
+	if not conf or Events.PLAYER_LOGIN then return end
 	self:Hide()
 	XPerl_EnableDisable()
 end

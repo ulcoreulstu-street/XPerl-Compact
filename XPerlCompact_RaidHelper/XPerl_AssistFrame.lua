@@ -6,6 +6,7 @@ local conf
 XPerl_RequestConfig(function(new) conf = new end, "$Revision: 808 $")
 
 local myClass
+local assistsReady = false
 local playerAggro, petAggro
 local doUpdate					-- In cases where we get multiple UNIT_TARGET events in 1 frame, we just set a flag and do during OnUpdate
 local friendlyUnitList = {"player", "pet"}
@@ -21,7 +22,6 @@ function XPerl_Assists_OnLoad(self)
 	self:SetMinResize(170,40)
 	self:SetMaxResize(1000,600)
 
-	self:RegisterEvent("VARIABLES_LOADED")
 	self:RegisterEvent("UNIT_TARGET")
 	self:RegisterEvent("GROUP_ROSTER_UPDATE")
 	self:RegisterEvent("PLAYER_TARGET_CHANGED")
@@ -197,6 +197,7 @@ end
 
 -- XPerl_ShowAssists()
 function XPerl_ShowAssists()
+	if not assistsReady or type(XPerlConfigHelper) ~= "table" then return end
 	if (XPerlConfigHelper.AssistsFrame == 1 or XPerlConfigHelper.TargettingFrame == 1) then
 		if (XPerlConfigHelper.AssistsFrame == 1 and XPerl_Assists_Frame.assists ~= nil) then
 			FillList(XPerl_Assists_Frame.assists, "Assists", XPERL_TOOLTIP_ASSISTING)
@@ -297,28 +298,9 @@ end
 
 -- Events
 function XPerl_Assists_OnEvent(self, event, unit)
+	if not assistsReady or type(XPerlConfigHelper) ~= "table" then return end
 	if (event == "PLAYER_TARGET_CHANGED" or (event == "UNIT_TARGET" and not UnitIsUnit(unit, "player"))) then
 		doUpdate = true
-	elseif (event == "VARIABLES_LOADED") then
-		MakeFriendlyUnitList()
-		XPerl_UpdateAssists()
-		XPerl_ShowAssists()
-		if (XPerl_SavePosition) then
-			XPerl_SavePosition(XPerl_Assists_FrameAnchor, true)
-		end
-
-		if (XPerlConfigHelper.sizeAssistsX) then
-			self:SetWidth(XPerlConfigHelper.sizeAssistsX)
-			self:SetHeight(XPerlConfigHelper.sizeAssistsY)
-		end
-
-		XPerl_RegisterScalableFrame(self, XPerl_Assists_FrameAnchor, nil, nil, nil, true, true)
-		self.corner.onSizeChanged = function(self, x, y)
-			XPerlConfigHelper.sizeAssistsX = x
-			XPerlConfigHelper.sizeAssistsY = y
-		end
-		XPerlAssistPin:SetButtonTex()
-
 	elseif (event == "GROUP_ROSTER_UPDATE") then
 		MakeFriendlyUnitList()
 		doUpdate = true
@@ -344,6 +326,7 @@ end
 -- XPerl_Assists_OnUpdate
 local UpdateTime = 0
 function XPerl_Assists_OnUpdate(self, arg1)
+	if not assistsReady or type(XPerlConfigHelper) ~= "table" then return end
 	
 	UpdateTime = arg1 + UpdateTime
 	if (doUpdate or UpdateTime >= 0.2) then
@@ -431,6 +414,12 @@ local HealerClasses = {PRIEST = true, SHAMAN = true, PALADIN = true, DRUID = tru
 
 -- XPerl_UpdateAssists
 function XPerl_UpdateAssists()
+	if not assistsReady or type(XPerlConfigHelper) ~= "table" then return end
+	if XPerlConfigHelper.TargetCounters == 0 then
+		XPerl_Compact_SetCounterVisible(XPerl_Target_AssistFrame, false)
+		XPerl_Compact_SetCounterVisible(XPerl_Player_TargettingFrame, false)
+		return
+	end
 
 	XPerl_FreeTable(wholeEnemyUnitList)
 	wholeEnemyUnitList = XPerl_GetReusableTable()
@@ -440,12 +429,6 @@ function XPerl_UpdateAssists()
 	--if (XPerl_Highlight) then
 	--	XPerl_Highlight:ClearAll("AGGRO")
 	--end
-
-	if (XPerlConfigHelper) and (XPerlConfigHelper.TargetCounters == 0) then
-		if (XPerl_Target_AssistFrame) then XPerl_Compact_SetCounterVisible(XPerl_Target_AssistFrame, false); end
-		if (XPerl_Player_TargettingFrame) then XPerl_Compact_SetCounterVisible(XPerl_Player_TargettingFrame, false); end
-		return
-	end
 
 	local selfFlag = XPerlConfigHelper.TargetCountersSelf == 1
 	local enemyFlag = XPerlConfigHelper.TargetCountersEnemy == 1
@@ -621,6 +604,7 @@ end
 
 -- XPerl_StartAssists
 function XPerl_StartAssists()
+	if assistsReady or type(XPerlConfigHelper) ~= "table" then return end
 	local _
 	_, myClass = UnitClass("player")
 
@@ -630,7 +614,23 @@ function XPerl_StartAssists()
 		XPerl_RegisterPerlFrames(XPerl_Assists_Frame)
 	end
 
+	local self = XPerl_Assists_Frame
+	if XPerl_SavePosition then
+		XPerl_SavePosition(XPerl_Assists_FrameAnchor, true)
+	end
+	if type(XPerlConfigHelper.sizeAssistsX) == "number" and type(XPerlConfigHelper.sizeAssistsY) == "number" then
+		self:SetWidth(XPerlConfigHelper.sizeAssistsX)
+		self:SetHeight(XPerlConfigHelper.sizeAssistsY)
+	end
+	XPerl_RegisterScalableFrame(self, XPerl_Assists_FrameAnchor, nil, nil, nil, true, true)
+	self.corner.onSizeChanged = function(_, x, y)
+		XPerlConfigHelper.sizeAssistsX = x
+		XPerlConfigHelper.sizeAssistsY = y
+	end
 	XPerl_SetFrameSides()
+	MakeFriendlyUnitList()
+	assistsReady = true
+	doUpdate = true
 end
 
 -- XPerl_RefreshAggro

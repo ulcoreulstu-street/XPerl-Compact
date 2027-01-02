@@ -136,7 +136,8 @@ end
 -- XPerl_OnLoad
 function XPerl_OnLoad(self)
 	self:RegisterForDrag("LeftButton")
-	self:RegisterEvent("VARIABLES_LOADED")
+	self:RegisterEvent("ADDON_LOADED")
+	self:RegisterEvent("PLAYER_LOGIN")
 	self:RegisterEvent("GROUP_ROSTER_UPDATE")
 
 	SlashCmdList["XPERLHELPER"] = XPerl_Slash
@@ -192,14 +193,17 @@ local function XPerl_Defaults()
 	DefaultVar("BackgroundColour",		{r = 0, g = 0, b = 0, a = 1})
 end
 
--- XPerl_Startup
--- Called after VARIABLES_LOADED
-function XPerl_Startup()
-
-	if (not XPerlConfigHelper) then
+-- SavedVariables are available after this module's ADDON_LOADED.
+function XPerl_InitRaidHelperConfig()
+	if type(XPerlConfigHelper) ~= "table" then
 		XPerlConfigHelper = {}
 	end
 	XPerl_Defaults()
+end
+
+-- XPerl_Startup: all unit frames are available at PLAYER_LOGIN.
+function XPerl_Startup()
+	XPerl_InitRaidHelperConfig()
 	if (XPerl_StartAssists) then
 		XPerl_StartAssists()
 	end

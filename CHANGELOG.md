@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.0.1 — RaidHelper startup hotfix
+
+- Load per-character RaidHelper settings on its own ADDON_LOADED; start assist counters after PLAYER_LOGIN, including late-load and missing-event fallbacks.
+- Wait for initialization before computing counters, and preserve existing settings and assist window dimensions.
+- Regression tests cover early frame updates, fresh/malformed/saved settings, late loading and login without ADDON_LOADED.
+- Candidate build; in-client Reborn testing is required before promotion to stable.
+
 ## 2.0.0 — First Reborn release branch
 
 - Promote the tested alpha17 code to the dedicated `reborn` release branch for Interface 50400.

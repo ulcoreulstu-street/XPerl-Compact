@@ -1,6 +1,6 @@
 # XPerl Compact Reborn
 
-**2.0.0** for WoW 5.4.8 (Interface 50400), Sirus Reborn. The stable Reborn branch is `reborn`; the stable 3.3.5a edition remains on `main`. Development continues separately on `feature/reborn-5.4.8`.
+**2.0.1** (hotfix candidate) for WoW 5.4.8 (Interface 50400), Sirus Reborn. The stable Reborn branch is `reborn` (2.0.0 until this hotfix is tested); the stable 3.3.5a edition remains on `main`. Development continues separately on `feature/reborn-5.4.8`.
 
 Based on X-Perl 3.7.5 r860 and the Reborn compatibility Alpha 01 that Anton tested on build 18414. The Compact layer adapts portrait level badges, target class/combo layout, named account-wide profiles (full settings and frame positions), scale slider synchronization, and configurable buff/debuff filtering for ordinary unit frames. The 5.4.8 modules and native heal prediction are retained. Player aura filtering is intentionally disabled because the 5.4.8 player aura module uses secure headers. The WotLK-specific absorption API was replaced by native MoP getters in alpha06. HD model adjustments and experimental extended aura limits are not included in this release.
 
@@ -12,7 +12,7 @@ All profile management is in the bottom-left sidebar. Save a named profile to ca
 
 ## Sirus Launcher (WoW 5.4.8)
 
-Every module declares `Interface: 50400`, `Version: 2.0.0`, `X-Sirus-Category: 16` and its own directory URL:
+Every module declares `Interface: 50400`, `Version: 2.0.1`, `X-Sirus-Category: 16` and its own directory URL:
 
 ```ini
 ## X-Sirus-Update: https://github.com/ulcoreulstu-street/XPerl-Compact/tree/reborn/XPerlCompact
@@ -28,7 +28,7 @@ The own-class icon defaults to off. Earlier Reborn profiles receive this default
 
 ## Testing
 
-From the repository root, run `texlua tests/test_startup.lua all`, `texlua tests/test_startup.lua mixed`, `texlua tests/test_startup.lua none` and `texlua tests/test_profiles.lua`. Run `python3 tests/test_option_modules.py` to check addon IDs and simulate player-buff panel visibility. Run `texlua tests/test_compact_layout.lua` and `python3 tests/test_compact_xml.py` for the compact frame geometry and transparent counters. Run `texlua tests/test_absorb.lua` to test both absorb modes and missing APIs. Run `texlua tests/test_heal_prediction.lua`, `texlua tests/test_hot_prediction.lua` and `texlua tests/test_minimap.lua` for incoming-heal overlays and launcher callbacks. Run `texlua tests/test_targettarget_auras.lua` to exercise all aura visibility combinations and re-enabling on target-family frames. These use mocked WoW API calls; they do not replace in-client tests. Check login, target swapping, focus, group/raid, combat, scale, profiles across fresh characters, and aura filtering in Reborn when testing further updates. All 2.0.0 changes from alpha17 are release metadata/documentation only.
+From the repository root, run `texlua tests/test_startup.lua all`, `texlua tests/test_startup.lua mixed`, `texlua tests/test_startup.lua none` and `texlua tests/test_profiles.lua`. Run `python3 tests/test_option_modules.py` to check addon IDs and simulate player-buff panel visibility. Run `texlua tests/test_compact_layout.lua` and `python3 tests/test_compact_xml.py` for the compact frame geometry and transparent counters. Run `texlua tests/test_absorb.lua` to test both absorb modes and missing APIs. Run `texlua tests/test_heal_prediction.lua`, `texlua tests/test_hot_prediction.lua` and `texlua tests/test_minimap.lua` for incoming-heal overlays and launcher callbacks. Run `texlua tests/test_targettarget_auras.lua` to exercise all aura visibility combinations and re-enabling on target-family frames. Run `texlua tests/test_raidhelper_startup.lua fresh` and repeat with `saved`, `malformed`, `late` and `login-only` for RaidHelper initialization. These use mocked WoW API calls; they do not replace in-client tests. Check login, target swapping, focus, group/raid, combat, scale, profiles across fresh characters, and aura filtering in Reborn when testing further updates. All 2.0.0 changes from alpha17 are release metadata/documentation only.
 
 ## Credits and license
 
